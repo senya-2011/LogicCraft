@@ -35,23 +35,44 @@ fn list_libraries(app: tauri::AppHandle) -> Result<clf::Catalog, String> {
     Ok(clf::Catalog { dir: None, libraries: Vec::new(), warnings: vec!["LIBS folder not found".into()] })
 }
 
+/// The webview may only touch LogicCraft document/export files, never arbitrary paths.
+fn check_path(path: &str, allowed: &[&str]) -> Result<(), String> {
+    let ext = PathBuf::from(path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())
+        .unwrap_or_default();
+    if allowed.contains(&ext.as_str()) {
+        Ok(())
+    } else {
+        Err(format!("{}: file type not allowed", path))
+    }
+}
+
+const READ_EXT: &[&str] = &["cct", "lwlab", "json", "clf"];
+const WRITE_EXT: &[&str] = &["lwlab", "json", "cct", "svg", "png"];
+
 #[tauri::command]
 fn read_text_file(path: String) -> Result<String, String> {
+    check_path(&path, READ_EXT)?;
     fs::read_to_string(&path).map_err(|e| format!("{}: {}", path, e))
 }
 
 #[tauri::command]
 fn read_binary_file(path: String) -> Result<Vec<u8>, String> {
+    check_path(&path, READ_EXT)?;
     fs::read(&path).map_err(|e| format!("{}: {}", path, e))
 }
 
 #[tauri::command]
 fn write_text_file(path: String, contents: String) -> Result<(), String> {
+    check_path(&path, WRITE_EXT)?;
     fs::write(&path, contents).map_err(|e| format!("{}: {}", path, e))
 }
 
 #[tauri::command]
 fn write_binary_file(path: String, contents: Vec<u8>) -> Result<(), String> {
+    check_path(&path, WRITE_EXT)?;
     fs::write(&path, contents).map_err(|e| format!("{}: {}", path, e))
 }
 
