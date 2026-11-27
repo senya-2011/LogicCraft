@@ -194,16 +194,30 @@ export default function App() {
     setSignalIds(new Set([...ids].slice(0, 8)));
   }, [sim.status, sheet, defs, netlist]);
 
+  // Editing is locked while the simulation is running (as in LogicWorks).
+  const lastLockNote = useRef(0);
+  const locked = sim.status === 'running';
+  const editBlocked = useCallback(() => {
+    if (!locked) return false;
+    const now = Date.now();
+    if (now - lastLockNote.current > 2000) {
+      lastLockNote.current = now;
+      notify('Stop the simulation to edit the circuit', true);
+    }
+    return true;
+  }, [locked, notify]);
+
   const updateSheet = useCallback(
     (fn: (draft: Sheet) => void, history = true) => {
+      if (editBlocked()) return;
       doc.update((d) => {
         const s = d.sheets[Math.min(sheetIdx, d.sheets.length - 1)];
         if (s) fn(s);
       }, history);
     },
-    [doc, sheetIdx],
+    [doc, sheetIdx, editBlocked],
   );
-  const updateProject = useCallback((fn: (d: Project) => void, history = true) => doc.update(fn, history), [doc]);
+  const updateProject = useCallback((fn: (d: Project) => void, history = true) => { if (!editBlocked()) doc.update(fn, history); }, [doc, editBlocked]);
 
   const deleteSelection = useCallback(() => {
     if (!selection.size) return;
@@ -269,7 +283,7 @@ export default function App() {
 
   const placePart = useCallback(
     (x: number, y: number) => {
-      if (!pending) return;
+      if (!pending || editBlocked()) return;
       const def = pending.def;
       const partId = `part_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
       doc.update((d) => {
@@ -295,7 +309,7 @@ export default function App() {
       setStatusMsg(`${pending.part.name} placed`);
       if (def.behavior.kind === 'unknown') notify(`${pending.part.name}: symbol placed, no simulation model yet`, true);
     },
-    [pending, doc, sheetIdx, pendingRot, pendingMirror, notify],
+    [pending, doc, sheetIdx, pendingRot, pendingMirror, notify, editBlocked],
   );
 
   const addWire = useCallback(
@@ -474,8 +488,8 @@ export default function App() {
         case 'file.recent': setDialog({ kind: 'message', title: 'Recent File', lines: ['No recent files.'] }); break;
         case 'file.exit': if (isTauri) import('@tauri-apps/api/window').then(({ getCurrentWindow }) => getCurrentWindow().close()); break;
         case 'file.libraries': setDialog({ kind: 'libraries' }); break;
-        case 'edit.undo': doc.undo(); break;
-        case 'edit.redo': doc.redo(); break;
+        case 'edit.undo': if (!editBlocked()) doc.undo(); break;
+        case 'edit.redo': if (!editBlocked()) doc.redo(); break;
         case 'edit.cut': copySelection(); deleteSelection(); break;
         case 'edit.copy': copySelection(); break;
         case 'edit.paste': pasteClipboard(); break;
@@ -546,8 +560,8 @@ export default function App() {
         if (key === 'n') { e.preventDefault(); newProject(); }
         else if (key === 'o') { e.preventDefault(); void openFile(); }
         else if (key === 's') { e.preventDefault(); void save(); }
-        else if (key === 'z') { e.preventDefault(); e.shiftKey ? doc.redo() : doc.undo(); }
-        else if (key === 'y') { e.preventDefault(); doc.redo(); }
+        else if (key === 'z') { e.preventDefault(); if (!editBlocked()) { e.shiftKey ? doc.redo() : doc.undo(); } }
+        else if (key === 'y') { e.preventDefault(); if (!editBlocked()) doc.redo(); }
         else if (key === 'c') { e.preventDefault(); copySelection(); }
         else if (key === 'v') { e.preventDefault(); pasteClipboard(); }
         else if (key === 'x') { e.preventDefault(); copySelection(); deleteSelection(); }
