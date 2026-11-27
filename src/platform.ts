@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import { open as openDialog, save as saveDialog } from '@tauri-apps/plugin-dialog';
+import { ask, open as openDialog, save as saveDialog } from '@tauri-apps/plugin-dialog';
 
 export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
@@ -37,7 +37,7 @@ export interface OpenedFile {
 
 const EXT_CCT = ['cct'];
 const EXT_PROJECT = ['lwlab', 'json'];
-const EXT_ALL = ['cct', 'lwlab', 'json', 'sch'];
+const EXT_ALL = ['cct', 'lwlab', 'json'];
 
 function fileFromInput(accept: string): Promise<File | null> {
   return new Promise((resolve) => {
@@ -60,7 +60,7 @@ export async function openAnyFile(): Promise<OpenedFile | null> {
     const bytes = await invoke<number[]>('read_binary_file', { path: selected });
     return { path: selected, name: selected.split(/[\\/]/).pop() ?? 'file', bytes: new Uint8Array(bytes) };
   }
-  const f = await fileFromInput('.cct,.lwlab,.json,.sch');
+  const f = await fileFromInput('.cct,.lwlab,.json');
   if (!f) return null;
   return { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) };
 }
@@ -133,4 +133,16 @@ export async function loadSampleCct(name: string): Promise<Uint8Array | null> {
   } catch {
     return null;
   }
+}
+
+/** Ask before throwing away unsaved work. Resolves true when it is fine to continue. */
+export async function confirmDiscard(message: string): Promise<boolean> {
+  if (isTauri) {
+    try {
+      return await ask(message, { title: 'LogicCraft', kind: 'warning' });
+    } catch {
+      return true;
+    }
+  }
+  return window.confirm(message);
 }

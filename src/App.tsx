@@ -31,6 +31,7 @@ import { ClassicDialog } from './ui/ClassicDialog';
 import { PartInfoDialog } from './ui/PartInfoDialog';
 import type { Tool, View } from './ui/types';
 import {
+  confirmDiscard,
   isTauri,
   loadCatalog,
   openAnyFile,
@@ -356,19 +357,26 @@ export default function App() {
     [sheet, defs, sim],
   );
 
-  const newProject = useCallback(() => {
+  const discardOk = useCallback(
+    async () => !doc.dirty || (await confirmDiscard(t('Discard unsaved changes?'))),
+    [doc.dirty],
+  );
+
+  const newProject = useCallback(async () => {
+    if (!(await discardOk())) return;
     doc.reset(createEmptyProject('Circuit.cct'));
     setSheetIdx(0);
     setSelection(new Set());
     setProjectPath(null);
     setPending(null);
     fitPage();
-  }, [doc, fitPage]);
+  }, [doc, fitPage, discardOk]);
 
   const importFile = useCallback(async () => {
     try {
       const f = await openImportCct();
       if (!f) return;
+      if (!(await discardOk())) return;
       const r = importCct(f.bytes, f.name);
       doc.replace(r.project, false);
       setSheetIdx(0);
@@ -393,6 +401,7 @@ export default function App() {
     try {
       const f = await openAnyFile();
       if (!f) return;
+      if (!(await discardOk())) return;
       if (f.name.toLowerCase().endsWith('.cct')) {
         const r = importCct(f.bytes, f.name);
         doc.replace(r.project, false);
@@ -415,7 +424,7 @@ export default function App() {
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Open failed', true);
     }
-  }, [doc, notify, fitPage]);
+  }, [doc, notify, fitPage, discardOk]);
 
   const saveAs = useCallback(async () => {
     try {
@@ -479,10 +488,10 @@ export default function App() {
   const handleAction = useCallback(
     (id: string) => {
       switch (id) {
-        case 'file.new': newProject(); break;
+        case 'file.new': void newProject(); break;
         case 'file.open': void openFile(); break;
         case 'file.importCct': void importFile(); break;
-        case 'file.close': newProject(); break;
+        case 'file.close': void newProject(); break;
         case 'file.save': void save(); break;
         case 'file.saveAs': void saveAs(); break;
         case 'file.revert': void openFile(); break;
@@ -570,7 +579,7 @@ export default function App() {
         const menuId = shortcutMap.get(combo);
         const builtin = ['n', 'o', 's', 'z', 'y', 'c', 'v', 'x', 'd', 'a'];
         if (menuId && !(builtin.includes(key) && !e.shiftKey)) { e.preventDefault(); handleAction(menuId); return; }
-        if (key === 'n') { e.preventDefault(); newProject(); }
+        if (key === 'n') { e.preventDefault(); void newProject(); }
         else if (key === 'o') { e.preventDefault(); void openFile(); }
         else if (key === 's') { e.preventDefault(); void save(); }
         else if (key === 'z') { e.preventDefault(); if (!editBlocked()) { e.shiftKey ? doc.redo() : doc.undo(); } }

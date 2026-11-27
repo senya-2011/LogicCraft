@@ -38,6 +38,7 @@ const RU: Record<string, string> = {
   'Click the page to place text': 'Кликните по листу, чтобы поставить текст',
   'Wire: drag to a pin or click to add bends; double-click or Enter to finish': 'Провод: тяните к выводу или кликайте для изгибов; двойной клик или Enter — завершить',
   'Language': 'Язык',
+  'Discard unsaved changes?': 'Отбросить несохранённые изменения?',
 };
 
 let lang: Lang = 'en';

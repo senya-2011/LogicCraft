@@ -84,7 +84,7 @@ export function downloadText(fileName: string, text: string, mime = 'application
 }
 
 export function safeFileName(name: string, ext: string): string {
-  const base = name.trim().replace(/[\\/:*?"<>|]+/g, '_').replace(/\s+/g, ' ') || 'schematic';
+  const base = name.trim().replace(/\.(cct|lwlab)$/i, '').replace(/[\\/:*?"<>|]+/g, '_').replace(/\s+/g, ' ') || 'schematic';
   return base.endsWith(ext) ? base : `${base}${ext}`;
 }
 
