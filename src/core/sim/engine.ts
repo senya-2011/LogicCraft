@@ -243,7 +243,7 @@ export class Simulator {
         break;
       }
       case 'keyboard': {
-        const val = Number(part.inst.props.value ?? '0') & 0xf;
+        const val = (parseInt(String(part.inst.props.value ?? '0'), 16) || 0) & 0xf;
         for (let i = 0; i < 4; i++) drive(`Q${i}`, ((val >> i) & 1) as Bit);
         break;
       }
@@ -552,6 +552,13 @@ export class Simulator {
       if (this.stopped) break;
     }
     this.time = Math.max(this.time, targetTime);
+  }
+
+  /** Propagate pending logic changes immediately without advancing visible time (live edit mode). */
+  settle(): void {
+    const t0 = this.time;
+    this.advanceTo(t0 + 20_000);
+    this.time = t0;
   }
 
   runFor(deltaNs: number): void {

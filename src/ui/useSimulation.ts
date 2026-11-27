@@ -135,20 +135,18 @@ export function useSimulation(sheet: Sheet, defs: Map<string, PartDef>): SimApi 
   const restart = useCallback(() => {
     cancelLoop();
     const fresh = build();
+    fresh.settle();
     setStatusBoth('paused');
     publish(fresh);
   }, [build, cancelLoop, publish, setStatusBoth]);
 
   const stop = useCallback(() => {
     cancelLoop();
-    simRef.current = null;
-    tracesRef.current = new Map();
-    setTraces(new Map());
-    setDisplay(EMPTY);
-    setTime(0);
-    setUnstable(false);
+    const fresh = build();
+    fresh.settle();
+    publish(fresh);
     setStatusBoth('idle');
-  }, [cancelLoop, setStatusBoth]);
+  }, [build, cancelLoop, publish, setStatusBoth]);
 
   const step = useCallback(() => {
     let sim = simRef.current;
@@ -172,22 +170,22 @@ export function useSimulation(sheet: Sheet, defs: Map<string, PartDef>): SimApi 
       const sim = simRef.current;
       if (!sim) return;
       sim.setInput(partId, value);
+      // Not running: nothing advances time, so propagate the change right now.
+      if (statusRef.current !== 'running') sim.settle();
       publish(sim);
     },
     [publish],
   );
 
-  // A new sheet/project invalidates the running simulation.
+  // The simulator is always live: a changed sheet rebuilds it in "edit" state so that
+  // switches, buttons and probes work without pressing Run (as in LogicWorks).
   useEffect(() => {
     cancelLoop();
-    simRef.current = null;
-    tracesRef.current = new Map();
-    setTraces(new Map());
-    setDisplay(EMPTY);
-    setTime(0);
-    setUnstable(false);
+    const sim = build();
+    sim.settle();
+    setDisplay({ pinValues: sim.pinValues(), netValues: sim.netValues(), active: true });
     setStatusBoth('idle');
-  }, [sheet, cancelLoop, setStatusBoth]);
+  }, [build, cancelLoop, setStatusBoth]);
 
   useEffect(() => () => cancelLoop(), [cancelLoop]);
 
