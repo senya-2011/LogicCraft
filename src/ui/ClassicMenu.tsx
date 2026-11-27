@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { MenuDef, MenuEntry } from './menuData';
+import { t, useLang } from '../i18n';
 
 function Label({ text }: { text: string }) {
   const i = text.indexOf('&');
@@ -19,6 +20,7 @@ function splitShortcut(text: string): { label: string; shortcut?: string } {
 }
 
 export function ClassicMenu({ menus, onAction, canUndo, canRedo }: { menus: MenuDef[]; onAction: (id: string) => void; canUndo: boolean; canRedo: boolean }) {
+  useLang();
   const [open, setOpen] = useState<number | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -41,7 +43,7 @@ export function ClassicMenu({ menus, onAction, canUndo, canRedo }: { menus: Menu
           onMouseEnter={() => open !== null && setOpen(i)}
         >
           <button className="menu-title" onClick={() => setOpen(open === i ? null : i)}>
-            <Label text={m.label} />
+            <Label text={t(m.label)} />
           </button>
           {open === i && (
             <div className="dropdown">
@@ -60,7 +62,7 @@ export function ClassicMenu({ menus, onAction, canUndo, canRedo }: { menus: Menu
                   >
                     <span className="menu-check">{/* filled dynamically for checkable items */}</span>
                     <span className="menu-label">
-                      <Label text={splitShortcut((e as { label: string }).label).label} />
+                      <Label text={t(splitShortcut((e as { label: string }).label).label)} />
                     </span>
                     <span className="menu-shortcut">{splitShortcut((e as { label: string }).label).shortcut ?? (e as { shortcut?: string }).shortcut ?? ''}</span>
                   </button>

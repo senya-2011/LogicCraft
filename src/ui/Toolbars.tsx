@@ -1,5 +1,6 @@
 import React from 'react';
 import { formatTime } from './format';
+import { t } from '../i18n';
 import type { Tool } from './types';
 
 interface Props {
@@ -63,7 +64,7 @@ function Bar({ buttons, sprite, tool, onTool, onAction }: { buttons: Btn[]; spri
         {b.gap && <div className="toolbar-sep" />}
         <button
           className={`tb-btn ${b.tool && tool === b.tool ? 'active' : ''}`}
-          title={b.title}
+          title={t(b.title)}
           disabled={b.disabled}
           onClick={() => (b.tool ? onTool(b.tool) : b.action ? onAction(b.action) : undefined)}
         >
@@ -85,7 +86,7 @@ export function Toolbars({ tool, onTool, onAction, timeNs, running, speed, onSpe
       <div className="toolbar-line second">
         <Bar buttons={SIM} sprite={new URL('../assets/toolbar-sim.png', import.meta.url).href} tool={tool} onTool={onTool} onAction={onAction} />
         <div className="toolbar-gap" />
-        <input className="speed-slider" type="range" min={0.25} max={4} step={0.25} value={speed} onChange={(e) => onSpeed(Number(e.target.value))} title="Simulation speed" />
+        <input className="speed-slider" type="range" min={0.25} max={4} step={0.25} value={speed} onChange={(e) => onSpeed(Number(e.target.value))} title={t("Simulation speed")} />
         <input className="time-display" value={formatTime(timeNs)} readOnly tabIndex={-1} />
       </div>
     </div>

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Trace, SimStatus } from './useSimulation';
 import { bitName, type Bit } from '../core/values';
+import { t } from '../i18n';
 import { formatTime } from './format';
 import { Icon } from './Icon';
 
@@ -85,7 +86,7 @@ export function TimingPanel(props: Props) {
       <div className="timing-collapsed">
         <button className="timing-reopen" onClick={props.onToggle}>
           <Icon name="wave" size={16} /> Timing
-          <span>{props.selected.size ? `${props.selected.size} сигнал(ов)` : 'нет сигналов'}</span>
+          <span>{props.selected.size ? `${props.selected.size}` : '—'}</span>
         </button>
       </div>
     );
@@ -101,7 +102,7 @@ export function TimingPanel(props: Props) {
           {selectedTraces.map((s) => {
             const last = s.changes[s.changes.length - 1]?.v ?? 3;
             return (
-              <button key={s.netId} className="signal-row on" style={{ height: rowH }} onClick={() => props.onToggleSignal(s.netId)} title="Remove from timing">
+              <button key={s.netId} className="signal-row on" style={{ height: rowH }} onClick={() => props.onToggleSignal(s.netId)} title={t("Remove from timing")}>
                 <span className="signal-name">{s.name}</span>
                 <span className={`signal-val v${last}`}>{bitName(last)}</span>
               </button>
@@ -197,8 +198,8 @@ export function TimingPanel(props: Props) {
             {WINDOWS.map((w) => (
               <button key={w.label} className={`chip ${winNs === w.ns ? 'active' : ''}`} onClick={() => setWinNs(w.ns)}>{w.label}</button>
             ))}
-            <button className="chip" onClick={() => props.onSelectSignals(signals.map((s) => s.netId))} title="Show all signals">all</button>
-            <button className="chip" onClick={props.onClear} title="Clear traces">clear</button>
+            <button className="chip" onClick={() => props.onSelectSignals(signals.map((s) => s.netId))} title={t("Show all signals")}>{t("all")}</button>
+            <button className="chip" onClick={props.onClear} title={t("Clear traces")}>{t("clear")}</button>
           </div>
         </div>
       </div>

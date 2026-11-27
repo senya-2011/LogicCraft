@@ -15,6 +15,7 @@ import { attachedWireVertices, sheetBBox, translateItems } from '../core/edit';
 import { PAGE } from '../core/model';
 import { PartSymbol } from './PartSymbol';
 import type { Bit } from '../core/values';
+import { t } from '../i18n';
 import type { SimDisplay, Tool, View } from './types';
 
 interface CanvasProps {
@@ -372,7 +373,7 @@ export function Canvas(props: CanvasProps) {
         const pts = [target];
         setWireDraft(pts);
         wireDraftRef.current = pts;
-        onStatus('Провод: клик — точка изгиба, двойной клик или Enter — завершить');
+        onStatus(t('Click a pin to start a wire; click corners, Enter to finish'));
       } else {
         const pts = [...draft, target];
         if (pin) {
@@ -399,7 +400,7 @@ export function Canvas(props: CanvasProps) {
       setWireDraft(pts);
       wireDraftRef.current = pts;
       wireDragRef.current = { x: e.clientX, y: e.clientY };
-      onStatus('Wire: drag to a pin or click to add bends; double-click or Enter to finish');
+      onStatus(t('Wire: drag to a pin or click to add bends; double-click or Enter to finish'));
       (e.target as Element).setPointerCapture?.(e.pointerId);
       return;
     }
@@ -852,16 +853,16 @@ export function Canvas(props: CanvasProps) {
         <div className="context-menu" style={{ left: menu.sx, top: menu.sy }}>
           {menu.hit?.kind === 'part' && (
             <>
-              <button onClick={() => { onEditPart(menu.hit!.kind === 'part' ? menu.hit!.part.id : ''); setMenu(null); }}>Свойства</button>
-              <button onClick={() => { onRotateSelection(); setMenu(null); }}>Повернуть (R)</button>
-              <button onClick={() => { onMirrorSelection(); setMenu(null); }}>Отразить (M)</button>
+              <button onClick={() => { onEditPart(menu.hit!.kind === 'part' ? menu.hit!.part.id : ''); setMenu(null); }}>{t('Properties')}</button>
+              <button onClick={() => { onRotateSelection(); setMenu(null); }}>{t('Rotate (R)')}</button>
+              <button onClick={() => { onMirrorSelection(); setMenu(null); }}>{t('Mirror (M)')}</button>
               <hr />
-              <button className="danger" onClick={() => { onDeleteSelection(); setMenu(null); }}>Удалить</button>
+              <button className="danger" onClick={() => { onDeleteSelection(); setMenu(null); }}>{t('Delete')}</button>
             </>
           )}
           {menu.hit?.kind === 'wire' && (
             <>
-              <button onClick={() => { onRenameWire(menu.hit!.kind === 'wire' ? menu.hit!.wire.id : ''); setMenu(null); }}>Имя цепи…</button>
+              <button onClick={() => { onRenameWire(menu.hit!.kind === 'wire' ? menu.hit!.wire.id : ''); setMenu(null); }}>{t('Net name...')}</button>
               <button
                 onClick={() => {
                   if (menu.hit?.kind === 'wire') {
@@ -871,17 +872,17 @@ export function Canvas(props: CanvasProps) {
                   setMenu(null);
                 }}
               >
-                Добавить на диаграмму
+                {t('Add to timing')}
               </button>
               <hr />
-              <button className="danger" onClick={() => { onDeleteSelection(); setMenu(null); }}>Удалить</button>
+              <button className="danger" onClick={() => { onDeleteSelection(); setMenu(null); }}>{t('Delete')}</button>
             </>
           )}
           {!menu.hit && (
             <>
-              <button onClick={() => { onPaste(); setMenu(null); }}>Вставить</button>
-              <button onClick={() => { onSelectAll(); setMenu(null); }}>Выделить всё</button>
-              <button onClick={() => { onFit(); setMenu(null); }}>Вписать в окно</button>
+              <button onClick={() => { onPaste(); setMenu(null); }}>{t('Paste')}</button>
+              <button onClick={() => { onSelectAll(); setMenu(null); }}>{t('Select all')}</button>
+              <button onClick={() => { onFit(); setMenu(null); }}>{t('Fit to window')}</button>
             </>
           )}
         </div>

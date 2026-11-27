@@ -107,6 +107,7 @@ export function buildMenus(): MenuDef[] {
         item('options.partType', 'Part Type'),
         item('options.subcircuit', 'Sub-circuit'),
         sep,
+        item('options.language', 'Language'),
         item('options.grid', 'Show Grid'),
         item('options.pinNames', 'Show Pin Names'),
       ],

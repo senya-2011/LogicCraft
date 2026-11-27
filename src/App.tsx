@@ -19,6 +19,7 @@ import { cloneItemsFromProject, deleteItems, mirrorPart, newLabel, pasteItems, r
 import { svgStringForSheet, printSheet } from './core/io/export';
 import { useDocument } from './ui/useDocument';
 import { useSimulation } from './ui/useSimulation';
+import { getLang, setLang, t, useLang } from './i18n';
 import { Canvas } from './ui/Canvas';
 import { ClassicMenu } from './ui/ClassicMenu';
 import { buildMenus } from './ui/menuData';
@@ -100,6 +101,7 @@ export default function App() {
 
   const defs = useMemo(() => new Map([...BUILTIN_DEFS, ...project.customDefs].map((d) => [d.id, d])), [project.customDefs]);
   const netlist = useMemo(() => buildNetlist(sheet, defs), [sheet, defs]);
+  useLang();
   const sim = useSimulation(sheet, defs);
   const menus = useMemo(() => buildMenus(), []);
   const shortcutMap = useMemo(() => {
@@ -109,7 +111,7 @@ export default function App() {
   }, [menus]);
 
   const notify = useCallback((text: string, error = false) => {
-    setToast({ text, error });
+    setToast({ text: t(text), error });
     setStatusMsg(text);
     window.setTimeout(() => setToast((t) => (t?.text === text ? null : t)), 4200);
   }, []);
@@ -503,6 +505,7 @@ export default function App() {
         case 'edit.selectAll': selectAll(); break;
         case 'edit.text': setTool('text'); break;
         case 'edit.signal': setTool('wire'); break;
+        case 'options.language': setLang(getLang() === 'ru' ? 'en' : 'ru'); break;
         case 'edit.bus': notify('Bus drawing: use separate wires for each bit (bus support is next).'); break;
         case 'edit.zap': setSelection(new Set()); setPending(null); break;
         case 'edit.point': setTool('select'); break;
