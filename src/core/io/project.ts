@@ -42,32 +42,6 @@ export function parseProject(text: string): Project {
   return project;
 }
 
-export function saveAutosave(project: Project): void {
-  try {
-    localStorage.setItem(AUTOSAVE_KEY, serializeProject(project));
-  } catch {
-    /* quota / privacy mode */
-  }
-}
-
-export function loadAutosave(): Project | null {
-  try {
-    const text = localStorage.getItem(AUTOSAVE_KEY);
-    if (!text) return null;
-    return parseProject(text);
-  } catch {
-    return null;
-  }
-}
-
-export function clearAutosave(): void {
-  try {
-    localStorage.removeItem(AUTOSAVE_KEY);
-  } catch {
-    /* ignore */
-  }
-}
-
 export function downloadBlob(fileName: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
