@@ -61,7 +61,7 @@ export function buildMenus(): MenuDef[] {
         item('edit.signal', 'Draw &Signal', 'Ctrl+Shift+S'),
         item('edit.bus', 'Draw &Bus', 'Ctrl+Shift+B'),
         item('edit.zap', '&Zap', 'Ctrl+H'),
-        item('edit.point', 'P&oint', 'spacebar'),
+        item('edit.point', 'P&oint'),
       ],
     },
     {

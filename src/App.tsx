@@ -102,6 +102,11 @@ export default function App() {
   const netlist = useMemo(() => buildNetlist(sheet, defs), [sheet, defs]);
   const sim = useSimulation(sheet, defs);
   const menus = useMemo(() => buildMenus(), []);
+  const shortcutMap = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const menu of menus) for (const en of menu.entries) if ('id' in en && en.shortcut) m.set(en.shortcut.toUpperCase().replace('CTRL+SHIFT+', 'Ctrl+Shift+').replace(/^CTRL\+/, 'Ctrl+'), en.id);
+    return m;
+  }, [menus]);
 
   const notify = useCallback((text: string, error = false) => {
     setToast({ text, error });
@@ -555,8 +560,13 @@ export default function App() {
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT')) return;
       const mod = e.metaKey || e.ctrlKey;
+      if (dialog) return; // dialogs own the keyboard
       if (mod) {
         const key = e.key.toLowerCase();
+        const combo = `Ctrl+${e.shiftKey ? 'Shift+' : ''}${e.key.toUpperCase()}`;
+        const menuId = shortcutMap.get(combo);
+        const builtin = ['n', 'o', 's', 'z', 'y', 'c', 'v', 'x', 'd', 'a'];
+        if (menuId && !(builtin.includes(key) && !e.shiftKey)) { e.preventDefault(); handleAction(menuId); return; }
         if (key === 'n') { e.preventDefault(); newProject(); }
         else if (key === 'o') { e.preventDefault(); void openFile(); }
         else if (key === 's') { e.preventDefault(); void save(); }
@@ -569,8 +579,12 @@ export default function App() {
         else if (key === 'a') { e.preventDefault(); selectAll(); }
         return;
       }
-      if (e.key === 'Escape') { setPending(null); setSelection(new Set()); setStatusMsg('Ready'); }
-      else if (e.key === 'Delete') { if (selection.size) deleteSelection(); }
+      if (e.key === 'Escape') {
+        // first Esc cancels placement / tool, the next one clears the selection
+        if (pending || tool !== 'select') { setPending(null); setTool('select'); } else setSelection(new Set());
+        setStatusMsg('Ready');
+      }
+      else if (e.key === 'Delete' || e.key === 'Backspace') { if (selection.size) { e.preventDefault(); deleteSelection(); } }
       else if (e.key === 'v' || e.key === 'V') onTool('select');
       else if (e.key === 'w' || e.key === 'W') onTool('wire');
       else if (e.key === 't' || e.key === 'T') onTool('text');
@@ -582,7 +596,7 @@ export default function App() {
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
-  }, [newProject, openFile, save, doc, copySelection, pasteClipboard, deleteSelection, duplicateSelection, selectAll, selection, onTool, rotateSelection, mirrorSelection, fitContent, sim]);
+  }, [dialog, pending, tool, shortcutMap, handleAction, newProject, openFile, save, doc, copySelection, pasteClipboard, deleteSelection, duplicateSelection, selectAll, selection, onTool, rotateSelection, mirrorSelection, fitContent, sim]);
 
   const selectedPart = sheet.parts.find((p) => selection.size === 1 && selection.has(p.id));
   const selectedDef = selectedPart ? defs.get(selectedPart.defId) : undefined;
