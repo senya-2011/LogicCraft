@@ -91,69 +91,44 @@ export function TimingPanel(props: Props) {
     );
   }
 
+  const RULER = 30;
+  const minor = tickStep / 5;
   return (
     <div className="timing-panel" style={props.height ? { flexBasis: props.height, height: props.height } : undefined}>
-      <div className="timing-tabs"><span className="active">Timing</span></div>
-      <div className="timing-head">
-        <div className="timing-title">
-          <span className={`sim-pill ${props.status}`}>
-            {props.status === 'running' ? 'Simulating' : props.status === 'paused' ? 'Paused' : 'Stopped'} · {formatTime(props.time)}
-          </span>
-        </div>
-        <div className="timing-controls">
-          {WINDOWS.map((w) => (
-            <button key={w.label} className={`chip ${winNs === w.ns ? 'active' : ''}`} onClick={() => setWinNs(w.ns)}>
-              {w.label}
-            </button>
-          ))}
-          <button className="chip" onClick={() => props.onSelectSignals(signals.slice(0, 8).map((s) => s.netId))} title="Show first 8 signals">
-            first 8
-          </button>
-          <button className="chip" onClick={props.onClear} title="Clear traces">
-            <Icon name="reset" size={13} /> clear
-          </button>
-          <button className="icon-btn" onClick={props.onToggle} title="Collapse">
-            <Icon name="chevronDown" size={15} />
-          </button>
-        </div>
-      </div>
       <div className="timing-body">
         <div className="signal-list" ref={listRef}>
-          <div className="signal-list-head">Signals ({signals.length})</div>
-          {signals.map((s) => {
-            const on = props.selected.has(s.netId);
+          <div style={{ height: RULER }} />
+          {selectedTraces.map((s) => {
             const last = s.changes[s.changes.length - 1]?.v ?? 3;
             return (
-              <button key={s.netId} className={`signal-row ${on ? 'on' : ''}`} onClick={() => props.onToggleSignal(s.netId)}>
-                <span className={`signal-check ${on ? 'on' : ''}`}>{on ? <Icon name="check" size={11} /> : null}</span>
+              <button key={s.netId} className="signal-row on" style={{ height: rowH }} onClick={() => props.onToggleSignal(s.netId)} title="Remove from timing">
                 <span className="signal-name">{s.name}</span>
                 <span className={`signal-val v${last}`}>{bitName(last)}</span>
               </button>
             );
           })}
-          {!signals.length && <div className="empty-note small">Run the simulation — signals will appear here.</div>}
         </div>
         <div className="wave-area" ref={wrapRef}>
-          {selectedTraces.length === 0 ? (
-            <div className="wave-empty">
-              <Icon name="wave" size={26} />
-              <p>Select signals on the left, or right-click a wire → Add to timing.</p>
-            </div>
-          ) : (
-            <svg width={width} height={H + 18} className="wave-svg">
-              {Array.from({ length: Math.floor((end - start) / tickStep) + 2 }, (_, i) => {
-                const t = start + i * tickStep;
-                if (t < start || t > end) return null;
-                const xx = x(t);
-                return (
-                  <g key={i}>
-                    <line x1={xx} y1={0} x2={xx} y2={H} stroke="#e2e8f0" strokeWidth={1} />
-                    <text x={xx + 3} y={H + 14} fontSize={10} fill="#404040">
+          <svg width={width} height={Math.max(RULER, H + RULER)} className="wave-svg">
+            {Array.from({ length: Math.ceil((end - start) / minor) + 2 }, (_, i) => {
+              const t = Math.ceil(start / minor) * minor + i * minor;
+              if (t > end) return null;
+              const major = Math.round(t / minor) % 5 === 0;
+              const xx = x(t);
+              return (
+                <g key={i}>
+                  <line x1={xx} y1={major ? 14 : 18} x2={xx} y2={22} stroke="#000" strokeWidth={1} />
+                  {major && (
+                    <text x={xx} y={11} fontSize={11} textAnchor={xx < 24 ? 'start' : 'middle'} fill="#000" fontFamily="Arial, sans-serif">
                       {formatTime(t)}
                     </text>
-                  </g>
-                );
-              })}
+                  )}
+                </g>
+              );
+            })}
+            <line x1={0} y1={22} x2={plotW} y2={22} stroke="#000" strokeWidth={1} />
+            <line x1={0} y1={RULER - 2} x2={plotW} y2={RULER - 2} stroke="#000" strokeWidth={1} />
+            <g transform={`translate(0,${RULER})`}>
               {selectedTraces.map((tr, row) => {
                 const changes = tr.changes;
                 let value: Bit = 3;
@@ -216,8 +191,15 @@ export function TimingPanel(props: Props) {
                 );
               })}
               <line x1={x(props.time)} y1={0} x2={x(props.time)} y2={H} stroke="#0ea5e9" strokeWidth={1.5} />
-            </svg>
-          )}
+            </g>
+          </svg>
+          <div className="timing-strip">
+            {WINDOWS.map((w) => (
+              <button key={w.label} className={`chip ${winNs === w.ns ? 'active' : ''}`} onClick={() => setWinNs(w.ns)}>{w.label}</button>
+            ))}
+            <button className="chip" onClick={() => props.onSelectSignals(signals.map((s) => s.netId))} title="Show all signals">all</button>
+            <button className="chip" onClick={props.onClear} title="Clear traces">clear</button>
+          </div>
         </div>
       </div>
     </div>
