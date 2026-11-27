@@ -83,7 +83,7 @@ interface MenuState {
   hit: Hit;
 }
 
-const COLORS: Record<number, string> = { 0: '#0000d0', 1: '#d00000', 2: '#808000', 3: '#707070' };
+const COLORS: Record<number, string> = { 0: '#0000d0', 1: '#e0301e', 2: '#808000', 3: '#707070' };
 const WIRE = '#b00000';
 
 function manhattan(points: Point[]): Point[] {
