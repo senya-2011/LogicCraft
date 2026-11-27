@@ -231,3 +231,4 @@ button { cursor: default; }
 .wave-area { display: flex; flex-direction: column; }
 .wave-svg { flex: 0 0 auto; }
 .timing-strip { margin-top: auto; }
+.sb-corner { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; background: var(--face); z-index: 30; }

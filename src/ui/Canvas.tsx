@@ -659,6 +659,23 @@ export function Canvas(props: CanvasProps) {
       y: -(scrollBox.y1 + ny * contentH) * zoom,
     });
   };
+  const dragThumb = (axis: 'h' | 'v') => (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const track = e.currentTarget.parentElement!.getBoundingClientRect();
+    const startPos = axis === 'h' ? hPos : vPos;
+    const start = axis === 'h' ? e.clientX : e.clientY;
+    const len = axis === 'h' ? track.width : track.height;
+    const move = (ev: PointerEvent) => {
+      const d = ((axis === 'h' ? ev.clientX : ev.clientY) - start) / len;
+      const np = Math.max(0, Math.min(1 - (axis === 'h' ? hFrac : vFrac), startPos + d));
+      if (axis === 'h') scrollTo(np, vPos);
+      else scrollTo(hPos, np);
+    };
+    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
   const scrollBy = (dx: number, dy: number) => {
     onView({ ...view, x: view.x - dx, y: view.y - dy });
   };
@@ -818,17 +835,18 @@ export function Canvas(props: CanvasProps) {
       <div className="classic-scrollbar h" onPointerDown={(e) => e.stopPropagation()}>
         <button className="sb-arrow" onClick={() => scrollBy(-60, 0)}>◄</button>
         <div className="sb-track" onClick={(e) => { const r = (e.currentTarget as HTMLDivElement).getBoundingClientRect(); scrollTo((e.clientX - r.left) / r.width, vPos); }}>
-          <div className="sb-thumb" style={{ left: `${hPos * 100}%`, width: `${hFrac * 100}%` }} />
+          <div className="sb-thumb" onPointerDown={dragThumb('h')} onClick={(e) => e.stopPropagation()} style={{ left: `${hPos * 100}%`, width: `${hFrac * 100}%` }} />
         </div>
         <button className="sb-arrow" onClick={() => scrollBy(60, 0)}>►</button>
       </div>
       <div className="classic-scrollbar v" onPointerDown={(e) => e.stopPropagation()}>
         <button className="sb-arrow" onClick={() => scrollBy(0, -60)}>▲</button>
         <div className="sb-track" onClick={(e) => { const r = (e.currentTarget as HTMLDivElement).getBoundingClientRect(); scrollTo(hPos, (e.clientY - r.top) / r.height); }}>
-          <div className="sb-thumb" style={{ top: `${vPos * 100}%`, height: `${vFrac * 100}%` }} />
+          <div className="sb-thumb" onPointerDown={dragThumb('v')} onClick={(e) => e.stopPropagation()} style={{ top: `${vPos * 100}%`, height: `${vFrac * 100}%` }} />
         </div>
         <button className="sb-arrow" onClick={() => scrollBy(0, 60)}>▼</button>
       </div>
+      <div className="sb-corner" />
 
       {menu && (
         <div className="context-menu" style={{ left: menu.sx, top: menu.sy }}>
