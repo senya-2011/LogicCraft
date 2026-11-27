@@ -38,6 +38,14 @@ const RU: Record<string, string> = {
   'Click the page to place text': 'Кликните по листу, чтобы поставить текст',
   'Wire: drag to a pin or click to add bends; double-click or Enter to finish': 'Провод: тяните к выводу или кликайте для изгибов; двойной клик или Enter — завершить',
   'Language': 'Язык',
+  'OK': 'ОК', 'Cancel': 'Отмена', 'Apply': 'Применить', 'Close': 'Закрыть',
+  'About LogicCraft': 'О программе LogicCraft', 'Add Text': 'Добавить текст', 'Description': 'Описание', 'Design Attributes': 'Атрибуты проекта', 'Designer': 'Разработчик',
+  'Frequency Hz': 'Частота, Гц', 'Keyboard Shortcuts': 'Горячие клавиши', 'Library Folder': 'Папка библиотек', 'Name': 'Имя', 'Orientation': 'Ориентация', 'Part Info': 'Свойства детали',
+  'Reference': 'Обозначение', 'Signal Name': 'Имя сигнала', 'Type': 'Тип', 'Value': 'Значение', 'Value / label': 'Значение / метка',
+  'Import LogicCraft': 'Импорт LogicCraft', 'Print Setup': 'Параметры печати', 'Page': 'Страница', 'Get Info': 'Свойства', 'Options': 'Параметры',
+  'Use the system print dialog from File > Print.': 'Используйте системный диалог печати: Файл > Печать.', 'No recent files.': 'Нет недавних файлов.', 'Landscape.': 'Альбомная.',
+  'Select a part first.': 'Сначала выберите деталь.', 'This option is available for sub-circuits.': 'Эта функция доступна для подсхем.',
+
   'Discard unsaved changes?': 'Отбросить несохранённые изменения?',
 };
 

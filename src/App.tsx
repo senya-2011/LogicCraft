@@ -708,14 +708,14 @@ export default function App() {
       <StatusBar message={statusMsg} cursor={cursor} zoom={view.zoom} time={sim.time} status={sim.status} sheetName={sheet.name} />
 
       {dialog?.kind === 'about' && (
-        <ClassicDialog title="About LogicCraft" onClose={() => setDialog(null)} buttons={<button className="win-btn" onClick={() => setDialog(null)}>OK</button>}>
+        <ClassicDialog title={t("About LogicCraft")} onClose={() => setDialog(null)} buttons={<button className="win-btn" onClick={() => setDialog(null)}>{t('OK')}</button>}>
           <p><b>LogicCraft</b> — native schematic editor and simulator.</p>
           <p>Native project: Rust + Tauri + React. Libraries are loaded from the <b>LIBS</b> folder (LogicCraft .clf).</p>
           <p>Version 0.1.0</p>
         </ClassicDialog>
       )}
       {dialog?.kind === 'shortcuts' && (
-        <ClassicDialog title="Keyboard Shortcuts" width={440} onClose={() => setDialog(null)} buttons={<button className="win-btn" onClick={() => setDialog(null)}>OK</button>}>
+        <ClassicDialog title={t("Keyboard Shortcuts")} width={440} onClose={() => setDialog(null)} buttons={<button className="win-btn" onClick={() => setDialog(null)}>{t('OK')}</button>}>
           <table className="shortcut-table">
             <tbody>
               <tr><td>V</td><td>Select</td></tr>
@@ -734,12 +734,12 @@ export default function App() {
         </ClassicDialog>
       )}
       {dialog?.kind === 'message' && (
-        <ClassicDialog title={dialog.title} width={480} onClose={() => setDialog(null)} buttons={<button className="win-btn" onClick={() => setDialog(null)}>OK</button>}>
-          {dialog.lines.map((l, i) => <p key={i}>{l}</p>)}
+        <ClassicDialog title={t(dialog.title)} width={480} onClose={() => setDialog(null)} buttons={<button className="win-btn" onClick={() => setDialog(null)}>{t('OK')}</button>}>
+          {dialog.lines.map((l, i) => <p key={i}>{t(l)}</p>)}
         </ClassicDialog>
       )}
       {dialog?.kind === 'libraries' && (
-        <ClassicDialog title="Library Folder" width={560} onClose={() => setDialog(null)} buttons={<button className="win-btn" onClick={() => setDialog(null)}>OK</button>}>
+        <ClassicDialog title={t("Library Folder")} width={560} onClose={() => setDialog(null)} buttons={<button className="win-btn" onClick={() => setDialog(null)}>{t('OK')}</button>}>
           <p>Folder: {catalog.dir ?? 'not found'}</p>
           {catalog.warnings.map((w, i) => <p key={i}>{w}</p>)}
           <div className="library-dialog-list">
@@ -748,23 +748,23 @@ export default function App() {
         </ClassicDialog>
       )}
       {dialog?.kind === 'attributes' && (
-        <ClassicDialog title="Design Attributes" width={460} onClose={() => setDialog(null)} buttons={<button className="win-btn" onClick={() => setDialog(null)}>OK</button>}>
+        <ClassicDialog title={t("Design Attributes")} width={460} onClose={() => setDialog(null)} buttons={<button className="win-btn" onClick={() => setDialog(null)}>{t('OK')}</button>}>
           <fieldset className="groupbox">
             <legend>Design</legend>
-            <div className="form-row"><label>Name</label><input className="classic-input" defaultValue={project.name} onChange={(e) => updateProject((d) => void (d.name = e.target.value))} /></div>
-            <div className="form-row"><label>Designer</label><input className="classic-input" defaultValue="Student" /></div>
-            <div className="form-row"><label>Description</label><input className="classic-input" defaultValue="Digital logic laboratory" /></div>
+            <div className="form-row"><label>{t('Name')}</label><input className="classic-input" defaultValue={project.name} onChange={(e) => updateProject((d) => void (d.name = e.target.value))} /></div>
+            <div className="form-row"><label>{t('Designer')}</label><input className="classic-input" defaultValue="Student" /></div>
+            <div className="form-row"><label>{t('Description')}</label><input className="classic-input" defaultValue="Digital logic laboratory" /></div>
           </fieldset>
         </ClassicDialog>
       )}
       {dialog?.kind === 'textLabel' && (
-        <ClassicDialog title="Add Text" onClose={() => setDialog(null)} buttons={<><button className="win-btn" onClick={() => setDialog(null)}>Cancel</button><button className="win-btn default" onClick={(e) => { const v = (document.getElementById('text-label-input') as HTMLInputElement)?.value ?? 'Text'; if (v.trim()) updateSheet((d) => void newLabel(d, dialog.x, dialog.y, v, 'text')); setDialog(null); }}>OK</button></>}>
-          <div className="form-row"><label>Text</label><input id="text-label-input" className="classic-input" defaultValue="Text" autoFocus /></div>
+        <ClassicDialog title={t("Add Text")} onClose={() => setDialog(null)} buttons={<><button className="win-btn" onClick={() => setDialog(null)}>{t('Cancel')}</button><button className="win-btn default" onClick={(e) => { const v = (document.getElementById('text-label-input') as HTMLInputElement)?.value ?? 'Text'; if (v.trim()) updateSheet((d) => void newLabel(d, dialog.x, dialog.y, v, 'text')); setDialog(null); }}>{t('OK')}</button></>}>
+          <div className="form-row"><label>{t('Text')}</label><input id="text-label-input" className="classic-input" defaultValue="Text" autoFocus /></div>
         </ClassicDialog>
       )}
       {dialog?.kind === 'renameWire' && (
-        <ClassicDialog title="Signal Name" onClose={() => setDialog(null)} buttons={<><button className="win-btn" onClick={() => setDialog(null)}>Cancel</button><button className="win-btn default" onClick={() => { const v = (document.getElementById('net-name-input') as HTMLInputElement)?.value ?? ''; updateSheet((d) => { const w = d.wires.find((x) => x.id === dialog.id); if (w) w.netName = v.trim() || undefined; }); setDialog(null); }}>OK</button></>}>
-          <div className="form-row"><label>Name</label><input id="net-name-input" className="classic-input" defaultValue={dialog.value} autoFocus /></div>
+        <ClassicDialog title={t("Signal Name")} onClose={() => setDialog(null)} buttons={<><button className="win-btn" onClick={() => setDialog(null)}>{t('Cancel')}</button><button className="win-btn default" onClick={() => { const v = (document.getElementById('net-name-input') as HTMLInputElement)?.value ?? ''; updateSheet((d) => { const w = d.wires.find((x) => x.id === dialog.id); if (w) w.netName = v.trim() || undefined; }); setDialog(null); }}>{t('OK')}</button></>}>
+          <div className="form-row"><label>{t('Name')}</label><input id="net-name-input" className="classic-input" defaultValue={dialog.value} autoFocus /></div>
         </ClassicDialog>
       )}
       {dialog?.kind === 'partInfo' && selectedPart && selectedDef && (
