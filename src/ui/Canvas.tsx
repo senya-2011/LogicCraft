@@ -136,13 +136,42 @@ export function Canvas(props: CanvasProps) {
   } = props;
 
   const wrapRef = useRef<HTMLDivElement>(null);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const onViewRef = useRef(onView);
+  onViewRef.current = onView;
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const handler = (e: WheelEvent) => {
+      e.preventDefault();
+      const v = viewRef.current;
+      if (e.ctrlKey || e.metaKey) {
+        const svg = svgRef.current;
+        if (!svg) return;
+        const r = svg.getBoundingClientRect();
+        const sx = e.clientX - r.left;
+        const sy = e.clientY - r.top;
+        const wx = (sx - v.x) / v.zoom;
+        const wy = (sy - v.y) / v.zoom;
+        const z = Math.min(4, Math.max(0.02, v.zoom * Math.exp(-e.deltaY * 0.01)));
+        onViewRef.current({ zoom: z, x: sx - wx * z, y: sy - wy * z });
+      } else {
+        const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
+        const dy = e.shiftKey ? 0 : e.deltaY;
+        onViewRef.current({ ...v, x: v.x - dx, y: v.y - dy });
+      }
+    };
+    el.addEventListener('wheel', handler, { passive: false });
+    return () => el.removeEventListener('wheel', handler);
+  }, []);
   const svgRef = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const [preview, setPreview] = useState<Point | null>(null);
   const [wireDraft, setWireDraft] = useState<Point[] | null>(null);
   const wireDraftRef = useRef<Point[] | null>(null);
-  const lastPartDown = useRef<{ t: number; id: string } | null>(null);
+  const wireDragRef = useRef<{ x: number; y: number } | null>(null);
   const [hoverPin, setHoverPin] = useState<{ partId: string; pinName: string; point: Point } | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [size, setSize] = useState({ w: 900, h: 500 });
@@ -177,7 +206,7 @@ export function Canvas(props: CanvasProps) {
   }, [sheet.parts, defs]);
 
   function hitTest(world: Point, opts: { pins?: boolean; wires?: boolean } = {}): Hit {
-    const pinRadius = 12 / zoom;
+    const pinRadius = Math.min(7 / zoom, 30);
     if (opts.pins !== false) {
       for (const { part, def } of partHits) {
         for (const pin of def.pins) {
@@ -217,7 +246,7 @@ export function Canvas(props: CanvasProps) {
     for (const { part, def } of partHits) {
       for (const pin of def.pins) {
         const p = pinWorld(part, pin);
-        if (Math.hypot(p.x - world.x, p.y - world.y) <= 14 / zoom) return { part, pin, point: p };
+        if (Math.hypot(p.x - world.x, p.y - world.y) <= Math.min(8 / zoom, 34)) return { part, pin, point: p };
       }
     }
     return null;
@@ -335,7 +364,7 @@ export function Canvas(props: CanvasProps) {
       return;
     }
 
-    if (tool === 'wire') {
+    if (tool === 'wire' || wireDraftRef.current) {
       const pin = pinUnder(world);
       const target = pin ? pin.point : snapped;
       const draft = wireDraftRef.current;
@@ -365,20 +394,18 @@ export function Canvas(props: CanvasProps) {
       if (!additive) onSelection(new Set());
       return;
     }
-    if (hit.kind === 'part' || hit.kind === 'pin') {
-      const now = Date.now();
-      if (lastPartDown.current && lastPartDown.current.id === hit.part.id && now - lastPartDown.current.t < 420) {
-        lastPartDown.current = null;
-        onEditPart(hit.part.id);
-        return;
-      }
-      lastPartDown.current = { t: now, id: hit.part.id };
-    } else {
-      lastPartDown.current = null;
+    if (hit.kind === 'pin' && !additive) {
+      const pts = [hit.point];
+      setWireDraft(pts);
+      wireDraftRef.current = pts;
+      wireDragRef.current = { x: e.clientX, y: e.clientY };
+      onStatus('Wire: drag to a pin or click to add bends; double-click or Enter to finish');
+      (e.target as Element).setPointerCapture?.(e.pointerId);
+      return;
     }
     beginMove(hit, world, additive);
     // push-button is active while held
-    if (hit.kind === 'part' && defs.get(hit.part.defId)?.behavior.kind === 'pushbutton' && sim.active) {
+    if (hit.kind === 'part' && defs.get(hit.part.defId)?.behavior.kind === 'pushbutton' ) {
       onInteract(hit.part.id, true);
     }
     (e.target as Element).setPointerCapture?.(e.pointerId);
@@ -403,7 +430,7 @@ export function Canvas(props: CanvasProps) {
       dragRef.current = next;
       return;
     }
-    if (tool === 'wire') {
+    if (tool === 'wire' || wireDraftRef.current) {
       const pin = pinUnder(world);
       setHoverPin(pin ? { partId: pin.part.id, pinName: pin.pin.name, point: pin.point } : null);
       setPreview(pin ? pin.point : snapPoint(world, grid, snap));
@@ -415,6 +442,16 @@ export function Canvas(props: CanvasProps) {
   }
 
   async function onPointerUp(e: React.PointerEvent): Promise<void> {
+    const wd = wireDragRef.current;
+    if (wd) {
+      wireDragRef.current = null;
+      if (wireDraftRef.current && Math.hypot(e.clientX - wd.x, e.clientY - wd.y) > 6) {
+        const world = toWorld(e.clientX, e.clientY);
+        const pin = pinUnder(world);
+        finishWire([...wireDraftRef.current, pin ? pin.point : snapPoint(world, grid, snap)]);
+      }
+      return;
+    }
     const d = dragRef.current;
     setDrag(null);
     dragRef.current = null;
@@ -443,13 +480,13 @@ export function Canvas(props: CanvasProps) {
     if (d.kind === 'move') {
       const moved = d.moved;
       // stop pushbutton
-      if (d.part && defs.get(d.part.defId)?.behavior.kind === 'pushbutton' && sim.active) onInteract(d.part.id, false);
+      if (d.part && defs.get(d.part.defId)?.behavior.kind === 'pushbutton') onInteract(d.part.id, false);
       if (moved) {
         onEndDrag(d.snapshot);
       } else if (d.part) {
         const beh = defs.get(d.part.defId)?.behavior.kind;
         if (beh === 'switch' || beh === 'keyboard' || beh === 'pushbutton') {
-          if (!(beh === 'pushbutton' && sim.active)) onInteract(d.part.id, true);
+          if (beh !== 'pushbutton') onInteract(d.part.id, true);
         }
       }
     }
@@ -466,8 +503,9 @@ export function Canvas(props: CanvasProps) {
     }
     const hit = hitTest(world);
     if (!hit) return;
-    if (hit.kind === 'part' || hit.kind === 'pin') onEditPart(hit.part.id);
-    else if (hit.kind === 'wire') onRenameWire(hit.wire.id);
+    if (hit.kind === 'part' || hit.kind === 'pin') {
+      if (!['switch', 'pushbutton', 'keyboard'].includes(defs.get(hit.part.defId)?.behavior.kind ?? '')) onEditPart(hit.part.id);
+    } else if (hit.kind === 'wire') onRenameWire(hit.wire.id);
   }
 
   function onContextMenu(e: React.MouseEvent): void {
@@ -630,19 +668,6 @@ export function Canvas(props: CanvasProps) {
     <div
       ref={wrapRef}
       className="canvas-wrap"
-      onWheel={(e) => {
-        e.preventDefault();
-        const svg = svgRef.current;
-        if (!svg) return;
-        const r = svg.getBoundingClientRect();
-        const sx = e.clientX - r.left;
-        const sy = e.clientY - r.top;
-        const wx = (sx - view.x) / view.zoom;
-        const wy = (sy - view.y) / view.zoom;
-        const factor = Math.exp(-e.deltaY * 0.0012);
-        const z = Math.min(4, Math.max(0.02, view.zoom * factor));
-        onView({ zoom: z, x: sx - wx * z, y: sy - wy * z });
-      }}
     >
       <svg
         ref={svgRef}

@@ -5,6 +5,7 @@ import { formatTime } from './format';
 import { Icon } from './Icon';
 
 interface Props {
+  height?: number;
   open: boolean;
   onToggle: () => void;
   traces: Map<number, Trace>;
@@ -91,7 +92,7 @@ export function TimingPanel(props: Props) {
   }
 
   return (
-    <div className="timing-panel">
+    <div className="timing-panel" style={props.height ? { flexBasis: props.height, height: props.height } : undefined}>
       <div className="timing-tabs"><span className="active">Timing</span></div>
       <div className="timing-head">
         <div className="timing-title">

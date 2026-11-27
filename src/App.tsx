@@ -89,6 +89,7 @@ export default function App() {
   const [preview, setPreview] = useState(true);
   const [signalIds, setSignalIds] = useState<Set<number>>(new Set());
   const [timingOpen, setTimingOpen] = useState(true);
+  const [timingH, setTimingH] = useState(168);
   const [showLibrary, setShowLibrary] = useState(true);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [statusMsg, setStatusMsg] = useState('Ready');
@@ -289,6 +290,8 @@ export default function App() {
         });
       });
       setSelection(new Set([partId]));
+      setPending(null);
+      setTool('select');
       setStatusMsg(`${pending.part.name} placed`);
       if (def.behavior.kind === 'unknown') notify(`${pending.part.name}: symbol placed, no simulation model yet`, true);
     },
@@ -320,21 +323,16 @@ export default function App() {
       let value = 0;
       if (kind === 'pushbutton') value = down ? 1 : 0;
       else if (kind === 'keyboard') {
-        let cur = Number(part.props.value ?? '0') & 0xf;
-        if (sim.status !== 'idle') {
-          cur = 0;
-          for (let i = 0; i < 4; i++) if (sim.display.pinValues?.get(`${part.id}.Q${i}`) === 1) cur |= 1 << i;
-        }
+        let cur = 0;
+        for (let i = 0; i < 4; i++) if (sim.display.pinValues?.get(`${part.id}.Q${i}`) === 1) cur |= 1 << i;
         value = (cur + 1) & 0xf;
       } else {
-        let cur = part.props.value === '1' ? 1 : 0;
-        if (sim.status !== 'idle') cur = sim.display.pinValues?.get(`${part.id}.${out}`) === 1 ? 1 : 0;
+        const cur = sim.display.pinValues?.get(`${part.id}.${out}`) === 1 ? 1 : 0;
         value = cur ? 0 : 1;
       }
-      if (sim.status !== 'idle') sim.setInput(partId, value);
-      else updateSheet((d) => { const p = d.parts.find((x) => x.id === partId); if (p) p.props.value = value.toString(16); });
+      sim.setInput(partId, value);
     },
-    [sheet, defs, sim, updateSheet],
+    [sheet, defs, sim],
   );
 
   const newProject = useCallback(() => {
@@ -623,7 +621,23 @@ export default function App() {
           <div className="sheet-tab-row">
             <div className="sheet-tab active"><span className="tab-icon" />{sheet.name}</div>
           </div>
+          {timingOpen && (
+            <div
+              className="timing-splitter"
+              title="Drag to resize"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                const startY = e.clientY;
+                const startH = timingH;
+                const move = (ev: PointerEvent) => setTimingH(Math.min(600, Math.max(80, startH + (startY - ev.clientY))));
+                const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+                window.addEventListener('pointermove', move);
+                window.addEventListener('pointerup', up);
+              }}
+            />
+          )}
           <TimingPanel
+            height={timingH}
             open={timingOpen}
             onToggle={() => setTimingOpen((v) => !v)}
             traces={sim.traces}

@@ -195,7 +195,7 @@ button { cursor: default; }
 .timing-tabs { height: 20px; display: flex; align-items: flex-end; padding: 2px 3px 0; gap: 2px; background: var(--face); }
 .timing-tabs span { height: 18px; padding: 2px 10px; border-top: 1px solid var(--white); border-left: 1px solid var(--white); border-right: 1px solid var(--shadow); background: var(--face); }
 .timing-tabs span.active { background: var(--face-light); border-bottom: 1px solid var(--face-light); margin-bottom: -1px; }
-.timing-panel { flex-basis: 164px; height: 164px; }
+
 .timing-head { height: 21px; }
 .timing-controls .chip, .timing-controls .icon-btn { font-size: 10px; }
 .shortcut-table { width: 100%; border-collapse: collapse; }
@@ -221,3 +221,5 @@ button { cursor: default; }
 .speed-slider::-moz-range-track { height: 4px; background: #9a9a9a; }
 .speed-slider::-moz-range-thumb { width: 9px; height: 15px; border-radius: 0; background: var(--face); border: 1px solid var(--shadow); }
 .speed-label { width: 34px; font-size: 10px; }
+
+.timing-splitter { flex: 0 0 5px; height: 5px; cursor: ns-resize; background: var(--face); border-top: 1px solid var(--white); border-bottom: 1px solid var(--shadow); }
