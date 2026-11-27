@@ -326,12 +326,9 @@ export function Canvas(props: CanvasProps) {
       for (const w of draft.wires) {
         const o = d.wireOrigins.get(w.id);
         if (!o) continue;
-        o.attached.forEach((i) => {
-          if (w.points[i]) {
-            w.points[i].x = o.points[i].x + dx;
-            w.points[i].y = o.points[i].y + dy;
-          }
-        });
+        // rebuild from the original points so repeated moves never accumulate; keep wires orthogonal
+        const base = o.points.map((p, i) => (o.attached.has(i) ? { x: p.x + dx, y: p.y + dy } : { x: p.x, y: p.y }));
+        w.points = o.attached.size < o.points.length ? simplifyPath(manhattan(base)) : base;
       }
       for (const l of draft.labels) {
         const o = d.labelOrigins.get(l.id);

@@ -1,7 +1,6 @@
 import { clone, createEmptyProject, uid, type Project } from '../model';
 
 export const PROJECT_EXT = '.lwlab';
-export const AUTOSAVE_KEY = 'logiccraft-web:autosave:v1';
 
 export function serializeProject(project: Project): string {
   return JSON.stringify(project, null, 2);
