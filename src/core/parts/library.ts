@@ -233,10 +233,11 @@ ioDefs.push({
     width: 200,
     height: 160,
     prims: [
-      { t: 'line', x1: 0, y1: 80, x2: 60, y2: 80 },
-      { t: 'line', x1: 140, y1: 80, x2: 200, y2: 80 },
-      { t: 'circle', cx: 60, cy: 80, r: 7, fill: '#fff' },
-      { t: 'circle', cx: 140, cy: 80, r: 7, fill: '#fff' },
+      { t: 'text', x: 18, y: 56, text: '1', size: 28, anchor: 'middle' },
+      { t: 'line', x1: 32, y1: 46, x2: 56, y2: 46 },
+      { t: 'text', x: 18, y: 126, text: '0', size: 28, anchor: 'middle' },
+      { t: 'line', x1: 32, y1: 116, x2: 56, y2: 116 },
+      { t: 'line', x1: 130, y1: 80, x2: 200, y2: 80 },
     ],
   },
   behavior: { kind: 'switch' },
@@ -300,6 +301,7 @@ ioDefs.push({
     prims: [
       { t: 'line', x1: 0, y1: 70, x2: 40, y2: 70 },
       { t: 'poly', pts: [[40, 30], [140, 30], [140, 110], [40, 110]], close: true, fill: '#fff' },
+      { t: 'poly', pts: [[48, 38], [132, 38], [132, 102], [48, 102]], close: true, fill: '#fff' },
     ],
   },
   behavior: { kind: 'probe' },

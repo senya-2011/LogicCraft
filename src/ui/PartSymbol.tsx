@@ -125,16 +125,13 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
 
   if (def.behavior.kind === 'probe') {
     const v = live ? inVal : undefined;
-    const r = rectBody ? Math.min(bb.w, bb.h) * 0.32 : 28;
-    const cx = rectBody ? bb.x + bb.w / 2 : 90;
-    const cy = rectBody ? bb.y + bb.h / 2 : 70;
+    const pcx = rectBody ? bb.x + bb.w / 2 : 90;
+    const pcy = rectBody ? bb.y + bb.h / 2 : 70;
+    const size = rectBody ? Math.min(bb.w, bb.h) * 0.5 : 46;
     displayNodes.push(
-      <g key="probe">
-        <circle cx={cx} cy={cy} r={r} fill={v === 1 ? '#fee2e2' : v === 0 ? '#dbeafe' : '#f1f5f9'} stroke={v === 1 || v === 0 ? valueColor(v) : INK} strokeWidth={3} />
-        <text x={cx} y={cy + r * 0.35} textAnchor="middle" fontSize={r * 1.1} fontFamily="ui-monospace, monospace" fontWeight={700} fill={valueColor(v, INK)}>
-          {live ? bitName(v ?? 3) : '?'}
-        </text>
-      </g>,
+      <text key="probe" x={pcx} y={pcy + size * 0.35} textAnchor="middle" fontSize={size} fontFamily="Arial, Helvetica, sans-serif" fill={INK}>
+        {live ? bitName(v ?? 3) : '?'}
+      </text>,
     );
   }
 
@@ -158,15 +155,9 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
   if (def.behavior.kind === 'switch') {
     const v = live ? outVal : (part.props.value ?? '0') === '1' ? 1 : 0;
     const closed = v === 1;
-    const x0 = rectBody ? bb.x + bb.w * 0.28 : 60;
-    const x1 = rectBody ? bb.x + bb.w * 0.72 : 140;
-    const yy = rectBody ? bb.y + bb.h * 0.55 : 80;
+    // lever pivots at the output and rests on the "1" or "0" contact
     displayNodes.push(
-      <g key="sw">
-        <line x1={x0} y1={yy} x2={x0 + (x1 - x0) * (closed ? 1 : 0.9)} y2={closed ? yy : yy - (rectBody ? bb.h * 0.3 : 50)} stroke={INK} strokeWidth={6} strokeLinecap="round" />
-        <circle cx={x0} cy={yy} r={7} fill={INK} />
-        <circle cx={x1} cy={yy} r={7} fill={INK} />
-      </g>,
+      <line key="sw" x1={130} y1={80} x2={56} y2={closed ? 46 : 116} stroke={INK} strokeWidth={3} strokeLinecap="round" />,
     );
   }
 
