@@ -1,0 +1,22 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+build/
+src-tauri/target/
+src-tauri/gen/
+*.tsbuildinfo
+*.log
+
+# OS/editor
+.DS_Store
+.vite/
+coverage/
+
+# installers / bundles
+*.dmg
+*.msi
+*.pkg
+*.exe
+*.app/

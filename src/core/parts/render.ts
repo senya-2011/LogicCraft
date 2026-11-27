@@ -1,0 +1,76 @@
+import type { BodyDef, PartDef, PinDef, Point } from '../model';
+
+export function gateBounds(body: Extract<BodyDef, { kind: 'gate' }>) {
+  const w = body.width;
+  const h = body.height;
+  const left = body.left ?? 70;
+  const right = body.right ?? w - 100;
+  const top = body.top ?? 10;
+  const bottom = body.bottom ?? h - 10;
+  return { left, right, top, bottom, bubbleX: right, bubbleY: top + (bottom - top) / 2, bubbleR: 10 };
+}
+
+export function gatePath(body: Extract<BodyDef, { kind: 'gate' }>): string {
+  const { left, right, top, bottom } = gateBounds(body);
+  const h = bottom - top;
+  const cy = (top + bottom) / 2;
+  if (body.shape === 'and') {
+    const r = h / 2;
+    return `M ${left} ${top} L ${right - r} ${top} A ${r} ${r} 0 0 1 ${right - r} ${bottom} L ${left} ${bottom} Z`;
+  }
+  if (body.shape === 'or' || body.shape === 'xor') {
+    const dx = body.shape === 'xor' ? 12 : 0;
+    return [
+      `M ${left + dx} ${top}`,
+      `C ${left + h * 0.55} ${top} ${right - h * 0.28} ${top + h * 0.18} ${right} ${cy}`,
+      `C ${right - h * 0.28} ${bottom - h * 0.18} ${left + h * 0.55} ${bottom} ${left + dx} ${bottom}`,
+      `C ${left + h * 0.3} ${bottom - h * 0.2} ${left + h * 0.3} ${top + h * 0.2} ${left + dx} ${top}`,
+      'Z',
+    ].join(' ');
+  }
+  // not / buffer triangle
+  return `M ${left} ${top} L ${left} ${bottom} L ${right} ${cy} Z`;
+}
+
+/** point on the body edge for a pin (where the stub ends / bubble sits) */
+export function bodyEdge(def: PartDef, pin: PinDef): Point {
+  const b = def.body;
+  if (b.kind === 'gate') {
+    const g = gateBounds(b);
+    if (pin.dir === 'out' || pin.x >= g.right) return { x: g.right, y: pin.y };
+    if (pin.x <= g.left) return { x: g.left, y: pin.y };
+    return { x: Math.max(g.left, Math.min(g.right, pin.x)), y: pin.y };
+  }
+  if (b.kind === 'rect') {
+    const x0 = b.x ?? 0;
+    const y0 = b.y ?? 0;
+    if (pin.x < x0) return { x: x0, y: pin.y };
+    if (pin.x > x0 + b.width) return { x: x0 + b.width, y: pin.y };
+    if (pin.y < y0) return { x: pin.x, y: y0 };
+    if (pin.y > y0 + b.height) return { x: pin.x, y: y0 + b.height };
+    return { x: pin.x, y: pin.y };
+  }
+  // generic shape: closest side of the declared body box
+  const cx = b.width / 2;
+  const cy = b.height / 2;
+  const dx = pin.x - cx;
+  const dy = pin.y - cy;
+  if (Math.abs(dx / (b.width || 1)) > Math.abs(dy / (b.height || 1))) {
+    return { x: dx > 0 ? b.width : 0, y: pin.y };
+  }
+  return { x: pin.x, y: dy > 0 ? b.height : 0 };
+}
+
+export function bodyBox(def: PartDef): { x: number; y: number; w: number; h: number } {
+  const b = def.body;
+  if (b.kind === 'gate') {
+    const g = gateBounds(b);
+    return { x: g.left, y: g.top, w: g.right - g.left, h: g.bottom - g.top };
+  }
+  if (b.kind === 'rect') return { x: b.x ?? 0, y: b.y ?? 0, w: b.width, h: b.height };
+  return { x: 0, y: 0, w: b.width, h: b.height };
+}
+
+export function isInputPin(pin: PinDef): boolean {
+  return pin.dir === 'in';
+}

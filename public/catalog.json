@@ -1,0 +1,5549 @@
+{
+ "dir": "LIBS",
+ "libraries": [
+  {
+   "name": "7400DEVS.CLF",
+   "path": "7400DEVS.CLF",
+   "parts": [
+    {
+     "name": "192PLA",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14",
+      "PIN15",
+      "PIN16",
+      "PIN17",
+      "PIN18",
+      "PIN19",
+      "PIN20",
+      "PIN21",
+      "PIN22",
+      "PIN23",
+      "PIN24",
+      "PIN25",
+      "PIN26"
+     ]
+    },
+    {
+     "name": "193PLA",
+     "pins": [
+      "CLR",
+      "LD/",
+      "UP/",
+      "DN/",
+      "IN0",
+      "IN1",
+      "IN2",
+      "IN3",
+      "OUT0",
+      "OUT1",
+      "OUT2",
+      "OUT3",
+      "SET0",
+      "SET1",
+      "SET2",
+      "SET3",
+      "CLR0",
+      "CLR1",
+      "CLR2",
+      "CLR3",
+      "BOR",
+      "CAR"
+     ]
+    },
+    {
+     "name": "45LOGIC",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "46LOGIC",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14",
+      "PIN15"
+     ]
+    },
+    {
+     "name": "46LOGIC",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14",
+      "PIN15"
+     ]
+    },
+    {
+     "name": "49LOGIC",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12"
+     ]
+    },
+    {
+     "name": "74153 PLA",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "74153 PLA",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "74154 PLA",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14",
+      "PIN15",
+      "PIN16",
+      "PIN17",
+      "PIN18",
+      "PIN19",
+      "PIN20",
+      "PIN21",
+      "PIN22"
+     ]
+    },
+    {
+     "name": "74157 PLA",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "74157 PLA",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "74162 PLA",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14",
+      "PIN15",
+      "PIN16"
+     ]
+    },
+    {
+     "name": "74162 PLA",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14",
+      "PIN15",
+      "PIN16"
+     ]
+    },
+    {
+     "name": "74_00",
+     "pins": [
+      "A1",
+      "A2",
+      "A3",
+      "A4",
+      "B1",
+      "B2",
+      "B3",
+      "B4",
+      "X1",
+      "X2",
+      "X3",
+      "X4"
+     ]
+    },
+    {
+     "name": "74_02",
+     "pins": [
+      "A1",
+      "A2",
+      "A3",
+      "A4",
+      "B1",
+      "B2",
+      "B3",
+      "B4",
+      "X1",
+      "X2",
+      "X3",
+      "X4"
+     ]
+    },
+    {
+     "name": "74_03",
+     "pins": [
+      "A1",
+      "A2",
+      "A3",
+      "A4",
+      "B1",
+      "B2",
+      "B3",
+      "B4",
+      "X1",
+      "X2",
+      "X3",
+      "X4",
+      "A5",
+      "A6",
+      "Y1",
+      "Y2",
+      "Y3",
+      "Y4",
+      "Y5",
+      "Y6"
+     ]
+    },
+    {
+     "name": "74_04",
+     "pins": [
+      "A1",
+      "A2",
+      "A3",
+      "A4",
+      "A5",
+      "A6",
+      "Y1",
+      "Y2",
+      "Y3",
+      "Y4",
+      "Y5",
+      "Y6",
+      "B1",
+      "B2",
+      "B3",
+      "B4",
+      "X1",
+      "X2",
+      "X3",
+      "X4"
+     ]
+    },
+    {
+     "name": "74_08",
+     "pins": [
+      "A1",
+      "A2",
+      "A3",
+      "A4",
+      "B1",
+      "B2",
+      "B3",
+      "B4",
+      "X1",
+      "X2",
+      "X3",
+      "X4",
+      "C1",
+      "C2",
+      "C3",
+      "Y1",
+      "Y2",
+      "Y3"
+     ]
+    },
+    {
+     "name": "74_10",
+     "pins": [
+      "A1",
+      "A2",
+      "A3",
+      "B1",
+      "B2",
+      "B3",
+      "C1",
+      "C2",
+      "C3",
+      "Y1",
+      "Y2",
+      "Y3",
+      "D1",
+      "D2"
+     ]
+    },
+    {
+     "name": "74_138",
+     "pins": [
+      "PIN1",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9"
+     ]
+    },
+    {
+     "name": "74_139.a",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7"
+     ]
+    },
+    {
+     "name": "74_139.b",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "74_151",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "74_153",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14",
+      "PIN15",
+      "PIN16",
+      "PIN17",
+      "PIN18",
+      "PIN19",
+      "PIN20",
+      "PIN21",
+      "PIN22"
+     ]
+    },
+    {
+     "name": "74_154",
+     "pins": [
+      "PIN1",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14",
+      "PIN15",
+      "PIN16",
+      "PIN17",
+      "PIN18",
+      "PIN19",
+      "PIN2",
+      "PIN20",
+      "PIN21",
+      "PIN22",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9"
+     ]
+    },
+    {
+     "name": "74_157",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "74_160",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "74_161",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "74_162",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "74_163",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "74_164",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "74_165",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "74_166",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "74_174",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "74_175",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14",
+      "BO/",
+      "CLR",
+      "CO/",
+      "DN/",
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "LD/",
+      "QA",
+      "QB",
+      "QC",
+      "QD",
+      "UP/"
+     ]
+    },
+    {
+     "name": "74_192",
+     "pins": [
+      "BO/",
+      "CLR",
+      "CO/",
+      "DN/",
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "LD/",
+      "QA",
+      "QB",
+      "QC",
+      "QD",
+      "UP/",
+      "BOR/",
+      "CAR/",
+      "DN",
+      "IN0",
+      "IN1",
+      "IN2",
+      "IN3",
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "UP"
+     ]
+    },
+    {
+     "name": "74_193",
+     "pins": [
+      "BOR/",
+      "CAR/",
+      "CLR",
+      "DN",
+      "IN0",
+      "IN1",
+      "IN2",
+      "IN3",
+      "LD/",
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "UP",
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12"
+     ]
+    },
+    {
+     "name": "74_196",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12"
+     ]
+    },
+    {
+     "name": "74_197",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14",
+      "PIN15",
+      "PIN16",
+      "PIN17",
+      "PIN18"
+     ]
+    },
+    {
+     "name": "74_20",
+     "pins": [
+      "A1",
+      "A2",
+      "B1",
+      "B2",
+      "C1",
+      "C2",
+      "D1",
+      "D2",
+      "Y1",
+      "Y2",
+      "A3",
+      "A4",
+      "A5",
+      "A6",
+      "A7",
+      "A8",
+      "Y"
+     ]
+    },
+    {
+     "name": "74_244",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14",
+      "PIN15",
+      "PIN16",
+      "PIN17",
+      "PIN18"
+     ]
+    },
+    {
+     "name": "74_245",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14",
+      "PIN15",
+      "PIN16",
+      "PIN17",
+      "PIN18"
+     ]
+    },
+    {
+     "name": "74_253",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "74_257",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14",
+      "PIN15",
+      "PIN16",
+      "PIN17",
+      "PIN18"
+     ]
+    },
+    {
+     "name": "74_30",
+     "pins": [
+      "A1",
+      "A2",
+      "A3",
+      "A4",
+      "A5",
+      "A6",
+      "A7",
+      "A8",
+      "Y",
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "74_32",
+     "pins": [
+      "A1",
+      "A2",
+      "A3",
+      "A4",
+      "B1",
+      "B2",
+      "B3",
+      "B4",
+      "X1",
+      "X2",
+      "X3",
+      "X4"
+     ]
+    },
+    {
+     "name": "74_374",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14",
+      "PIN15",
+      "PIN16",
+      "PIN17",
+      "PIN18"
+     ]
+    },
+    {
+     "name": "74_393.a",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6"
+     ]
+    },
+    {
+     "name": "74_393.b",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "A1",
+      "A2",
+      "A3",
+      "A4",
+      "B1",
+      "B2",
+      "B3",
+      "B4",
+      "X1",
+      "X2",
+      "X3",
+      "X4"
+     ]
+    },
+    {
+     "name": "74_45",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "74_46",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "74_47",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "74_48",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "74_49",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "CK1",
+      "CK2",
+      "CLR1",
+      "CLR2",
+      "J1",
+      "J2",
+      "K1",
+      "K2",
+      "Q1",
+      "Q1/",
+      "Q2",
+      "Q2/"
+     ]
+    },
+    {
+     "name": "74_73",
+     "pins": [
+      "CK1",
+      "CK2",
+      "CLR1",
+      "CLR2",
+      "J1",
+      "J2",
+      "K1",
+      "K2",
+      "Q1",
+      "Q1/",
+      "Q2",
+      "Q2/",
+      "D1",
+      "D2",
+      "PR1",
+      "PR2"
+     ]
+    },
+    {
+     "name": "74_74",
+     "pins": [
+      "CK1",
+      "CK2",
+      "CLR1",
+      "CLR2",
+      "D1",
+      "D2",
+      "PR1",
+      "PR2",
+      "Q1",
+      "Q1/",
+      "Q2",
+      "Q2/",
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "74_83",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "74_85",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14",
+      "A1",
+      "A2",
+      "A3",
+      "A4",
+      "B1",
+      "B2",
+      "B3",
+      "B4",
+      "X1",
+      "X2",
+      "X3",
+      "X4"
+     ]
+    },
+    {
+     "name": "74_86",
+     "pins": [
+      "A1",
+      "A2",
+      "A3",
+      "A4",
+      "B1",
+      "B2",
+      "B3",
+      "B4",
+      "X1",
+      "X2",
+      "X3",
+      "X4",
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10"
+     ]
+    },
+    {
+     "name": "74_90",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10"
+     ]
+    },
+    {
+     "name": "74_93",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12"
+     ]
+    },
+    {
+     "name": "74_95",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "74LS160 PLA",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14",
+      "PIN15"
+     ]
+    },
+    {
+     "name": "74LS160 PLA",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14",
+      "PIN15"
+     ]
+    },
+    {
+     "name": "85PLA",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "AND-2",
+     "pins": [
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    },
+    {
+     "name": "D Flip Flop 1",
+     "pins": [
+      "S/",
+      "J",
+      "K",
+      "R/",
+      "Q",
+      "Q/"
+     ]
+    },
+    {
+     "name": "DFF",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6"
+     ]
+    },
+    {
+     "name": "JK Flip Flop 1",
+     "pins": [
+      "S/",
+      "J",
+      "C",
+      "K",
+      "R/",
+      "Q",
+      "Q/"
+     ]
+    },
+    {
+     "name": "NAND-2",
+     "pins": [
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NAND-2 Down",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3"
+     ]
+    },
+    {
+     "name": "NAND-2 Up",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3"
+     ]
+    },
+    {
+     "name": "NAND-3",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NAND-4",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NAND-8",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "INE",
+      "INF",
+      "ING",
+      "INH",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NOR-2",
+     "pins": [
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NOR2",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3"
+     ]
+    },
+    {
+     "name": "NOT",
+     "pins": [
+      "INA",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NOT",
+     "pins": [
+      "PIN1",
+      "PIN2"
+     ]
+    },
+    {
+     "name": "O.C. NAND-2",
+     "pins": [
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    },
+    {
+     "name": "OCBUF",
+     "pins": [
+      "D0",
+      "Q0"
+     ]
+    },
+    {
+     "name": "OR-2",
+     "pins": [
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    },
+    {
+     "name": "OR2",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3"
+     ]
+    },
+    {
+     "name": "Port Bidir",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Bidir",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Bidir",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Bidir",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Select",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4"
+     ]
+    },
+    {
+     "name": "XOR-2",
+     "pins": [
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "CONNECT.CLF",
+   "path": "CONNECT.CLF",
+   "parts": [
+    {
+     "name": "+12V",
+     "pins": [
+      "+12V"
+     ]
+    },
+    {
+     "name": "+15V",
+     "pins": [
+      "+15V"
+     ]
+    },
+    {
+     "name": "+5V",
+     "pins": [
+      "+5V"
+     ]
+    },
+    {
+     "name": "-12V",
+     "pins": [
+      "-12V"
+     ]
+    },
+    {
+     "name": "-15V",
+     "pins": [
+      "-15V"
+     ]
+    },
+    {
+     "name": "-5V",
+     "pins": [
+      "-5V"
+     ]
+    },
+    {
+     "name": "Chassis Ground",
+     "pins": [
+      "Chassis Ground"
+     ]
+    },
+    {
+     "name": "Circle",
+     "pins": [
+      "PIN1"
+     ]
+    },
+    {
+     "name": "Ground",
+     "pins": [
+      "Ground"
+     ]
+    },
+    {
+     "name": "In Arrow",
+     "pins": [
+      "PIN1"
+     ]
+    },
+    {
+     "name": "Out Arrow",
+     "pins": [
+      "PIN1"
+     ]
+    },
+    {
+     "name": "Port Bidir",
+     "pins": [
+      "PIN1"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PIN1"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PIN1"
+     ]
+    },
+    {
+     "name": "SPICE Ground",
+     "pins": [
+      "0"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "DISCRETE.CLF",
+   "path": "DISCRETE.CLF",
+   "parts": [
+    {
+     "name": "ANTENNA",
+     "pins": [
+      "PIN1"
+     ]
+    },
+    {
+     "name": "BAT",
+     "pins": [
+      "NEG",
+      "POS"
+     ]
+    },
+    {
+     "name": "BRIDGE",
+     "pins": [
+      "-",
+      "AC2",
+      "AC1",
+      "+"
+     ]
+    },
+    {
+     "name": "CAP",
+     "pins": [
+      "A",
+      "B"
+     ]
+    },
+    {
+     "name": "COAX",
+     "pins": [
+      "N1",
+      "N2",
+      "N3",
+      "N4"
+     ]
+    },
+    {
+     "name": "COMGND",
+     "pins": [
+      "COMGND"
+     ]
+    },
+    {
+     "name": "CRYSTAL",
+     "pins": [
+      "A",
+      "B"
+     ]
+    },
+    {
+     "name": "DIACNBI",
+     "pins": [
+      "T1",
+      "T2"
+     ]
+    },
+    {
+     "name": "DIACNPN",
+     "pins": [
+      "A",
+      "K"
+     ]
+    },
+    {
+     "name": "DIACPNP",
+     "pins": [
+      "A",
+      "K"
+     ]
+    },
+    {
+     "name": "DIODE",
+     "pins": [
+      "A",
+      "K"
+     ]
+    },
+    {
+     "name": "DPDT",
+     "pins": [
+      "C1",
+      "C4",
+      "C3",
+      "C2",
+      "C6",
+      "C5"
+     ]
+    },
+    {
+     "name": "DPSTNC",
+     "pins": [
+      "C1",
+      "C3",
+      "C2",
+      "C4"
+     ]
+    },
+    {
+     "name": "DPSTNO",
+     "pins": [
+      "C1",
+      "C3",
+      "C2",
+      "C4"
+     ]
+    },
+    {
+     "name": "DUALD",
+     "pins": [
+      "A1",
+      "A2",
+      "K"
+     ]
+    },
+    {
+     "name": "DUALD2",
+     "pins": [
+      "A1",
+      "A2",
+      "K1",
+      "K2"
+     ]
+    },
+    {
+     "name": "DUMOSN",
+     "pins": [
+      "G2",
+      "G1",
+      "S",
+      "D"
+     ]
+    },
+    {
+     "name": "EARTHGND",
+     "pins": [
+      "EARTHGND"
+     ]
+    },
+    {
+     "name": "FUSE",
+     "pins": [
+      "A",
+      "B"
+     ]
+    },
+    {
+     "name": "GND",
+     "pins": [
+      "GND"
+     ]
+    },
+    {
+     "name": "IND",
+     "pins": [
+      "A",
+      "B"
+     ]
+    },
+    {
+     "name": "INDI",
+     "pins": [
+      "A",
+      "B"
+     ]
+    },
+    {
+     "name": "JFETN",
+     "pins": [
+      "G",
+      "S",
+      "D"
+     ]
+    },
+    {
+     "name": "JFETN4",
+     "pins": [
+      "G",
+      "S",
+      "D",
+      "CS"
+     ]
+    },
+    {
+     "name": "JFETP",
+     "pins": [
+      "G",
+      "S",
+      "D"
+     ]
+    },
+    {
+     "name": "JFETP4",
+     "pins": [
+      "G",
+      "S",
+      "D",
+      "CS"
+     ]
+    },
+    {
+     "name": "LED",
+     "pins": [
+      "A",
+      "K"
+     ]
+    },
+    {
+     "name": "LIGHT BULB",
+     "pins": [
+      "PIN1",
+      "PIN2"
+     ]
+    },
+    {
+     "name": "METER",
+     "pins": [
+      "PIN1",
+      "PIN2"
+     ]
+    },
+    {
+     "name": "MOSENHN4",
+     "pins": [
+      "G",
+      "S",
+      "D",
+      "CS"
+     ]
+    },
+    {
+     "name": "MOSENHP4",
+     "pins": [
+      "G",
+      "S",
+      "D",
+      "CS"
+     ]
+    },
+    {
+     "name": "MOSFETN",
+     "pins": [
+      "G",
+      "S",
+      "D"
+     ]
+    },
+    {
+     "name": "MOSFETN4",
+     "pins": [
+      "G",
+      "S",
+      "D",
+      "CS"
+     ]
+    },
+    {
+     "name": "MOTOR",
+     "pins": [
+      "PIN1",
+      "PIN2"
+     ]
+    },
+    {
+     "name": "NEON BULB",
+     "pins": [
+      "PIN1",
+      "PIN2"
+     ]
+    },
+    {
+     "name": "NPN",
+     "pins": [
+      "B",
+      "E",
+      "C"
+     ]
+    },
+    {
+     "name": "NPN2B",
+     "pins": [
+      "B1",
+      "B2",
+      "E",
+      "C"
+     ]
+    },
+    {
+     "name": "NPND",
+     "pins": [
+      "B",
+      "E",
+      "C"
+     ]
+    },
+    {
+     "name": "OPTO ISOLATOR",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5"
+     ]
+    },
+    {
+     "name": "PHOTORESISTOR",
+     "pins": [
+      "PIN1",
+      "PIN2"
+     ]
+    },
+    {
+     "name": "PIEZO",
+     "pins": [
+      "PIN1",
+      "PIN2"
+     ]
+    },
+    {
+     "name": "PNP",
+     "pins": [
+      "B",
+      "E",
+      "C"
+     ]
+    },
+    {
+     "name": "PNP2B",
+     "pins": [
+      "B1",
+      "B2",
+      "E",
+      "C"
+     ]
+    },
+    {
+     "name": "PNPD",
+     "pins": [
+      "B",
+      "E",
+      "C"
+     ]
+    },
+    {
+     "name": "POLCAP",
+     "pins": [
+      "A",
+      "B"
+     ]
+    },
+    {
+     "name": "POT",
+     "pins": [
+      "CW",
+      "W",
+      "CCW"
+     ]
+    },
+    {
+     "name": "PWR",
+     "pins": [
+      "PWR"
+     ]
+    },
+    {
+     "name": "PWRNEG",
+     "pins": [
+      "PWRNEG"
+     ]
+    },
+    {
+     "name": "RC LINE",
+     "pins": [
+      "N1",
+      "N2",
+      "N3"
+     ]
+    },
+    {
+     "name": "RELAY1A",
+     "pins": [
+      "C1",
+      "L1",
+      "C2",
+      "L2"
+     ]
+    },
+    {
+     "name": "RELAY1B",
+     "pins": [
+      "C1",
+      "L1",
+      "C2",
+      "L2"
+     ]
+    },
+    {
+     "name": "RELAY1C",
+     "pins": [
+      "C1",
+      "L1",
+      "C3",
+      "C2",
+      "L2"
+     ]
+    },
+    {
+     "name": "RELAY1D",
+     "pins": [
+      "C1",
+      "L1",
+      "C3",
+      "C2",
+      "L2"
+     ]
+    },
+    {
+     "name": "RELAY1E",
+     "pins": [
+      "C1",
+      "L1",
+      "C4",
+      "C3",
+      "C2",
+      "L2"
+     ]
+    },
+    {
+     "name": "RELAY1F",
+     "pins": [
+      "C1",
+      "L1",
+      "C3",
+      "C2",
+      "L2"
+     ]
+    },
+    {
+     "name": "RELAY1G",
+     "pins": [
+      "C1",
+      "L1",
+      "C3",
+      "C2",
+      "L2"
+     ]
+    },
+    {
+     "name": "RELAY1H",
+     "pins": [
+      "C1",
+      "L1",
+      "C4",
+      "C3",
+      "C2",
+      "L2"
+     ]
+    },
+    {
+     "name": "RELAY1I",
+     "pins": [
+      "C1",
+      "L1",
+      "C4",
+      "C3",
+      "C2",
+      "L2"
+     ]
+    },
+    {
+     "name": "RELAY2A",
+     "pins": [
+      "C1",
+      "C3",
+      "L1",
+      "C2",
+      "C4",
+      "L2"
+     ]
+    },
+    {
+     "name": "RELAY2B",
+     "pins": [
+      "C1",
+      "C3",
+      "L1",
+      "C2",
+      "C4",
+      "L2"
+     ]
+    },
+    {
+     "name": "RELAY2C",
+     "pins": [
+      "C1",
+      "C4",
+      "L1",
+      "C3",
+      "C2",
+      "C6",
+      "C5",
+      "L2"
+     ]
+    },
+    {
+     "name": "RELAY3A",
+     "pins": [
+      "C1",
+      "C3",
+      "C5",
+      "L1",
+      "C2",
+      "C4",
+      "C6",
+      "L2"
+     ]
+    },
+    {
+     "name": "RELAY3B",
+     "pins": [
+      "C1",
+      "C3",
+      "C5",
+      "L1",
+      "C2",
+      "C4",
+      "C6",
+      "L2"
+     ]
+    },
+    {
+     "name": "RELAY3C",
+     "pins": [
+      "C1",
+      "C4",
+      "C7",
+      "L1",
+      "C3",
+      "C2",
+      "C6",
+      "C5",
+      "C9",
+      "C8",
+      "L2"
+     ]
+    },
+    {
+     "name": "RES",
+     "pins": [
+      "A",
+      "B"
+     ]
+    },
+    {
+     "name": "SCR",
+     "pins": [
+      "A",
+      "G",
+      "K"
+     ]
+    },
+    {
+     "name": "SIGNAL GEN",
+     "pins": [
+      "Signal",
+      "Ground"
+     ]
+    },
+    {
+     "name": "SPARK GAP",
+     "pins": [
+      "PIN1",
+      "PIN2"
+     ]
+    },
+    {
+     "name": "SPDT",
+     "pins": [
+      "C1",
+      "C3",
+      "C2"
+     ]
+    },
+    {
+     "name": "SPEAKER",
+     "pins": [
+      "PIN1",
+      "PIN2"
+     ]
+    },
+    {
+     "name": "SPSTNC",
+     "pins": [
+      "C1",
+      "C2"
+     ]
+    },
+    {
+     "name": "SPSTNO",
+     "pins": [
+      "C1",
+      "C2"
+     ]
+    },
+    {
+     "name": "THYRIS",
+     "pins": [
+      "A",
+      "G",
+      "K"
+     ]
+    },
+    {
+     "name": "TMOSN",
+     "pins": [
+      "G",
+      "S",
+      "D"
+     ]
+    },
+    {
+     "name": "TMOSN4",
+     "pins": [
+      "G",
+      "S",
+      "D2",
+      "D1"
+     ]
+    },
+    {
+     "name": "TMOSN4A",
+     "pins": [
+      "G",
+      "S",
+      "D2",
+      "D1"
+     ]
+    },
+    {
+     "name": "TMOSN5",
+     "pins": [
+      "G",
+      "M",
+      "S",
+      "K",
+      "D"
+     ]
+    },
+    {
+     "name": "TMOSNA",
+     "pins": [
+      "G",
+      "S",
+      "D"
+     ]
+    },
+    {
+     "name": "TMOSP",
+     "pins": [
+      "G",
+      "S",
+      "D"
+     ]
+    },
+    {
+     "name": "TMOSP4",
+     "pins": [
+      "G",
+      "S",
+      "D2",
+      "D1"
+     ]
+    },
+    {
+     "name": "TP",
+     "pins": [
+      "PIN"
+     ]
+    },
+    {
+     "name": "TRI-PSTNO",
+     "pins": [
+      "C1",
+      "C3",
+      "C2",
+      "C4",
+      "PIN1",
+      "PIN2"
+     ]
+    },
+    {
+     "name": "TRIAC",
+     "pins": [
+      "T1",
+      "G",
+      "T2"
+     ]
+    },
+    {
+     "name": "TUNNEL",
+     "pins": [
+      "A",
+      "K"
+     ]
+    },
+    {
+     "name": "TWISTED PAIR",
+     "pins": [
+      "N1",
+      "N2",
+      "N3",
+      "N4"
+     ]
+    },
+    {
+     "name": "TZ",
+     "pins": [
+      "A",
+      "K"
+     ]
+    },
+    {
+     "name": "UJTN",
+     "pins": [
+      "E",
+      "B2",
+      "B1"
+     ]
+    },
+    {
+     "name": "UJTP",
+     "pins": [
+      "E",
+      "B2",
+      "B1"
+     ]
+    },
+    {
+     "name": "VARCAP",
+     "pins": [
+      "A",
+      "B"
+     ]
+    },
+    {
+     "name": "VARIND",
+     "pins": [
+      "A",
+      "B"
+     ]
+    },
+    {
+     "name": "VARINDI",
+     "pins": [
+      "A",
+      "B"
+     ]
+    },
+    {
+     "name": "VARRES",
+     "pins": [
+      "A",
+      "B"
+     ]
+    },
+    {
+     "name": "VARXFMR",
+     "pins": [
+      "P1",
+      "P2",
+      "S1",
+      "S2"
+     ]
+    },
+    {
+     "name": "VARXFMRI",
+     "pins": [
+      "P1",
+      "P2",
+      "S1",
+      "S2"
+     ]
+    },
+    {
+     "name": "XFMR",
+     "pins": [
+      "P1",
+      "P2",
+      "S1",
+      "S2"
+     ]
+    },
+    {
+     "name": "XFMRCT",
+     "pins": [
+      "P1",
+      "P2",
+      "S1",
+      "S2",
+      "S3"
+     ]
+    },
+    {
+     "name": "XFMRCTI",
+     "pins": [
+      "P1",
+      "P2",
+      "S1",
+      "S2",
+      "S3"
+     ]
+    },
+    {
+     "name": "XFMRI",
+     "pins": [
+      "P1",
+      "P2",
+      "S1",
+      "S2"
+     ]
+    },
+    {
+     "name": "XFMRISO",
+     "pins": [
+      "P1",
+      "P2",
+      "S1",
+      "S2"
+     ]
+    },
+    {
+     "name": "XFMRSD",
+     "pins": [
+      "P1",
+      "P2",
+      "S1",
+      "S2"
+     ]
+    },
+    {
+     "name": "XFMRSDI",
+     "pins": [
+      "P1",
+      "P2",
+      "S1",
+      "S2"
+     ]
+    },
+    {
+     "name": "XFMRSU",
+     "pins": [
+      "P1",
+      "P2",
+      "S1",
+      "S2"
+     ]
+    },
+    {
+     "name": "XFMRSUI",
+     "pins": [
+      "P1",
+      "P2",
+      "S1",
+      "S2"
+     ]
+    },
+    {
+     "name": "ZENER",
+     "pins": [
+      "A",
+      "K"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "DemoLib.clf",
+   "path": "DemoLib.clf",
+   "parts": [
+    {
+     "name": "+5V",
+     "pins": [
+      "+5V"
+     ]
+    },
+    {
+     "name": "74_161",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "74_164",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12"
+     ]
+    },
+    {
+     "name": "74LS160 PLA",
+     "pins": [
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14",
+      "PIN15"
+     ]
+    },
+    {
+     "name": "Binary Probe",
+     "pins": [
+      "D0"
+     ]
+    },
+    {
+     "name": "Binary Switch",
+     "pins": [
+      "Q0"
+     ]
+    },
+    {
+     "name": "Clock",
+     "pins": [
+      "Q0"
+     ]
+    },
+    {
+     "name": "Ground",
+     "pins": [
+      "Ground"
+     ]
+    },
+    {
+     "name": "NOT",
+     "pins": [
+      "INA",
+      "OUT",
+      "PIN1",
+      "PIN2",
+      "PIN3",
+      "PIN4",
+      "PIN5",
+      "PIN6",
+      "PIN7",
+      "PIN8",
+      "PIN9",
+      "PIN10",
+      "PIN11",
+      "PIN12",
+      "PIN13",
+      "PIN14"
+     ]
+    },
+    {
+     "name": "O.C. Buf-1",
+     "pins": [
+      "D0",
+      "Q0"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PORT"
+     ]
+    },
+    {
+     "name": "Resistor",
+     "pins": [
+      "A",
+      "B",
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    },
+    {
+     "name": "XNOR-2",
+     "pins": [
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "MAKEPLD.CLF",
+   "path": "MAKEPLD.CLF",
+   "parts": [
+    {
+     "name": "AND-2",
+     "pins": [
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    },
+    {
+     "name": "Buffer-1",
+     "pins": [
+      "IN",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NOT",
+     "pins": [
+      "INA",
+      "OUT"
+     ]
+    },
+    {
+     "name": "O.C. Buf-1",
+     "pins": [
+      "D0",
+      "Q0"
+     ]
+    },
+    {
+     "name": "PORTBIDIR",
+     "pins": [
+      "PIN1"
+     ]
+    },
+    {
+     "name": "PORTIN",
+     "pins": [
+      "PIN1"
+     ]
+    },
+    {
+     "name": "PORTOUT",
+     "pins": [
+      "PIN1"
+     ]
+    },
+    {
+     "name": "Super REG",
+     "pins": [
+      "T1",
+      "T2",
+      "S",
+      "R",
+      "L/",
+      "L",
+      "K",
+      "J",
+      "D",
+      "PL",
+      "SL",
+      "AL",
+      "MODE",
+      "DYN",
+      "G",
+      "CLK",
+      "Q/",
+      "Q",
+      "AR",
+      "SR",
+      "AP",
+      "SP"
+     ]
+    },
+    {
+     "name": "Super TSBuf",
+     "pins": [
+      "EN",
+      "EN/",
+      "IN",
+      "IN/",
+      "OUT",
+      "MODE"
+     ]
+    },
+    {
+     "name": "XNOR-2",
+     "pins": [
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    },
+    {
+     "name": "XOR-2",
+     "pins": [
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "PSEUDO.CLF",
+   "path": "PSEUDO.CLF",
+   "parts": [
+    {
+     "name": "Analog Ground",
+     "pins": [
+      "AGND"
+     ]
+    },
+    {
+     "name": "Digital Ground",
+     "pins": [
+      "DGND"
+     ]
+    },
+    {
+     "name": "Ground",
+     "pins": [
+      "Ground"
+     ]
+    },
+    {
+     "name": "Minus12V",
+     "pins": [
+      "Minus12V"
+     ]
+    },
+    {
+     "name": "Minus15V",
+     "pins": [
+      "Minus15V"
+     ]
+    },
+    {
+     "name": "Minus24V",
+     "pins": [
+      "Minus24V"
+     ]
+    },
+    {
+     "name": "Minus5V",
+     "pins": [
+      "Minus5V"
+     ]
+    },
+    {
+     "name": "Minus9V",
+     "pins": [
+      "Minus9V"
+     ]
+    },
+    {
+     "name": "Page Conn",
+     "pins": [
+      "PIN1"
+     ]
+    },
+    {
+     "name": "Page Conn (Bus",
+     "pins": [
+      "BUS"
+     ]
+    },
+    {
+     "name": "Plus12V",
+     "pins": [
+      "Plus12V"
+     ]
+    },
+    {
+     "name": "Plus15V",
+     "pins": [
+      "Plus15V"
+     ]
+    },
+    {
+     "name": "Plus24V",
+     "pins": [
+      "Plus24V"
+     ]
+    },
+    {
+     "name": "Plus5V",
+     "pins": [
+      "Plus5V"
+     ]
+    },
+    {
+     "name": "Plus9V",
+     "pins": [
+      "Plus9V"
+     ]
+    },
+    {
+     "name": "Port Bidir",
+     "pins": [
+      "PIN1"
+     ]
+    },
+    {
+     "name": "Port In",
+     "pins": [
+      "PIN1"
+     ]
+    },
+    {
+     "name": "Port Out",
+     "pins": [
+      "PIN1"
+     ]
+    },
+    {
+     "name": "Power",
+     "pins": [
+      "Power"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SPICE.CLF",
+   "path": "SPICE.CLF",
+   "parts": [
+    {
+     "name": "Current Switch",
+     "pins": [
+      "N1",
+      "N2"
+     ]
+    },
+    {
+     "name": "I Cntld I Src",
+     "pins": [
+      "N1",
+      "N2"
+     ]
+    },
+    {
+     "name": "I Cntld V Src",
+     "pins": [
+      "N1",
+      "N2"
+     ]
+    },
+    {
+     "name": "Ind. Curr. Src",
+     "pins": [
+      "PIN1",
+      "PIN2"
+     ]
+    },
+    {
+     "name": "Ind. Volt. Src",
+     "pins": [
+      "PIN1",
+      "PIN2"
+     ]
+    },
+    {
+     "name": "Spice Cap",
+     "pins": [
+      "A",
+      "B"
+     ]
+    },
+    {
+     "name": "Spice DIODE",
+     "pins": [
+      "A",
+      "K"
+     ]
+    },
+    {
+     "name": "Spice Ground",
+     "pins": [
+      "0"
+     ]
+    },
+    {
+     "name": "Spice IND",
+     "pins": [
+      "A",
+      "B"
+     ]
+    },
+    {
+     "name": "Spice IND COUPLING",
+     "pins": []
+    },
+    {
+     "name": "Spice JFETN",
+     "pins": [
+      "D",
+      "G",
+      "S"
+     ]
+    },
+    {
+     "name": "Spice JFETP",
+     "pins": [
+      "D",
+      "G",
+      "S"
+     ]
+    },
+    {
+     "name": "Spice MOSFETN",
+     "pins": [
+      "D",
+      "G",
+      "S",
+      "B"
+     ]
+    },
+    {
+     "name": "Spice MOSFETP",
+     "pins": [
+      "D",
+      "G",
+      "S",
+      "B"
+     ]
+    },
+    {
+     "name": "Spice NPN",
+     "pins": [
+      "C",
+      "B",
+      "E"
+     ]
+    },
+    {
+     "name": "Spice PNP",
+     "pins": [
+      "C",
+      "B",
+      "E"
+     ]
+    },
+    {
+     "name": "Spice POLCAP",
+     "pins": [
+      "A",
+      "B"
+     ]
+    },
+    {
+     "name": "Spice RES",
+     "pins": [
+      "A",
+      "B"
+     ]
+    },
+    {
+     "name": "Spice ZENER",
+     "pins": [
+      "A",
+      "K"
+     ]
+    },
+    {
+     "name": "Trans. Line",
+     "pins": [
+      "N1",
+      "N2",
+      "N3",
+      "N4"
+     ]
+    },
+    {
+     "name": "V Cntld I Src",
+     "pins": [
+      "N1",
+      "N2",
+      "N3",
+      "N4"
+     ]
+    },
+    {
+     "name": "V Cntld V Src",
+     "pins": [
+      "N1",
+      "N2",
+      "N3",
+      "N4"
+     ]
+    },
+    {
+     "name": "Voltage Switch",
+     "pins": [
+      "N1",
+      "N2",
+      "N3",
+      "N4"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Simulation Gates.clf",
+   "path": "Simulation Gates.clf",
+   "parts": [
+    {
+     "name": "AND-2",
+     "pins": [
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    },
+    {
+     "name": "AND-2 (1-Inv",
+     "pins": [
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    },
+    {
+     "name": "AND-2 (2-Inv",
+     "pins": [
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    },
+    {
+     "name": "AND-2 O.C.",
+     "pins": [
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    },
+    {
+     "name": "AND-3",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "OUT"
+     ]
+    },
+    {
+     "name": "AND-3 (1-Inv",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "OUT"
+     ]
+    },
+    {
+     "name": "AND-3 (2-Inv",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "OUT"
+     ]
+    },
+    {
+     "name": "AND-3 (3-Inv",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "OUT"
+     ]
+    },
+    {
+     "name": "AND-4",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "OUT"
+     ]
+    },
+    {
+     "name": "AND-4 (1-Inv",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "OUT"
+     ]
+    },
+    {
+     "name": "AND-4 (2-Inv",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "OUT"
+     ]
+    },
+    {
+     "name": "AND-4 (3-Inv",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "OUT"
+     ]
+    },
+    {
+     "name": "AND-4 (4-Inv",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "OUT"
+     ]
+    },
+    {
+     "name": "AND-5",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "INE",
+      "OUT"
+     ]
+    },
+    {
+     "name": "AND-8",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "INE",
+      "INF",
+      "ING",
+      "INH",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NAND-16",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "INE",
+      "INF",
+      "ING",
+      "INH",
+      "INI",
+      "INJ",
+      "INK",
+      "INL",
+      "INM",
+      "INN",
+      "INO",
+      "INP",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NAND-2",
+     "pins": [
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NAND-2 (1-Inv",
+     "pins": [
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NAND-2 (2-Inv",
+     "pins": [
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NAND-2 O.C.",
+     "pins": [
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NAND-3",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NAND-3 (1-Inv",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NAND-3 (2-Inv",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NAND-3 (3-Inv",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NAND-4",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NAND-4 (1-Inv",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NAND-4 (2-Inv",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NAND-4 (3-Inv",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NAND-4 (4-Inv",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NAND-5",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "INE",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NAND-8",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "INE",
+      "INF",
+      "ING",
+      "INH",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NOR-2",
+     "pins": [
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NOR-2 (1-Inv",
+     "pins": [
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NOR-2 O.C.",
+     "pins": [
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NOR-3",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NOR-4",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NOR-5",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "INE",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NOR-8",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "INE",
+      "INF",
+      "ING",
+      "INH",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NOT",
+     "pins": [
+      "INA",
+      "OUT"
+     ]
+    },
+    {
+     "name": "NOT O.C.",
+     "pins": [
+      "INA",
+      "OUT"
+     ]
+    },
+    {
+     "name": "OR-2",
+     "pins": [
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    },
+    {
+     "name": "OR-2 (1-Inv",
+     "pins": [
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    },
+    {
+     "name": "OR-2 (2-Inv",
+     "pins": [
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    },
+    {
+     "name": "OR-3",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "OUT"
+     ]
+    },
+    {
+     "name": "OR-3 (1-Inv",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "OUT"
+     ]
+    },
+    {
+     "name": "OR-3 (2-Inv",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "OUT"
+     ]
+    },
+    {
+     "name": "OR-4",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "OUT"
+     ]
+    },
+    {
+     "name": "OR-5",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "INE",
+      "OUT"
+     ]
+    },
+    {
+     "name": "OR-8",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "INE",
+      "INF",
+      "ING",
+      "INH",
+      "OUT"
+     ]
+    },
+    {
+     "name": "XNOR-2",
+     "pins": [
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    },
+    {
+     "name": "XNOR-4",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "OUT"
+     ]
+    },
+    {
+     "name": "XNOR-8",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "INE",
+      "INF",
+      "ING",
+      "INH",
+      "OUT"
+     ]
+    },
+    {
+     "name": "XOR-2",
+     "pins": [
+      "INA",
+      "INB",
+      "OUT"
+     ]
+    },
+    {
+     "name": "XOR-4",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "OUT"
+     ]
+    },
+    {
+     "name": "XOR-8",
+     "pins": [
+      "INA",
+      "INB",
+      "INC",
+      "IND",
+      "INE",
+      "INF",
+      "ING",
+      "INH",
+      "OUT"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Simulation IO.clf",
+   "path": "Simulation IO.clf",
+   "parts": [
+    {
+     "name": "7-Seg Disp - Black",
+     "pins": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "dot"
+     ]
+    },
+    {
+     "name": "7-Seg Disp - Blue",
+     "pins": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "dot"
+     ]
+    },
+    {
+     "name": "7-Seg Disp - Cyan",
+     "pins": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "dot"
+     ]
+    },
+    {
+     "name": "7-Seg Disp - Green",
+     "pins": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "dot"
+     ]
+    },
+    {
+     "name": "7-Seg Disp - Magenta",
+     "pins": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "dot"
+     ]
+    },
+    {
+     "name": "7-Seg Disp - Red",
+     "pins": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "dot"
+     ]
+    },
+    {
+     "name": "7-Seg Disp - Yellow",
+     "pins": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "dot"
+     ]
+    },
+    {
+     "name": "7-Seg Disp Inv - Black",
+     "pins": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "dot"
+     ]
+    },
+    {
+     "name": "7-Seg Disp Inv - Blue",
+     "pins": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "dot"
+     ]
+    },
+    {
+     "name": "7-Seg Disp Inv - Cyan",
+     "pins": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "dot"
+     ]
+    },
+    {
+     "name": "7-Seg Disp Inv - Green",
+     "pins": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "dot"
+     ]
+    },
+    {
+     "name": "7-Seg Disp Inv - Magenta",
+     "pins": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "dot"
+     ]
+    },
+    {
+     "name": "7-Seg Disp Inv - Red",
+     "pins": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "dot"
+     ]
+    },
+    {
+     "name": "7-Seg Disp Inv - Yellow",
+     "pins": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "dot"
+     ]
+    },
+    {
+     "name": "ASCII Display",
+     "pins": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7"
+     ]
+    },
+    {
+     "name": "Binary Probe",
+     "pins": [
+      "D0"
+     ]
+    },
+    {
+     "name": "Binary Switch",
+     "pins": [
+      "Q0"
+     ]
+    },
+    {
+     "name": "Clock",
+     "pins": [
+      "Q0"
+     ]
+    },
+    {
+     "name": "Glitch Detector",
+     "pins": [
+      "CLK",
+      "VIOLATION"
+     ]
+    },
+    {
+     "name": "Hex Display",
+     "pins": [
+      "D0",
+      "D1",
+      "D2",
+      "D3"
+     ]
+    },
+    {
+     "name": "Hex Keyboard",
+     "pins": [
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "STB"
+     ]
+    },
+    {
+     "name": "Hex Keyboard wo/STB",
+     "pins": [
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3"
+     ]
+    },
+    {
+     "name": "LED - Black",
+     "pins": [
+      "anode",
+      "cathode"
+     ]
+    },
+    {
+     "name": "LED - Blue",
+     "pins": [
+      "anode",
+      "cathode"
+     ]
+    },
+    {
+     "name": "LED - Cyan",
+     "pins": [
+      "anode",
+      "cathode"
+     ]
+    },
+    {
+     "name": "LED - Green",
+     "pins": [
+      "anode",
+      "cathode"
+     ]
+    },
+    {
+     "name": "LED - Magenta",
+     "pins": [
+      "anode",
+      "cathode"
+     ]
+    },
+    {
+     "name": "LED - Red",
+     "pins": [
+      "anode",
+      "cathode"
+     ]
+    },
+    {
+     "name": "LED - Yellow",
+     "pins": [
+      "anode",
+      "cathode"
+     ]
+    },
+    {
+     "name": "SetupHold Detector",
+     "pins": [
+      "CLK",
+      "DATA",
+      "VIOLATION"
+     ]
+    },
+    {
+     "name": "SPDT Pushbutton",
+     "pins": [
+      "A",
+      "B",
+      "C"
+     ]
+    },
+    {
+     "name": "SPDT Switch",
+     "pins": [
+      "A",
+      "B",
+      "C"
+     ]
+    },
+    {
+     "name": "SPST Switch",
+     "pins": [
+      "A",
+      "B"
+     ]
+    },
+    {
+     "name": "Unknown Detector",
+     "pins": [
+      "CLK",
+      "VIOLATION"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Simulation Logic.clf",
+   "path": "Simulation Logic.clf",
+   "parts": [
+    {
+     "name": "Adder-4",
+     "pins": [
+      "A0",
+      "A1",
+      "A2",
+      "A3",
+      "B0",
+      "B1",
+      "B2",
+      "B3",
+      "S0",
+      "S1",
+      "S2",
+      "S3",
+      "CI",
+      "CO"
+     ]
+    },
+    {
+     "name": "Adder-4 wo/Carry",
+     "pins": [
+      "A0",
+      "A1",
+      "A2",
+      "A3",
+      "B0",
+      "B1",
+      "B2",
+      "B3",
+      "S0",
+      "S1",
+      "S2",
+      "S3"
+     ]
+    },
+    {
+     "name": "Adder-8",
+     "pins": [
+      "A0",
+      "A1",
+      "A2",
+      "A3",
+      "A4",
+      "A5",
+      "A6",
+      "A7",
+      "B0",
+      "B1",
+      "B2",
+      "B3",
+      "B4",
+      "B5",
+      "B6",
+      "B7",
+      "S0",
+      "S1",
+      "S2",
+      "S3",
+      "S4",
+      "S5",
+      "S6",
+      "S7",
+      "CI",
+      "CO"
+     ]
+    },
+    {
+     "name": "Adder-8 wo/Carry",
+     "pins": [
+      "A0",
+      "A1",
+      "A2",
+      "A3",
+      "A4",
+      "A5",
+      "A6",
+      "A7",
+      "B0",
+      "B1",
+      "B2",
+      "B3",
+      "B4",
+      "B5",
+      "B6",
+      "B7",
+      "S0",
+      "S1",
+      "S2",
+      "S3",
+      "S4",
+      "S5",
+      "S6",
+      "S7"
+     ]
+    },
+    {
+     "name": "Buffer-1",
+     "pins": [
+      "IN",
+      "OUT"
+     ]
+    },
+    {
+     "name": "Buffer-1 O.C.",
+     "pins": [
+      "D0",
+      "Q0"
+     ]
+    },
+    {
+     "name": "Buffer-1 T.S.",
+     "pins": [
+      "EN/",
+      "D0",
+      "Q0"
+     ]
+    },
+    {
+     "name": "Buffer-4",
+     "pins": [
+      "D0",
+      "D1",
+      "D2",
+      "D3",
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3"
+     ]
+    },
+    {
+     "name": "Buffer-4 Inv.",
+     "pins": [
+      "D0",
+      "D1",
+      "D2",
+      "D3",
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3"
+     ]
+    },
+    {
+     "name": "Buffer-4 T.S.",
+     "pins": [
+      "D0",
+      "D1",
+      "D2",
+      "D3",
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "OE/"
+     ]
+    },
+    {
+     "name": "Buffer-8",
+     "pins": [
+      "D0",
+      "D1",
+      "D2",
+      "D3",
+      "D4",
+      "D5",
+      "D6",
+      "D7",
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "Q4",
+      "Q5",
+      "Q6",
+      "Q7"
+     ]
+    },
+    {
+     "name": "Buffer-8 T.S.",
+     "pins": [
+      "D0",
+      "D1",
+      "D2",
+      "D3",
+      "D4",
+      "D5",
+      "D6",
+      "D7",
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "Q4",
+      "Q5",
+      "Q6",
+      "Q7",
+      "EN"
+     ]
+    },
+    {
+     "name": "Clock",
+     "pins": [
+      "Q0"
+     ]
+    },
+    {
+     "name": "Clock Inv.",
+     "pins": [
+      "Q0"
+     ]
+    },
+    {
+     "name": "Counter-16 w/CLR",
+     "pins": [
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "Q4",
+      "Q5",
+      "Q6",
+      "Q7",
+      "Q8",
+      "Q9",
+      "Q10",
+      "Q11",
+      "Q12",
+      "Q13",
+      "Q14",
+      "Q15",
+      "CLK",
+      "CLR"
+     ]
+    },
+    {
+     "name": "Counter-4",
+     "pins": [
+      "D0",
+      "D1",
+      "D2",
+      "D3",
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "CLK",
+      "LD",
+      "CLR",
+      "UP",
+      "EN",
+      "CO"
+     ]
+    },
+    {
+     "name": "Counter-4 Min.",
+     "pins": [
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "CLK"
+     ]
+    },
+    {
+     "name": "Counter-4 UP wo/EN",
+     "pins": [
+      "D0",
+      "D1",
+      "D2",
+      "D3",
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "CLK",
+      "LD",
+      "CLR",
+      "C0"
+     ]
+    },
+    {
+     "name": "Counter-4 wo/EN",
+     "pins": [
+      "D0",
+      "D1",
+      "D2",
+      "D3",
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "CLK",
+      "LD",
+      "CLR",
+      "UP",
+      "CO"
+     ]
+    },
+    {
+     "name": "Counter-8",
+     "pins": [
+      "D0",
+      "D1",
+      "D2",
+      "D3",
+      "D4",
+      "D5",
+      "D6",
+      "D7",
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "Q4",
+      "Q5",
+      "Q6",
+      "Q7",
+      "CLK",
+      "LD",
+      "CLR",
+      "UP",
+      "EN",
+      "CO"
+     ]
+    },
+    {
+     "name": "D Flip Flop",
+     "pins": [
+      "S/",
+      "D",
+      "CLK",
+      "R/",
+      "Q",
+      "Q/"
+     ]
+    },
+    {
+     "name": "D Flip Flop En wo/SQ/",
+     "pins": [
+      "D",
+      "CLK",
+      "EN",
+      "R/",
+      "Q"
+     ]
+    },
+    {
+     "name": "D Flip Flop n.i. RS",
+     "pins": [
+      "S/",
+      "D",
+      "CLK",
+      "R/",
+      "Q",
+      "Q/"
+     ]
+    },
+    {
+     "name": "D Flip Flop wo/RSQ/",
+     "pins": [
+      "D",
+      "CLK",
+      "Q"
+     ]
+    },
+    {
+     "name": "D Flip Flop wo/SQ/",
+     "pins": [
+      "D",
+      "CLK",
+      "R/",
+      "Q"
+     ]
+    },
+    {
+     "name": "D Latch",
+     "pins": [
+      "S/",
+      "D",
+      "CLK",
+      "R/",
+      "Q",
+      "Q/"
+     ]
+    },
+    {
+     "name": "D Latch wo/SQ/",
+     "pins": [
+      "D",
+      "CLK",
+      "R/",
+      "Q"
+     ]
+    },
+    {
+     "name": "Decoder-4",
+     "pins": [
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "S0",
+      "S1",
+      "EN/"
+     ]
+    },
+    {
+     "name": "Decoder-8",
+     "pins": [
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "Q4",
+      "Q5",
+      "Q6",
+      "Q7",
+      "S0",
+      "S1",
+      "S2",
+      "EN/"
+     ]
+    },
+    {
+     "name": "Decoder-8 Non Inv.",
+     "pins": [
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "Q4",
+      "Q5",
+      "Q6",
+      "Q7",
+      "S0",
+      "S1",
+      "S2",
+      "EN/"
+     ]
+    },
+    {
+     "name": "Decrementer-8 wo/Car",
+     "pins": [
+      "A0",
+      "A1",
+      "A2",
+      "A3",
+      "A4",
+      "A5",
+      "A6",
+      "A7",
+      "S0",
+      "S1",
+      "S2",
+      "S3",
+      "S4",
+      "S5",
+      "S6",
+      "S7"
+     ]
+    },
+    {
+     "name": "Incrementer-4",
+     "pins": [
+      "A0",
+      "A1",
+      "A2",
+      "A3",
+      "S0",
+      "S1",
+      "S2",
+      "S3",
+      "CI",
+      "CO"
+     ]
+    },
+    {
+     "name": "Incrementer-4 wo/Car",
+     "pins": [
+      "A0",
+      "A1",
+      "A2",
+      "A3",
+      "S0",
+      "S1",
+      "S2",
+      "S3"
+     ]
+    },
+    {
+     "name": "Incrementer-8",
+     "pins": [
+      "A0",
+      "A1",
+      "A2",
+      "A3",
+      "A4",
+      "A5",
+      "A6",
+      "A7",
+      "S0",
+      "S1",
+      "S2",
+      "S3",
+      "S4",
+      "S5",
+      "S6",
+      "S7",
+      "CI",
+      "CO"
+     ]
+    },
+    {
+     "name": "Incrementer-8 wo/Car",
+     "pins": [
+      "A0",
+      "A1",
+      "A2",
+      "A3",
+      "A4",
+      "A5",
+      "A6",
+      "A7",
+      "S0",
+      "S1",
+      "S2",
+      "S3",
+      "S4",
+      "S5",
+      "S6",
+      "S7"
+     ]
+    },
+    {
+     "name": "JK Flip Flop",
+     "pins": [
+      "S/",
+      "J",
+      "C",
+      "K",
+      "R/",
+      "Q",
+      "Q/"
+     ]
+    },
+    {
+     "name": "JK Flip Flop n.i. RS",
+     "pins": [
+      "S",
+      "J",
+      "C",
+      "K",
+      "R",
+      "Q",
+      "Q/"
+     ]
+    },
+    {
+     "name": "Mux-2x4 T.S.",
+     "pins": [
+      "1D0",
+      "2D0",
+      "3D0",
+      "4D0",
+      "1D1",
+      "2D1",
+      "3D1",
+      "4D1",
+      "S0",
+      "EN",
+      "1Q",
+      "2Q",
+      "3Q",
+      "4Q"
+     ]
+    },
+    {
+     "name": "Mux-4",
+     "pins": [
+      "D0",
+      "D1",
+      "D2",
+      "D3",
+      "S0",
+      "S1",
+      "EN",
+      "Q"
+     ]
+    },
+    {
+     "name": "Mux-4 T.S.",
+     "pins": [
+      "D0",
+      "D1",
+      "D2",
+      "D3",
+      "S0",
+      "S1",
+      "EN",
+      "Q"
+     ]
+    },
+    {
+     "name": "Mux-4 wo/EN",
+     "pins": [
+      "D0",
+      "D1",
+      "D2",
+      "D3",
+      "S0",
+      "S1",
+      "Q"
+     ]
+    },
+    {
+     "name": "Mux-4x2 T.S.",
+     "pins": [
+      "1D0",
+      "2D0",
+      "1D1",
+      "2D1",
+      "1D2",
+      "2D2",
+      "1D3",
+      "2D3",
+      "S0",
+      "S1",
+      "EN",
+      "1Q",
+      "2Q"
+     ]
+    },
+    {
+     "name": "Mux-8",
+     "pins": [
+      "D0",
+      "D1",
+      "D2",
+      "D3",
+      "D4",
+      "D5",
+      "D6",
+      "D7",
+      "S0",
+      "S1",
+      "S2",
+      "EN",
+      "Q"
+     ]
+    },
+    {
+     "name": "Mux-8 T.S.",
+     "pins": [
+      "D0",
+      "D1",
+      "D2",
+      "D3",
+      "D4",
+      "D5",
+      "D6",
+      "D7",
+      "S0",
+      "S1",
+      "S2",
+      "EN",
+      "Q"
+     ]
+    },
+    {
+     "name": "One Shot",
+     "pins": [
+      "TRG",
+      "CLR/",
+      "Q",
+      "Q/"
+     ]
+    },
+    {
+     "name": "Reg-4",
+     "pins": [
+      "D0",
+      "D1",
+      "D2",
+      "D3",
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "CLK",
+      "CLR"
+     ]
+    },
+    {
+     "name": "Reg-4 inv CLR",
+     "pins": [
+      "D0",
+      "D1",
+      "D2",
+      "D3",
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "CLK",
+      "CLR"
+     ]
+    },
+    {
+     "name": "Reg-4 wo/CLR",
+     "pins": [
+      "D0",
+      "D1",
+      "D2",
+      "D3",
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "CLK"
+     ]
+    },
+    {
+     "name": "Reg-8",
+     "pins": [
+      "D0",
+      "D1",
+      "D2",
+      "D3",
+      "D4",
+      "D5",
+      "D6",
+      "D7",
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "Q4",
+      "Q5",
+      "Q6",
+      "Q7",
+      "CLK",
+      "CLR"
+     ]
+    },
+    {
+     "name": "Reg-8 inv CLR",
+     "pins": [
+      "D0",
+      "D1",
+      "D2",
+      "D3",
+      "D4",
+      "D5",
+      "D6",
+      "D7",
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "Q4",
+      "Q5",
+      "Q6",
+      "Q7",
+      "CLK",
+      "CLR"
+     ]
+    },
+    {
+     "name": "Reg-8 wo/CLR",
+     "pins": [
+      "D0",
+      "D1",
+      "D2",
+      "D3",
+      "D4",
+      "D5",
+      "D6",
+      "D7",
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "Q4",
+      "Q5",
+      "Q6",
+      "Q7",
+      "CLK"
+     ]
+    },
+    {
+     "name": "Resistor",
+     "pins": [
+      "A",
+      "B"
+     ]
+    },
+    {
+     "name": "Shift Reg-16 Ser. In.",
+     "pins": [
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "Q4",
+      "Q5",
+      "Q6",
+      "Q7",
+      "Q8",
+      "Q9",
+      "Q10",
+      "Q11",
+      "Q12",
+      "Q13",
+      "Q14",
+      "Q15",
+      "CLK",
+      "SI"
+     ]
+    },
+    {
+     "name": "Shift Reg-4",
+     "pins": [
+      "D0",
+      "D1",
+      "D2",
+      "D3",
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "CLK",
+      "LD",
+      "SI"
+     ]
+    },
+    {
+     "name": "Shift Reg-4 Ser. In.",
+     "pins": [
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "CLK",
+      "SI"
+     ]
+    },
+    {
+     "name": "Shift Reg-8",
+     "pins": [
+      "D0",
+      "D1",
+      "D2",
+      "D3",
+      "D4",
+      "D5",
+      "D6",
+      "D7",
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "Q4",
+      "Q5",
+      "Q6",
+      "Q7",
+      "CLK",
+      "LD",
+      "SI"
+     ]
+    },
+    {
+     "name": "Shift Reg-8 Ser. In.",
+     "pins": [
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "Q4",
+      "Q5",
+      "Q6",
+      "Q7",
+      "CLK",
+      "SI"
+     ]
+    },
+    {
+     "name": "Subtractor-4",
+     "pins": [
+      "A0",
+      "A1",
+      "A2",
+      "A3",
+      "B0",
+      "B1",
+      "B2",
+      "B3",
+      "S0",
+      "S1",
+      "S2",
+      "S3",
+      "CI",
+      "CO"
+     ]
+    },
+    {
+     "name": "T Flip Flop",
+     "pins": [
+      "T",
+      "C",
+      "R/",
+      "Q",
+      "A",
+      "EN",
+      "B"
+     ]
+    },
+    {
+     "name": "X-Gate",
+     "pins": [
+      "A",
+      "EN",
+      "B"
+     ]
+    }
+   ]
+  }
+ ],
+ "warnings": []
+}

@@ -1,0 +1,848 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  partBBox,
+  pinWorld,
+  type PartDef,
+  type PartInstance,
+  type Point,
+  type Project,
+  type Sheet,
+  type Wire,
+} from '../core/model';
+import { buildNetlist, pointKey, type Netlist } from '../core/connectivity';
+import { bboxContains, bboxIntersects, distToSegment, orthoPath, pathLength, pointOnSegment, samePoint, simplifyPath, snapPoint } from '../core/geometry';
+import { attachedWireVertices, sheetBBox, translateItems } from '../core/edit';
+import { PAGE } from '../core/model';
+import { PartSymbol } from './PartSymbol';
+import type { Bit } from '../core/values';
+import type { SimDisplay, Tool, View } from './types';
+
+interface CanvasProps {
+  project: Project;
+  sheet: Sheet;
+  defs: Map<string, PartDef>;
+  netlist: Netlist;
+  view: View;
+  onView: (v: View) => void;
+  tool: Tool;
+  pendingDef: PartDef | null;
+  pendingRotation: number;
+  pendingMirror: boolean;
+  selection: Set<string>;
+  onSelection: (s: Set<string>) => void;
+  onPlace: (x: number, y: number) => void;
+  onAddWire: (points: Point[]) => void;
+  onUpdateSheet: (fn: (draft: Sheet) => void, history?: boolean) => void;
+  onBeginDrag: () => Project;
+  onEndDrag: (snapshot: Project) => void;
+  onInteract: (partId: string, down: boolean) => void;
+  onEditPart: (id: string) => void;
+  onAddSignal: (netId: number) => void;
+  onDeleteSelection: () => void;
+  onRotateSelection: () => void;
+  onMirrorSelection: () => void;
+  onPaste: () => void;
+  onSelectAll: () => void;
+  onFit: () => void;
+  onTextRequest: (x: number, y: number) => void;
+  onRenameWire: (id: string) => void;
+  sim: SimDisplay;
+  fitRequest: number;
+  fitBox?: import('../core/model').BBox | null;
+  onCursor: (p: Point | null) => void;
+  onStatus: (msg: string) => void;
+}
+
+type Hit =
+  | { kind: 'part'; part: PartInstance; point: Point }
+  | { kind: 'pin'; part: PartInstance; pinName: string; point: Point }
+  | { kind: 'wire'; wire: Wire; point: Point; netId: number | null }
+  | { kind: 'label'; id: string; point: Point }
+  | null;
+
+interface MoveDrag {
+  kind: 'move';
+  start: Point;
+  snapshot: Project;
+  origins: Map<string, { x: number; y: number }>;
+  wireOrigins: Map<string, { points: Point[]; attached: Set<number> }>;
+  labelOrigins: Map<string, { x: number; y: number }>;
+  moved: boolean;
+  part?: PartInstance;
+}
+
+type Drag =
+  | { kind: 'pan'; sx: number; sy: number; view: View }
+  | { kind: 'marquee'; start: Point; current: Point; additive: boolean }
+  | MoveDrag;
+
+interface MenuState {
+  sx: number;
+  sy: number;
+  hit: Hit;
+}
+
+const COLORS: Record<number, string> = { 0: '#0000d0', 1: '#d00000', 2: '#808000', 3: '#707070' };
+const WIRE = '#b00000';
+
+function manhattan(points: Point[]): Point[] {
+  if (points.length < 2) return points;
+  const out: Point[] = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    const last = out[out.length - 1];
+    const prev = out.length > 1 ? out[out.length - 2] : null;
+    const lastAxis: 'h' | 'v' = prev && Math.abs(prev.y - last.y) < 0.01 ? 'h' : 'v';
+    const extra = orthoPath(last, points[i], 'auto', lastAxis);
+    for (let j = 1; j < extra.length; j++) out.push(extra[j]);
+  }
+  return out;
+}
+
+export function Canvas(props: CanvasProps) {
+  const {
+    project,
+    sheet,
+    defs,
+    netlist,
+    view,
+    onView,
+    tool,
+    pendingDef,
+    pendingRotation,
+    pendingMirror,
+    selection,
+    onSelection,
+    onPlace,
+    onAddWire,
+    onUpdateSheet,
+    onBeginDrag,
+    onEndDrag,
+    onInteract,
+    onEditPart,
+    onAddSignal,
+    onDeleteSelection,
+    onRotateSelection,
+    onMirrorSelection,
+    onPaste,
+    onSelectAll,
+    onFit,
+    onTextRequest,
+    onRenameWire,
+    sim,
+    fitRequest,
+    fitBox,
+    onCursor,
+    onStatus,
+  } = props;
+
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const dragRef = useRef<Drag | null>(null);
+  const [preview, setPreview] = useState<Point | null>(null);
+  const [wireDraft, setWireDraft] = useState<Point[] | null>(null);
+  const wireDraftRef = useRef<Point[] | null>(null);
+  const lastPartDown = useRef<{ t: number; id: string } | null>(null);
+  const [hoverPin, setHoverPin] = useState<{ partId: string; pinName: string; point: Point } | null>(null);
+  const [menu, setMenu] = useState<MenuState | null>(null);
+  const [size, setSize] = useState({ w: 900, h: 500 });
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    setSize({ w: el.clientWidth, h: el.clientHeight });
+    return () => ro.disconnect();
+  }, []);
+
+  wireDraftRef.current = wireDraft;
+  dragRef.current = drag;
+
+  const grid = project.settings.grid || 10;
+  const snap = project.settings.snap;
+  const zoom = view.zoom;
+
+  const toWorld = (clientX: number, clientY: number): Point => {
+    const svg = svgRef.current;
+    if (!svg) return { x: 0, y: 0 };
+    const r = svg.getBoundingClientRect();
+    return { x: (clientX - r.left - view.x) / view.zoom, y: (clientY - r.top - view.y) / view.zoom };
+  };
+
+  const partHits = useMemo(() => {
+    return sheet.parts
+      .map((p) => ({ part: p, def: defs.get(p.defId) }))
+      .filter((x): x is { part: PartInstance; def: PartDef } => !!x.def)
+      .reverse();
+  }, [sheet.parts, defs]);
+
+  function hitTest(world: Point, opts: { pins?: boolean; wires?: boolean } = {}): Hit {
+    const pinRadius = 12 / zoom;
+    if (opts.pins !== false) {
+      for (const { part, def } of partHits) {
+        for (const pin of def.pins) {
+          const p = pinWorld(part, pin);
+          if (Math.hypot(p.x - world.x, p.y - world.y) <= pinRadius) return { kind: 'pin', part, pinName: pin.name, point: p };
+        }
+      }
+    }
+    for (const { part, def } of partHits) {
+      const b = partBBox(part, def);
+      if (bboxContains(b, world, 2 / zoom)) return { kind: 'part', part, point: world };
+    }
+    if (opts.wires !== false) {
+      const wr = 7 / zoom;
+      for (let i = sheet.wires.length - 1; i >= 0; i--) {
+        const w = sheet.wires[i];
+        for (let j = 0; j + 1 < w.points.length; j++) {
+          if (distToSegment(world, w.points[j], w.points[j + 1]) <= wr) {
+            const netId = netlist.pointToNet.get(pointKey(w.points[0])) ?? null;
+            return { kind: 'wire', wire: w, point: world, netId };
+          }
+        }
+      }
+    }
+    for (let i = sheet.labels.length - 1; i >= 0; i--) {
+      const l = sheet.labels[i];
+      const size = l.size ?? 22;
+      const w = Math.max(20, l.text.length * size * 0.6);
+      if (world.x >= l.x - 4 && world.x <= l.x + w && world.y >= l.y - size && world.y <= l.y + 8) {
+        return { kind: 'label', id: l.id, point: world };
+      }
+    }
+    return null;
+  }
+
+  function pinUnder(world: Point) {
+    for (const { part, def } of partHits) {
+      for (const pin of def.pins) {
+        const p = pinWorld(part, pin);
+        if (Math.hypot(p.x - world.x, p.y - world.y) <= 14 / zoom) return { part, pin, point: p };
+      }
+    }
+    return null;
+  }
+
+  function itemIdsOf(hit: Hit): string[] {
+    if (!hit) return [];
+    if (hit.kind === 'part') return [hit.part.id];
+    if (hit.kind === 'pin') return [hit.part.id];
+    if (hit.kind === 'wire') return [hit.wire.id];
+    if (hit.kind === 'label') return [hit.id];
+    return [];
+  }
+
+  function beginMove(hit: Hit, world: Point, additive: boolean): void {
+    const ids = new Set(selection);
+    const clicked = itemIdsOf(hit);
+    if (!additive) {
+      if (!clicked.length || !clicked.every((id) => ids.has(id))) {
+        ids.clear();
+        clicked.forEach((id) => ids.add(id));
+      }
+    } else {
+      clicked.forEach((id) => (ids.has(id) ? ids.delete(id) : ids.add(id)));
+    }
+    onSelection(new Set(ids));
+    if (!ids.size) {
+      setDrag(null);
+      return;
+    }
+    const snapshot = onBeginDrag();
+    const origins = new Map<string, { x: number; y: number }>();
+    const wireOrigins = new Map<string, { points: Point[]; attached: Set<number> }>();
+    const labelOrigins = new Map<string, { x: number; y: number }>();
+    const movingParts = sheet.parts.filter((p) => ids.has(p.id));
+    for (const p of movingParts) origins.set(p.id, { x: p.x, y: p.y });
+    const attached = attachedWireVertices(sheet, movingParts, defs);
+    for (const w of sheet.wires) {
+      if (ids.has(w.id)) {
+        wireOrigins.set(w.id, { points: w.points.map((p) => ({ ...p })), attached: new Set(w.points.map((_, i) => i)) });
+      } else if (attached.has(w.id)) {
+        wireOrigins.set(w.id, { points: w.points.map((p) => ({ ...p })), attached: attached.get(w.id)! });
+      }
+    }
+    for (const l of sheet.labels) if (ids.has(l.id)) labelOrigins.set(l.id, { x: l.x, y: l.y });
+    const d: MoveDrag = {
+      kind: 'move',
+      start: world,
+      snapshot,
+      origins,
+      wireOrigins,
+      labelOrigins,
+      moved: false,
+      part: hit?.kind === 'part' ? hit.part : undefined,
+    };
+    setDrag(d);
+    dragRef.current = d;
+  }
+
+  function applyMove(world: Point): void {
+    const d = dragRef.current;
+    if (!d || d.kind !== 'move') return;
+    const g = project.settings.snap ? grid : 1;
+    const dx = Math.round((world.x - d.start.x) / g) * g;
+    const dy = Math.round((world.y - d.start.y) / g) * g;
+    if (!dx && !dy) return;
+    d.moved = true;
+    onUpdateSheet((draft) => {
+      for (const p of draft.parts) {
+        const o = d.origins.get(p.id);
+        if (o) {
+          p.x = o.x + dx;
+          p.y = o.y + dy;
+        }
+      }
+      for (const w of draft.wires) {
+        const o = d.wireOrigins.get(w.id);
+        if (!o) continue;
+        o.attached.forEach((i) => {
+          if (w.points[i]) {
+            w.points[i].x = o.points[i].x + dx;
+            w.points[i].y = o.points[i].y + dy;
+          }
+        });
+      }
+      for (const l of draft.labels) {
+        const o = d.labelOrigins.get(l.id);
+        if (o) {
+          l.x = o.x + dx;
+          l.y = o.y + dy;
+        }
+      }
+    }, false);
+  }
+
+  function onPointerDown(e: React.PointerEvent): void {
+    setMenu(null);
+    if (e.button === 2) return;
+    if (e.button === 1 || tool === 'pan') {
+      e.preventDefault();
+      (e.target as Element).setPointerCapture?.(e.pointerId);
+      setDrag({ kind: 'pan', sx: e.clientX, sy: e.clientY, view: { ...view } });
+      return;
+    }
+    const world = toWorld(e.clientX, e.clientY);
+    const snapped = snapPoint(world, grid, snap);
+
+    if (pendingDef) {
+      onPlace(snapped.x, snapped.y);
+      return;
+    }
+
+    if (tool === 'text') {
+      onTextRequest(snapped.x, snapped.y);
+      return;
+    }
+
+    if (tool === 'wire') {
+      const pin = pinUnder(world);
+      const target = pin ? pin.point : snapped;
+      const draft = wireDraftRef.current;
+      if (!draft) {
+        const pts = [target];
+        setWireDraft(pts);
+        wireDraftRef.current = pts;
+        onStatus('Провод: клик — точка изгиба, двойной клик или Enter — завершить');
+      } else {
+        const pts = [...draft, target];
+        if (pin) {
+          finishWire(pts);
+        } else {
+          setWireDraft(pts);
+          wireDraftRef.current = pts;
+        }
+      }
+      return;
+    }
+
+    const hit = hitTest(world);
+    const additive = e.shiftKey || e.metaKey || e.ctrlKey;
+    if (!hit) {
+      const d: Drag = { kind: 'marquee', start: snapped, current: snapped, additive };
+      setDrag(d);
+      dragRef.current = d;
+      if (!additive) onSelection(new Set());
+      return;
+    }
+    if (hit.kind === 'part' || hit.kind === 'pin') {
+      const now = Date.now();
+      if (lastPartDown.current && lastPartDown.current.id === hit.part.id && now - lastPartDown.current.t < 420) {
+        lastPartDown.current = null;
+        onEditPart(hit.part.id);
+        return;
+      }
+      lastPartDown.current = { t: now, id: hit.part.id };
+    } else {
+      lastPartDown.current = null;
+    }
+    beginMove(hit, world, additive);
+    // push-button is active while held
+    if (hit.kind === 'part' && defs.get(hit.part.defId)?.behavior.kind === 'pushbutton' && sim.active) {
+      onInteract(hit.part.id, true);
+    }
+    (e.target as Element).setPointerCapture?.(e.pointerId);
+  }
+
+  function onPointerMove(e: React.PointerEvent): void {
+    const world = toWorld(e.clientX, e.clientY);
+    onCursor(world);
+    const d = dragRef.current;
+    if (d?.kind === 'pan') {
+      onView({ ...d.view, x: d.view.x + (e.clientX - d.sx), y: d.view.y + (e.clientY - d.sy) });
+      return;
+    }
+    if (d?.kind === 'move') {
+      applyMove(world);
+      return;
+    }
+    if (d?.kind === 'marquee') {
+      const snapped = snapPoint(world, grid, snap);
+      const next: Drag = { ...d, current: snapped };
+      setDrag(next);
+      dragRef.current = next;
+      return;
+    }
+    if (tool === 'wire') {
+      const pin = pinUnder(world);
+      setHoverPin(pin ? { partId: pin.part.id, pinName: pin.pin.name, point: pin.point } : null);
+      setPreview(pin ? pin.point : snapPoint(world, grid, snap));
+    } else {
+      const pin = pinUnder(world);
+      setHoverPin(pin ? { partId: pin.part.id, pinName: pin.pin.name, point: pin.point } : null);
+      if (pendingDef) setPreview(snapPoint(world, grid, snap));
+    }
+  }
+
+  async function onPointerUp(e: React.PointerEvent): Promise<void> {
+    const d = dragRef.current;
+    setDrag(null);
+    dragRef.current = null;
+    if (!d) return;
+    if (d.kind === 'pan') return;
+    if (d.kind === 'marquee') {
+      const a = d.start;
+      const b = d.current;
+      const box = { x1: Math.min(a.x, b.x), y1: Math.min(a.y, b.y), x2: Math.max(a.x, b.x), y2: Math.max(a.y, b.y) };
+      if (Math.abs(b.x - a.x) > 4 || Math.abs(b.y - a.y) > 4) {
+        const ids = new Set(d.additive ? selection : []);
+        for (const part of sheet.parts) {
+          const def = defs.get(part.defId);
+          if (def && bboxIntersects(box, partBBox(part, def))) ids.add(part.id);
+        }
+        for (const w of sheet.wires) {
+          if (w.points.every((p) => p.x >= box.x1 && p.x <= box.x2 && p.y >= box.y1 && p.y <= box.y2)) ids.add(w.id);
+        }
+        for (const l of sheet.labels) {
+          if (l.x >= box.x1 && l.x <= box.x2 && l.y >= box.y1 && l.y <= box.y2) ids.add(l.id);
+        }
+        onSelection(ids);
+      }
+      return;
+    }
+    if (d.kind === 'move') {
+      const moved = d.moved;
+      // stop pushbutton
+      if (d.part && defs.get(d.part.defId)?.behavior.kind === 'pushbutton' && sim.active) onInteract(d.part.id, false);
+      if (moved) {
+        onEndDrag(d.snapshot);
+      } else if (d.part) {
+        const beh = defs.get(d.part.defId)?.behavior.kind;
+        if (beh === 'switch' || beh === 'keyboard' || beh === 'pushbutton') {
+          if (!(beh === 'pushbutton' && sim.active)) onInteract(d.part.id, true);
+        }
+      }
+    }
+  }
+
+  function onDoubleClick(e: React.MouseEvent): void {
+    const world = toWorld(e.clientX, e.clientY);
+    if (wireDraftRef.current) {
+      const pts = [...wireDraftRef.current];
+      const pin = pinUnder(world);
+      pts.push(pin ? pin.point : snapPoint(world, grid, snap));
+      finishWire(pts);
+      return;
+    }
+    const hit = hitTest(world);
+    if (!hit) return;
+    if (hit.kind === 'part' || hit.kind === 'pin') onEditPart(hit.part.id);
+    else if (hit.kind === 'wire') onRenameWire(hit.wire.id);
+  }
+
+  function onContextMenu(e: React.MouseEvent): void {
+    e.preventDefault();
+    const world = toWorld(e.clientX, e.clientY);
+    const hit = hitTest(world);
+    if (hit) {
+      const ids = itemIdsOf(hit);
+      if (!ids.every((id) => selection.has(id))) onSelection(new Set(ids));
+    }
+    const r = wrapRef.current?.getBoundingClientRect();
+    setMenu({ sx: e.clientX - (r?.left ?? 0), sy: e.clientY - (r?.top ?? 0), hit });
+  }
+
+  function finishWire(points: Point[]): void {
+    const pts = simplifyPath(manhattan(points));
+    if (pts.length >= 2 && pathLength(pts) > 0.5) onAddWire(pts);
+    setWireDraft(null);
+    wireDraftRef.current = null;
+    setPreview(null);
+    onStatus('');
+  }
+
+  // external commands for the wire draft
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!wireDraftRef.current) return;
+      if (e.key === 'Escape') {
+        setWireDraft(null);
+        wireDraftRef.current = null;
+        setPreview(null);
+        onStatus('');
+        e.preventDefault();
+      } else if (e.key === 'Enter') {
+        const pts = [...wireDraftRef.current];
+        if (preview) pts.push(preview);
+        finishWire(pts);
+        e.preventDefault();
+      } else if (e.key === 'Backspace') {
+        const pts = [...wireDraftRef.current];
+        if (pts.length > 1) setWireDraft(pts.slice(0, -1));
+        else setWireDraft(null);
+        e.preventDefault();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [preview]);
+
+  // fit to content on request
+  useEffect(() => {
+    if (!fitRequest) return;
+    const el = wrapRef.current;
+    const svg = svgRef.current;
+    if (!el || !svg) return;
+    const r = svg.getBoundingClientRect();
+    const box = fitBox ?? sheetBBox(sheet, defs) ?? { x1: pageBox.x1, y1: pageBox.y1, x2: pageBox.x2, y2: pageBox.y2 };
+    if (!box || r.width < 10) return;
+    const bw = Math.max(200, box.x2 - box.x1);
+    const bh = Math.max(200, box.y2 - box.y1);
+    const z = Math.min(1.4, Math.max(0.02, Math.min((r.width - 120) / bw, (r.height - 120) / bh)));
+    onView({
+      zoom: z,
+      x: r.width / 2 - ((box.x1 + box.x2) / 2) * z,
+      y: r.height / 2 - ((box.y1 + box.y2) / 2) * z,
+    });
+  }, [fitRequest]);
+
+  const junctionDots = useMemo(() => {
+    const counts = new Map<string, { p: Point; n: number }>();
+    const add = (p: Point, n = 1) => {
+      const k = pointKey(p);
+      const cur = counts.get(k);
+      if (cur) cur.n += n;
+      else counts.set(k, { p: { ...p }, n });
+    };
+    for (const w of sheet.wires) {
+      if (!w.points.length) continue;
+      add(w.points[0]);
+      add(w.points[w.points.length - 1]);
+      for (let i = 1; i + 1 < w.points.length; i++) add(w.points[i], 2);
+    }
+    for (const part of sheet.parts) {
+      const def = defs.get(part.defId);
+      if (!def) continue;
+      for (const pin of def.pins) add(pinWorld(part, pin));
+    }
+    // vertices lying in the middle of other segments
+    for (const w of sheet.wires) {
+      for (const p of w.points) {
+        for (const other of sheet.wires) {
+          if (other.id === w.id) continue;
+          for (let j = 0; j + 1 < other.points.length; j++) {
+            if (samePoint(p, other.points[j]) || samePoint(p, other.points[j + 1])) continue;
+            if (pointOnSegment(p, other.points[j], other.points[j + 1])) add(p, 1);
+          }
+        }
+      }
+    }
+    return [...counts.values()].filter((x) => x.n >= 3);
+  }, [sheet.wires, sheet.parts, defs]);
+
+  const wireColor = (w: Wire): string => {
+    if (sim.active) {
+      const id = netlist.pointToNet.get(pointKey(w.points[0]));
+      if (id != null && sim.netValues?.has(id)) return COLORS[sim.netValues.get(id) as number] ?? WIRE;
+    }
+    return WIRE;
+  };
+
+  const draftPath = useMemo(() => {
+    const d = wireDraft;
+    if (!d || !d.length) return null;
+    const segs: Point[] = [...d];
+    if (preview) {
+      const last = d[d.length - 1];
+      const lastAxis = d.length > 1 && Math.abs(d[d.length - 1].x - d[d.length - 2].x) < 0.01 ? 'v' : 'h';
+      const extra = orthoPath(last, preview, 'auto', lastAxis === 'h' ? 'h' : 'v');
+      for (let i = 1; i < extra.length; i++) segs.push(extra[i]);
+    }
+    return simplifyPath(segs);
+  }, [wireDraft, preview]);
+
+  const pageBox = useMemo(() => {
+    const b = sheetBBox(sheet, defs);
+    if (!b) return { x1: PAGE.x, y1: PAGE.y, x2: PAGE.x + PAGE.w, y2: PAGE.y + PAGE.h };
+    return {
+      x1: Math.min(PAGE.x, b.x1 - 500),
+      y1: Math.min(PAGE.y, b.y1 - 500),
+      x2: Math.max(PAGE.x + PAGE.w, b.x2 + 500),
+      y2: Math.max(PAGE.y + PAGE.h, b.y2 + 500),
+    };
+  }, [sheet, defs]);
+
+  const pathD = (pts: Point[]) => pts.map((p, i) => `${i ? 'L' : 'M'} ${p.x} ${p.y}`).join(' ');
+  const scrollBox = pageBox;
+  const trackW = Math.max(20, size.w - 32);
+  const trackH = Math.max(20, size.h - 32);
+  const viewW = trackW / zoom;
+  const viewH = trackH / zoom;
+  const contentW = Math.max(1, scrollBox.x2 - scrollBox.x1);
+  const contentH = Math.max(1, scrollBox.y2 - scrollBox.y1);
+  const hFrac = Math.min(1, viewW / contentW);
+  const vFrac = Math.min(1, viewH / contentH);
+  const hPos = Math.min(1 - hFrac, Math.max(0, (-view.x / zoom - scrollBox.x1) / contentW));
+  const vPos = Math.min(1 - vFrac, Math.max(0, (-view.y / zoom - scrollBox.y1) / contentH));
+  const scrollTo = (nx: number, ny: number) => {
+    onView({
+      ...view,
+      x: -(scrollBox.x1 + nx * contentW) * zoom,
+      y: -(scrollBox.y1 + ny * contentH) * zoom,
+    });
+  };
+  const scrollBy = (dx: number, dy: number) => {
+    onView({ ...view, x: view.x - dx, y: view.y - dy });
+  };
+
+
+  return (
+    <div
+      ref={wrapRef}
+      className="canvas-wrap"
+      onWheel={(e) => {
+        e.preventDefault();
+        const svg = svgRef.current;
+        if (!svg) return;
+        const r = svg.getBoundingClientRect();
+        const sx = e.clientX - r.left;
+        const sy = e.clientY - r.top;
+        const wx = (sx - view.x) / view.zoom;
+        const wy = (sy - view.y) / view.zoom;
+        const factor = Math.exp(-e.deltaY * 0.0012);
+        const z = Math.min(4, Math.max(0.02, view.zoom * factor));
+        onView({ zoom: z, x: sx - wx * z, y: sy - wy * z });
+      }}
+    >
+      <svg
+        ref={svgRef}
+        className="canvas"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerLeave={() => {
+          setHoverPin(null);
+          onCursor(null);
+          if (dragRef.current?.kind === 'marquee') {
+            setDrag(null);
+            dragRef.current = null;
+          }
+        }}
+        onDoubleClick={onDoubleClick}
+        onContextMenu={onContextMenu}
+        style={{ cursor: pendingDef ? 'copy' : tool === 'wire' ? 'crosshair' : tool === 'pan' ? 'grab' : 'default' }}
+      >
+        <rect x={-100000} y={-100000} width={200000} height={200000} fill="#808080" />
+        <g transform={`translate(${view.x} ${view.y}) scale(${view.zoom})`}>
+          <rect x={pageBox.x1} y={pageBox.y1} width={pageBox.x2 - pageBox.x1} height={pageBox.y2 - pageBox.y1} fill="#ffffff" stroke="#000080" strokeWidth={1} />
+          {project.settings.showGrid && (
+            <path
+              d={(() => {
+                const step = 500;
+                let d = '';
+                for (let x = pageBox.x1; x <= pageBox.x2; x += step) d += `M ${x} ${pageBox.y1} L ${x} ${pageBox.y2} `;
+                for (let y = pageBox.y1; y <= pageBox.y2; y += step) d += `M ${pageBox.x1} ${y} L ${pageBox.x2} ${y} `;
+                return d;
+              })()}
+              stroke="#e0e0e0"
+              strokeWidth={1}
+              fill="none"
+            />
+          )}
+          {project.settings.showGrid && (
+            <path
+              d={(() => {
+                const step = 1000;
+                let d = '';
+                for (let x = pageBox.x1; x <= pageBox.x2; x += step) d += `M ${x} ${pageBox.y1} L ${x} ${pageBox.y2} `;
+                for (let y = pageBox.y1; y <= pageBox.y2; y += step) d += `M ${pageBox.x1} ${y} L ${pageBox.x2} ${y} `;
+                return d;
+              })()}
+              stroke="#c8c8c8"
+              strokeWidth={1}
+              fill="none"
+            />
+          )}
+          {sheet.wires.map((w) => {
+            const selected = selection.has(w.id);
+            return (
+              <g key={w.id}>
+                <path d={pathD(w.points)} fill="none" stroke={selected ? '#0000ff' : wireColor(w)} strokeWidth={selected ? 3.2 : 1.4} strokeLinecap="round" strokeLinejoin="round" />
+                {selected && <path d={pathD(w.points)} fill="none" stroke="#8080ff" strokeWidth={1.2} strokeLinecap="round" />}
+              </g>
+            );
+          })}
+          {junctionDots.map((j, i) => (
+            <circle key={i} cx={j.p.x} cy={j.p.y} r={3 / zoom} fill="#b00000" />
+          ))}
+          {sheet.wires.map((w) => {
+            if (!w.netName) return null;
+            if (view.zoom < 0.28) return null;
+            const mid = w.points[Math.floor(w.points.length / 2)];
+            return (
+              <text key={`n${w.id}`} x={mid.x + 8} y={mid.y - 8} fontSize={70} fill="#000080" fontFamily="'MS Sans Serif', Tahoma, sans-serif">
+                {w.netName}
+              </text>
+            );
+          })}
+          {sheet.wires.map((w) => {
+            if (!w.netName && sim.active) return null;
+            return null;
+          })}
+          {sheet.parts.map((part) => {
+            const def = defs.get(part.defId);
+            if (!def) return null;
+            return <PartSymbol key={part.id} part={part} def={def} pinValues={sim.pinValues} showPinNames={project.settings.showPinNames} selected={selection.has(part.id)} zoom={zoom} />;
+          })}
+          {sheet.labels.map((l) => {
+            const selected = selection.has(l.id);
+            return (
+              <text
+                key={l.id}
+                x={l.x}
+                y={l.y}
+                fontSize={(l.size ?? 80) * 1}
+                fill={selected ? '#0000ff' : '#000000'}
+                fontFamily="'MS Sans Serif', Tahoma, sans-serif"
+                style={{ userSelect: 'none' }}
+              >
+                {l.text}
+              </text>
+            );
+          })}
+
+          {hoverPin && (
+            <circle cx={hoverPin.point.x} cy={hoverPin.point.y} r={4 / zoom} fill="none" stroke="#0000ff" strokeWidth={1.5} />
+          )}
+
+          {draftPath && (
+            <g pointerEvents="none">
+              <path d={pathD(draftPath)} fill="none" stroke="#000080" strokeWidth={2} strokeDasharray="8 4" strokeLinecap="round" />
+              {draftPath.map((p, i) => (
+                <circle key={i} cx={p.x} cy={p.y} r={3 / zoom} fill="#000080" />
+              ))}
+            </g>
+          )}
+
+          {drag?.kind === 'marquee' && (
+            <rect
+              x={Math.min(drag.start.x, drag.current.x)}
+              y={Math.min(drag.start.y, drag.current.y)}
+              width={Math.abs(drag.current.x - drag.start.x)}
+              height={Math.abs(drag.current.y - drag.start.y)}
+              fill="rgba(14,165,233,0.08)"
+              stroke="#0ea5e9"
+              strokeWidth={1.5}
+              strokeDasharray="6 4"
+            />
+          )}
+
+          {pendingDef && preview && (
+            <g opacity={0.5} pointerEvents="none">
+              <PartSymbol
+                part={{
+                  id: 'ghost',
+                  defId: pendingDef.id,
+                  x: preview.x,
+                  y: preview.y,
+                  rotation: pendingRotation as 0 | 90 | 180 | 270,
+                  mirror: pendingMirror,
+                  ref: '',
+                  props: {},
+                }}
+                def={pendingDef}
+                pinValues={null}
+                showPinNames={false}
+                zoom={zoom}
+              />
+            </g>
+          )}
+        </g>
+      </svg>
+
+      <div className="classic-scrollbar h" onPointerDown={(e) => e.stopPropagation()}>
+        <button className="sb-arrow" onClick={() => scrollBy(-60, 0)}>◄</button>
+        <div className="sb-track" onClick={(e) => { const r = (e.currentTarget as HTMLDivElement).getBoundingClientRect(); scrollTo((e.clientX - r.left) / r.width, vPos); }}>
+          <div className="sb-thumb" style={{ left: `${hPos * 100}%`, width: `${hFrac * 100}%` }} />
+        </div>
+        <button className="sb-arrow" onClick={() => scrollBy(60, 0)}>►</button>
+      </div>
+      <div className="classic-scrollbar v" onPointerDown={(e) => e.stopPropagation()}>
+        <button className="sb-arrow" onClick={() => scrollBy(0, -60)}>▲</button>
+        <div className="sb-track" onClick={(e) => { const r = (e.currentTarget as HTMLDivElement).getBoundingClientRect(); scrollTo(hPos, (e.clientY - r.top) / r.height); }}>
+          <div className="sb-thumb" style={{ top: `${vPos * 100}%`, height: `${vFrac * 100}%` }} />
+        </div>
+        <button className="sb-arrow" onClick={() => scrollBy(0, 60)}>▼</button>
+      </div>
+
+      {menu && (
+        <div className="context-menu" style={{ left: menu.sx, top: menu.sy }}>
+          {menu.hit?.kind === 'part' && (
+            <>
+              <button onClick={() => { onEditPart(menu.hit!.kind === 'part' ? menu.hit!.part.id : ''); setMenu(null); }}>Свойства</button>
+              <button onClick={() => { onRotateSelection(); setMenu(null); }}>Повернуть (R)</button>
+              <button onClick={() => { onMirrorSelection(); setMenu(null); }}>Отразить (M)</button>
+              <hr />
+              <button className="danger" onClick={() => { onDeleteSelection(); setMenu(null); }}>Удалить</button>
+            </>
+          )}
+          {menu.hit?.kind === 'wire' && (
+            <>
+              <button onClick={() => { onRenameWire(menu.hit!.kind === 'wire' ? menu.hit!.wire.id : ''); setMenu(null); }}>Имя цепи…</button>
+              <button
+                onClick={() => {
+                  if (menu.hit?.kind === 'wire') {
+                    const id = netlist.pointToNet.get(pointKey(menu.hit.wire.points[0]));
+                    if (id != null) onAddSignal(id);
+                  }
+                  setMenu(null);
+                }}
+              >
+                Добавить на диаграмму
+              </button>
+              <hr />
+              <button className="danger" onClick={() => { onDeleteSelection(); setMenu(null); }}>Удалить</button>
+            </>
+          )}
+          {!menu.hit && (
+            <>
+              <button onClick={() => { onPaste(); setMenu(null); }}>Вставить</button>
+              <button onClick={() => { onSelectAll(); setMenu(null); }}>Выделить всё</button>
+              <button onClick={() => { onFit(); setMenu(null); }}>Вписать в окно</button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

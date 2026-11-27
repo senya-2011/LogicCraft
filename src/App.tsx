@@ -1,0 +1,727 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  PAGE,
+  createEmptyProject,
+  nextRef,
+  type BBox,
+  type PartDef,
+  type PartInstance,
+  type Point,
+  type Project,
+  type Sheet,
+  type Wire,
+} from './core/model';
+import { buildNetlist, pointKey } from './core/connectivity';
+import { BUILTIN_DEFS, defsByCategory } from './core/parts/library';
+import { importCct } from './core/io/cct';
+import { parseProject, safeFileName, serializeProject } from './core/io/project';
+import { cloneItemsFromProject, deleteItems, mirrorPart, newLabel, pasteItems, rotatePart } from './core/edit';
+import { svgStringForSheet, printSheet } from './core/io/export';
+import { useDocument } from './ui/useDocument';
+import { useSimulation } from './ui/useSimulation';
+import { Canvas } from './ui/Canvas';
+import { ClassicMenu } from './ui/ClassicMenu';
+import { buildMenus } from './ui/menuData';
+import { Toolbars } from './ui/Toolbars';
+import { LibraryPanel, type PendingPart } from './ui/LibraryPanel';
+import { TimingPanel } from './ui/TimingPanel';
+import { StatusBar } from './ui/StatusBar';
+import { ClassicDialog } from './ui/ClassicDialog';
+import { PartInfoDialog } from './ui/PartInfoDialog';
+import type { Tool, View } from './ui/types';
+import {
+  isTauri,
+  loadCatalog,
+  openAnyFile,
+  openImportCct,
+  loadSampleCct,
+  saveBytesAs,
+  saveTextAs,
+  type Catalog,
+} from './platform';
+
+type DialogState =
+  | { kind: 'about' }
+  | { kind: 'shortcuts' }
+  | { kind: 'message'; title: string; lines: string[] }
+  | { kind: 'renameWire'; id: string; value: string }
+  | { kind: 'textLabel'; x: number; y: number }
+  | { kind: 'attributes' }
+  | { kind: 'libraries' }
+  | { kind: 'partInfo'; id: string }
+  | null;
+
+interface Clipboard {
+  parts: PartInstance[];
+  wires: Wire[];
+  labels: Sheet['labels'];
+}
+
+const BUILTIN_CATALOG: Catalog = {
+  dir: null,
+  warnings: [],
+  libraries: [
+    {
+      name: 'Built-in',
+      path: '',
+      parts: BUILTIN_DEFS.map((d) => ({ name: d.name, pins: d.pins.map((p) => p.name) })),
+    },
+  ],
+};
+
+export default function App() {
+  const doc = useDocument(createEmptyProject('Circuit.cct'));
+  const project = doc.project;
+  const [sheetIdx, setSheetIdx] = useState(0);
+  const sheet = project.sheets[Math.min(sheetIdx, project.sheets.length - 1)] ?? project.sheets[0];
+  const [selection, setSelection] = useState<Set<string>>(new Set());
+  const [tool, setTool] = useState<Tool>('select');
+  const [pending, setPending] = useState<PendingPart | null>(null);
+  const [pendingRot, setPendingRot] = useState<0 | 90 | 180 | 270>(0);
+  const [pendingMirror, setPendingMirror] = useState(false);
+  const [view, setView] = useState<View>({ x: 0, y: 0, zoom: 0.1 });
+  const [fitRequest, setFitRequest] = useState(0);
+  const [fitBox, setFitBox] = useState<BBox | null>(null);
+  const [cursor, setCursor] = useState<Point | null>(null);
+  const [catalog, setCatalog] = useState<Catalog>(BUILTIN_CATALOG);
+  const [selectedLib, setSelectedLib] = useState('Built-in');
+  const [filter, setFilter] = useState('');
+  const [preview, setPreview] = useState(true);
+  const [signalIds, setSignalIds] = useState<Set<number>>(new Set());
+  const [timingOpen, setTimingOpen] = useState(true);
+  const [showLibrary, setShowLibrary] = useState(true);
+  const [dialog, setDialog] = useState<DialogState>(null);
+  const [statusMsg, setStatusMsg] = useState('Ready');
+  const [projectPath, setProjectPath] = useState<string | null>(null);
+  const [clipboard, setClipboard] = useState<Clipboard | null>(null);
+  const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
+  const autoSignals = useRef(false);
+
+  const defs = useMemo(() => new Map([...BUILTIN_DEFS, ...project.customDefs].map((d) => [d.id, d])), [project.customDefs]);
+  const netlist = useMemo(() => buildNetlist(sheet, defs), [sheet, defs]);
+  const sim = useSimulation(sheet, defs);
+  const menus = useMemo(() => buildMenus(), []);
+
+  const notify = useCallback((text: string, error = false) => {
+    setToast({ text, error });
+    setStatusMsg(text);
+    window.setTimeout(() => setToast((t) => (t?.text === text ? null : t)), 4200);
+  }, []);
+
+  const requestFit = useCallback((box: BBox | null) => {
+    setFitBox(box);
+    setFitRequest((n) => n + 1);
+  }, []);
+  const fitPage = useCallback(
+    () => requestFit({ x1: PAGE.x, y1: PAGE.y, x2: PAGE.x + PAGE.w, y2: PAGE.y + PAGE.h }),
+    [requestFit],
+  );
+  const fitContent = useCallback(() => requestFit(null), [requestFit]);
+
+  useEffect(() => {
+    fitPage();
+  }, [fitPage]);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('sample') !== 'nand') return;
+    loadSampleCct('NAND.cct').then((bytes) => {
+      if (!bytes) return;
+      const r = importCct(bytes, 'NAND.cct');
+      doc.replace(r.project, false);
+      setSheetIdx(0);
+      setSelection(new Set());
+      setProjectPath(null);
+      setFitBox({ x1: r.bounds.x1 - 300, y1: r.bounds.y1 - 300, x2: r.bounds.x2 + 300, y2: r.bounds.y2 + 300 });
+      setFitRequest((n) => n + 1);
+      setStatusMsg(`${r.stats.parts} parts, ${r.stats.wires} wires imported`);
+    });
+  }, []);
+
+  useEffect(() => {
+    loadCatalog().then((c) => {
+      if (c.libraries.length) {
+        setCatalog(c);
+        const pref = c.libraries.find((l) => l.name.toLowerCase() === 'simulation gates.clf');
+        setSelectedLib(pref?.name ?? c.libraries[0].name);
+      } else {
+        setCatalog(BUILTIN_CATALOG);
+        setSelectedLib('Built-in');
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    const title = `${project.name} - LogicCraft`;
+    document.title = title;
+    if (isTauri) {
+      import('@tauri-apps/api/window').then(({ getCurrentWindow }) => getCurrentWindow().setTitle(title).catch(() => {}));
+    }
+  }, [project.name]);
+
+  useEffect(() => {
+    setSelection((prev) => {
+      const alive = new Set([...sheet.parts.map((p) => p.id), ...sheet.wires.map((w) => w.id), ...sheet.labels.map((l) => l.id)]);
+      const next = new Set([...prev].filter((id) => alive.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [sheet]);
+
+  useEffect(() => {
+    if (sim.status === 'idle') {
+      autoSignals.current = false;
+      return;
+    }
+    if (autoSignals.current) return;
+    autoSignals.current = true;
+    const ids = new Set<number>();
+    for (const part of sheet.parts) {
+      const def = defs.get(part.defId);
+      if (!def) continue;
+      if (['probe', 'led', 'hexdisplay', 'sevenseg', 'ascii', 'clock'].includes(def.behavior.kind)) {
+        const pin = def.behavior.kind === 'clock' ? def.pins.find((p) => p.dir === 'out') : def.pins.find((p) => p.dir === 'in') ?? def.pins[0];
+        if (pin) {
+          const id = netlist.pinToNet.get(`${part.id}.${pin.name}`);
+          if (id != null) ids.add(id);
+        }
+      }
+    }
+    for (const w of sheet.wires) {
+      if (!w.netName) continue;
+      const id = netlist.pointToNet.get(pointKey(w.points[0]));
+      if (id != null) ids.add(id);
+    }
+    setSignalIds(new Set([...ids].slice(0, 8)));
+  }, [sim.status, sheet, defs, netlist]);
+
+  const updateSheet = useCallback(
+    (fn: (draft: Sheet) => void, history = true) => {
+      doc.update((d) => {
+        const s = d.sheets[Math.min(sheetIdx, d.sheets.length - 1)];
+        if (s) fn(s);
+      }, history);
+    },
+    [doc, sheetIdx],
+  );
+  const updateProject = useCallback((fn: (d: Project) => void, history = true) => doc.update(fn, history), [doc]);
+
+  const deleteSelection = useCallback(() => {
+    if (!selection.size) return;
+    const ids = selection;
+    updateSheet((d) => deleteItems(d, ids));
+    setSelection(new Set());
+  }, [selection, updateSheet]);
+
+  const copySelection = useCallback(() => {
+    if (!selection.size) return;
+    setClipboard(cloneItemsFromProject(project, sheet, selection));
+    notify('Copied');
+  }, [selection, project, sheet, notify]);
+
+  const pasteClipboard = useCallback(() => {
+    if (!clipboard) return;
+    let ids = new Set<string>();
+    updateSheet((d) => { ids = pasteItems(d, clipboard, 20, 20, defs); });
+    setSelection(ids);
+  }, [clipboard, updateSheet, defs]);
+
+  const duplicateSelection = useCallback(() => {
+    if (!selection.size) return;
+    const clip = cloneItemsFromProject(project, sheet, selection);
+    let ids = new Set<string>();
+    updateSheet((d) => { ids = pasteItems(d, clip, 20, 20, defs); });
+    setSelection(ids);
+  }, [selection, project, sheet, updateSheet, defs]);
+
+  const selectAll = useCallback(() => {
+    setSelection(new Set([...sheet.parts.map((p) => p.id), ...sheet.wires.map((w) => w.id), ...sheet.labels.map((l) => l.id)]));
+  }, [sheet]);
+
+  const rotateSelection = useCallback(() => {
+    if (pending) {
+      setPendingRot((r) => ((r + 90) % 360) as 0 | 90 | 180 | 270);
+      return;
+    }
+    if (!selection.size) return;
+    updateSheet((d) => {
+      for (const p of d.parts) {
+        if (!selection.has(p.id)) continue;
+        const def = defs.get(p.defId);
+        if (def) rotatePart(d, p, def);
+      }
+    });
+  }, [pending, selection, updateSheet, defs]);
+
+  const mirrorSelection = useCallback(() => {
+    if (pending) {
+      setPendingMirror((v) => !v);
+      return;
+    }
+    if (!selection.size) return;
+    updateSheet((d) => {
+      for (const p of d.parts) {
+        if (!selection.has(p.id)) continue;
+        const def = defs.get(p.defId);
+        if (def) mirrorPart(d, p, def);
+      }
+    });
+  }, [pending, selection, updateSheet, defs]);
+
+  const placePart = useCallback(
+    (x: number, y: number) => {
+      if (!pending) return;
+      const def = pending.def;
+      const partId = `part_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      doc.update((d) => {
+        const s = d.sheets[Math.min(sheetIdx, d.sheets.length - 1)];
+        if (!s) return;
+        if (!d.customDefs.some((cd) => cd.id === def.id) && !BUILTIN_DEFS.some((bd) => bd.id === def.id)) {
+          d.customDefs.push(def);
+        }
+        s.parts.push({
+          id: partId,
+          defId: def.id,
+          x,
+          y,
+          rotation: pendingRot,
+          mirror: pendingMirror,
+          ref: nextRef(s, def.prefix),
+          props: { ...(def.defaults ?? {}) },
+        });
+      });
+      setSelection(new Set([partId]));
+      setStatusMsg(`${pending.part.name} placed`);
+      if (def.behavior.kind === 'unknown') notify(`${pending.part.name}: symbol placed, no simulation model yet`, true);
+    },
+    [pending, doc, sheetIdx, pendingRot, pendingMirror, notify],
+  );
+
+  const addWire = useCallback(
+    (points: Point[]) => {
+      const id = `wire_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      updateSheet((d) => d.wires.push({ id, points }));
+      setSelection(new Set([id]));
+    },
+    [updateSheet],
+  );
+
+  const addSignal = useCallback((netId: number) => {
+    setSignalIds((prev) => new Set([...prev, netId]));
+    setTimingOpen(true);
+  }, []);
+
+  const interact = useCallback(
+    (partId: string, down: boolean) => {
+      const part = sheet.parts.find((p) => p.id === partId);
+      const def = part ? defs.get(part.defId) : undefined;
+      if (!part || !def) return;
+      const kind = def.behavior.kind;
+      if (!['switch', 'pushbutton', 'keyboard'].includes(kind)) return;
+      const out = def.pins.find((p) => p.dir === 'out')?.name ?? def.pins[0]?.name ?? 'OUT';
+      let value = 0;
+      if (kind === 'pushbutton') value = down ? 1 : 0;
+      else if (kind === 'keyboard') {
+        let cur = Number(part.props.value ?? '0') & 0xf;
+        if (sim.status !== 'idle') {
+          cur = 0;
+          for (let i = 0; i < 4; i++) if (sim.display.pinValues?.get(`${part.id}.Q${i}`) === 1) cur |= 1 << i;
+        }
+        value = (cur + 1) & 0xf;
+      } else {
+        let cur = part.props.value === '1' ? 1 : 0;
+        if (sim.status !== 'idle') cur = sim.display.pinValues?.get(`${part.id}.${out}`) === 1 ? 1 : 0;
+        value = cur ? 0 : 1;
+      }
+      if (sim.status !== 'idle') sim.setInput(partId, value);
+      else updateSheet((d) => { const p = d.parts.find((x) => x.id === partId); if (p) p.props.value = value.toString(16); });
+    },
+    [sheet, defs, sim, updateSheet],
+  );
+
+  const newProject = useCallback(() => {
+    doc.reset(createEmptyProject('Circuit.cct'));
+    setSheetIdx(0);
+    setSelection(new Set());
+    setProjectPath(null);
+    setPending(null);
+    fitPage();
+  }, [doc, fitPage]);
+
+  const importFile = useCallback(async () => {
+    try {
+      const f = await openImportCct();
+      if (!f) return;
+      const r = importCct(f.bytes, f.name);
+      doc.replace(r.project, false);
+      setSheetIdx(0);
+      setSelection(new Set());
+      setProjectPath(null);
+      setFitBox({ x1: r.bounds.x1 - 200, y1: r.bounds.y1 - 200, x2: r.bounds.x2 + 200, y2: r.bounds.y2 + 200 });
+      setFitRequest((n) => n + 1);
+      setDialog({
+        kind: 'message',
+        title: 'Import LogicCraft',
+        lines: [
+          `${f.name}: ${r.stats.parts} parts, ${r.stats.wires} wires, ${r.stats.skippedParts} skipped.`,
+          ...r.warnings,
+        ],
+      });
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'Import failed', true);
+    }
+  }, [doc, notify]);
+
+  const openFile = useCallback(async () => {
+    try {
+      const f = await openAnyFile();
+      if (!f) return;
+      if (f.name.toLowerCase().endsWith('.cct')) {
+        const r = importCct(f.bytes, f.name);
+        doc.replace(r.project, false);
+        setSheetIdx(0);
+        setSelection(new Set());
+        setProjectPath(null);
+        setFitBox({ x1: r.bounds.x1 - 200, y1: r.bounds.y1 - 200, x2: r.bounds.x2 + 200, y2: r.bounds.y2 + 200 });
+        setFitRequest((n) => n + 1);
+        setDialog({ kind: 'message', title: 'Import LogicCraft', lines: [`${f.name}: ${r.stats.parts} parts, ${r.stats.wires} wires.`, ...r.warnings] });
+        return;
+      }
+      const text = new TextDecoder('utf-8').decode(f.bytes);
+      const p = parseProject(text);
+      doc.reset(p);
+      setSheetIdx(0);
+      setSelection(new Set());
+      setProjectPath(f.path ?? null);
+      fitPage();
+      notify(`Opened ${f.name}`);
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'Open failed', true);
+    }
+  }, [doc, notify, fitPage]);
+
+  const saveAs = useCallback(async () => {
+    try {
+      const name = safeFileName(project.name, '.lwlab');
+      const path = await saveTextAs(name, serializeProject(project));
+      if (path) {
+        setProjectPath(path);
+        doc.markSaved();
+        notify(`Saved ${path.split(/[\\/]/).pop()}`);
+      }
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'Save failed', true);
+    }
+  }, [project, doc, notify]);
+
+  const save = useCallback(async () => {
+    if (isTauri && projectPath && projectPath.toLowerCase().endsWith('.lwlab')) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke('write_text_file', { path: projectPath, contents: serializeProject(project) });
+        doc.markSaved();
+        notify(`Saved ${projectPath.split(/[\\/]/).pop()}`);
+      } catch (e) {
+        notify(e instanceof Error ? e.message : 'Save failed', true);
+      }
+      return;
+    }
+    await saveAs();
+  }, [projectPath, project, doc, notify, saveAs]);
+
+  const exportSvg = useCallback(async () => {
+    const svg = svgStringForSheet(sheet, defs, true, sheet.name);
+    const path = await saveTextAs(safeFileName(project.name, '.svg'), svg);
+    if (path) notify('SVG exported');
+  }, [sheet, defs, project.name, notify]);
+
+  const exportPng = useCallback(async () => {
+    const svg = svgStringForSheet(sheet, defs, true, sheet.name);
+    const img = new Image();
+    const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error('PNG render failed'));
+      img.src = url;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = 1600;
+    canvas.height = Math.round((1600 / img.width) * img.height);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const blob: Blob | null = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+    if (!blob) return;
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const path = await saveBytesAs(safeFileName(project.name, '.png'), bytes);
+    if (path) notify('PNG exported');
+  }, [sheet, defs, project.name, notify]);
+
+  const handleAction = useCallback(
+    (id: string) => {
+      switch (id) {
+        case 'file.new': newProject(); break;
+        case 'file.open': void openFile(); break;
+        case 'file.importCct': void importFile(); break;
+        case 'file.close': newProject(); break;
+        case 'file.save': void save(); break;
+        case 'file.saveAs': void saveAs(); break;
+        case 'file.revert': void openFile(); break;
+        case 'file.exportSvg': void exportSvg(); break;
+        case 'file.exportPng': void exportPng(); break;
+        case 'file.print':
+          try { printSheet(project, sheet, defs); } catch (e) { notify(e instanceof Error ? e.message : 'Print failed', true); }
+          break;
+        case 'file.printSetup': setDialog({ kind: 'message', title: 'Print Setup', lines: ['Use the system print dialog from File > Print.'] }); break;
+        case 'file.recent': setDialog({ kind: 'message', title: 'Recent File', lines: ['No recent files.'] }); break;
+        case 'file.exit': if (isTauri) import('@tauri-apps/api/window').then(({ getCurrentWindow }) => getCurrentWindow().close()); break;
+        case 'file.libraries': setDialog({ kind: 'libraries' }); break;
+        case 'edit.undo': doc.undo(); break;
+        case 'edit.redo': doc.redo(); break;
+        case 'edit.cut': copySelection(); deleteSelection(); break;
+        case 'edit.copy': copySelection(); break;
+        case 'edit.paste': pasteClipboard(); break;
+        case 'edit.delete': deleteSelection(); break;
+        case 'edit.duplicate': duplicateSelection(); break;
+        case 'edit.selectAll': selectAll(); break;
+        case 'edit.text': setTool('text'); break;
+        case 'edit.signal': setTool('wire'); break;
+        case 'edit.bus': notify('Bus drawing: use separate wires for each bit (bus support is next).'); break;
+        case 'edit.zap': setSelection(new Set()); setPending(null); break;
+        case 'edit.point': setTool('select'); break;
+        case 'view.toolbar': break;
+        case 'view.statusbar': break;
+        case 'view.library': case 'window.library': setShowLibrary((v) => !v); break;
+        case 'view.browser': setDialog({ kind: 'libraries' }); break;
+        case 'view.normal': setView((v) => ({ ...v, zoom: 0.12 })); break;
+        case 'view.fit': fitContent(); break;
+        case 'view.zoomIn': setView((v) => ({ ...v, zoom: Math.min(4, v.zoom * 1.25) })); break;
+        case 'view.zoomOut': setView((v) => ({ ...v, zoom: Math.max(0.02, v.zoom / 1.25) })); break;
+        case 'view.magnify': setTool('select'); break;
+        case 'view.goto': case 'view.find': setDialog({ kind: 'shortcuts' }); break;
+        case 'view.center': fitContent(); break;
+        case 'view.pages': case 'view.sheetSize': case 'view.borderWizard': case 'view.hierarchyWizard': case 'view.importSheet':
+          setDialog({ kind: 'message', title: 'Page', lines: ['Page size is 11 × 8.5 in.'] }); break;
+        case 'view.prefs': case 'options.designAttributes': setDialog({ kind: 'attributes' }); break;
+        case 'options.orientation': setDialog({ kind: 'message', title: 'Orientation', lines: ['Landscape.'] }); break;
+        case 'options.info': {
+          const p = sheet.parts.find((x) => selection.has(x.id));
+          if (p) setDialog({ kind: 'partInfo', id: p.id });
+          else setDialog({ kind: 'message', title: 'Get Info', lines: ['Select a part first.'] });
+          break;
+        }
+        case 'options.breakout': case 'options.attributeFields': case 'options.pushInto': case 'options.popUp': case 'options.naming': case 'options.partType': case 'options.subcircuit':
+          setDialog({ kind: 'message', title: 'Options', lines: ['This option is available for sub-circuits.'] }); break;
+        case 'options.grid': updateProject((d) => void (d.settings.showGrid = !d.settings.showGrid)); break;
+        case 'options.pinNames': updateProject((d) => void (d.settings.showPinNames = !d.settings.showPinNames)); break;
+        case 'window.cascade': case 'window.tile': notify('Window arrangement is not needed for a single document.'); break;
+        case 'window.timing': setTimingOpen((v) => !v); break;
+        case 'help.about': setDialog({ kind: 'about' }); break;
+        case 'help.shortcuts': setDialog({ kind: 'shortcuts' }); break;
+        case 'help.libraries': setDialog({ kind: 'libraries' }); break;
+        case 'sim.mode': setStatusMsg('Simulation tools'); break;
+        case 'sim.run': sim.start(); break;
+        case 'sim.stop': sim.pause(); break;
+        case 'sim.step': sim.step(); break;
+        case 'sim.reset': sim.restart(); setSignalIds(new Set()); break;
+        case 'sim.runStop': if (sim.status === 'running') sim.pause(); else sim.start(); break;
+        default: notify(`Not implemented: ${id}`);
+      }
+    },
+    [newProject, openFile, importFile, save, saveAs, exportSvg, exportPng, notify, doc, project, sheet, defs, copySelection, deleteSelection, pasteClipboard, duplicateSelection, selectAll, fitContent, updateProject, sim],
+  );
+
+  const onTool = useCallback((t: Tool) => {
+    setTool(t);
+    setPending(null);
+    setStatusMsg(t === 'wire' ? 'Click a pin to start a wire; click corners, Enter to finish' : t === 'text' ? 'Click the page to place text' : 'Ready');
+  }, []);
+
+  // keyboard
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT')) return;
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod) {
+        const key = e.key.toLowerCase();
+        if (key === 'n') { e.preventDefault(); newProject(); }
+        else if (key === 'o') { e.preventDefault(); void openFile(); }
+        else if (key === 's') { e.preventDefault(); void save(); }
+        else if (key === 'z') { e.preventDefault(); e.shiftKey ? doc.redo() : doc.undo(); }
+        else if (key === 'y') { e.preventDefault(); doc.redo(); }
+        else if (key === 'c') { e.preventDefault(); copySelection(); }
+        else if (key === 'v') { e.preventDefault(); pasteClipboard(); }
+        else if (key === 'x') { e.preventDefault(); copySelection(); deleteSelection(); }
+        else if (key === 'd') { e.preventDefault(); duplicateSelection(); }
+        else if (key === 'a') { e.preventDefault(); selectAll(); }
+        return;
+      }
+      if (e.key === 'Escape') { setPending(null); setSelection(new Set()); setStatusMsg('Ready'); }
+      else if (e.key === 'Delete') { if (selection.size) deleteSelection(); }
+      else if (e.key === 'v' || e.key === 'V') onTool('select');
+      else if (e.key === 'w' || e.key === 'W') onTool('wire');
+      else if (e.key === 't' || e.key === 'T') onTool('text');
+      else if (e.key === 'r' || e.key === 'R') rotateSelection();
+      else if (e.key === 'm' || e.key === 'M') mirrorSelection();
+      else if (e.key === 'f' || e.key === 'F') fitContent();
+      else if (e.key === ' ') { e.preventDefault(); if (sim.status === 'running') sim.pause(); else sim.start(); }
+      else if (e.key === 's' || e.key === 'S') { if (e.shiftKey) { sim.restart(); setSignalIds(new Set()); } else sim.step(); }
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [newProject, openFile, save, doc, copySelection, pasteClipboard, deleteSelection, duplicateSelection, selectAll, selection, onTool, rotateSelection, mirrorSelection, fitContent, sim]);
+
+  const selectedPart = sheet.parts.find((p) => selection.size === 1 && selection.has(p.id));
+  const selectedDef = selectedPart ? defs.get(selectedPart.defId) : undefined;
+
+  const menuStates = { canUndo: doc.past.length > 0, canRedo: doc.future.length > 0 };
+
+  return (
+    <div className="app">
+      <ClassicMenu menus={menus} onAction={handleAction} canUndo={menuStates.canUndo} canRedo={menuStates.canRedo} />
+      <Toolbars tool={tool} onTool={onTool} onAction={handleAction} timeNs={sim.time} running={sim.status === 'running'} speed={sim.speed} onSpeed={sim.setSpeed} />
+      <div className="main">
+        <div className="workspace-col">
+          <div className="canvas-frame">
+            <Canvas
+              project={project}
+              sheet={sheet}
+              defs={defs}
+              netlist={netlist}
+              view={view}
+              onView={setView}
+              tool={tool}
+              pendingDef={pending?.def ?? null}
+              pendingRotation={pendingRot}
+              pendingMirror={pendingMirror}
+              selection={selection}
+              onSelection={setSelection}
+              onPlace={placePart}
+              onAddWire={addWire}
+              onUpdateSheet={updateSheet}
+              onBeginDrag={() => JSON.parse(JSON.stringify(project)) as Project}
+              onEndDrag={(snapshot) => doc.pushHistory(snapshot)}
+              onInteract={interact}
+              onEditPart={(id) => { setSelection(new Set([id])); setDialog({ kind: 'partInfo', id }); }}
+              onAddSignal={addSignal}
+              onDeleteSelection={deleteSelection}
+              onRotateSelection={rotateSelection}
+              onMirrorSelection={mirrorSelection}
+              onPaste={pasteClipboard}
+              onSelectAll={selectAll}
+              onFit={fitContent}
+              onTextRequest={(x, y) => setDialog({ kind: 'textLabel', x, y })}
+              onRenameWire={(id) => setDialog({ kind: 'renameWire', id, value: sheet.wires.find((w) => w.id === id)?.netName ?? '' })}
+              sim={sim.display}
+              fitRequest={fitRequest}
+              fitBox={fitBox}
+              onCursor={setCursor}
+              onStatus={setStatusMsg}
+            />
+          </div>
+          <div className="sheet-tab-row">
+            <div className="sheet-tab active"><span className="tab-icon" />{sheet.name}</div>
+          </div>
+          <TimingPanel
+            open={timingOpen}
+            onToggle={() => setTimingOpen((v) => !v)}
+            traces={sim.traces}
+            selected={signalIds}
+            onToggleSignal={(id) => setSignalIds((prev) => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; })}
+            onSelectSignals={(ids) => setSignalIds(new Set(ids))}
+            time={sim.time}
+            status={sim.status}
+            onClear={() => { sim.restart(); setSignalIds(new Set()); }}
+          />
+        </div>
+        {showLibrary && (
+          <LibraryPanel
+            project={project}
+            catalog={catalog}
+            selectedLib={selectedLib}
+            setSelectedLib={setSelectedLib}
+            filter={filter}
+            setFilter={setFilter}
+            preview={preview}
+            setPreview={setPreview}
+            selected={pending}
+            onSelect={(p) => { setPending(p); setStatusMsg(`Click the page to place ${p.part.name}`); }}
+            onPlaceSelected={() => { if (pending) setStatusMsg(`Click the page to place ${pending.part.name}`); }}
+          />
+        )}
+      </div>
+      <StatusBar message={statusMsg} cursor={cursor} zoom={view.zoom} time={sim.time} status={sim.status} sheetName={sheet.name} />
+
+      {dialog?.kind === 'about' && (
+        <ClassicDialog title="About LogicCraft" onClose={() => setDialog(null)} buttons={<button className="win-btn" onClick={() => setDialog(null)}>OK</button>}>
+          <p><b>LogicCraft</b> — native schematic editor and simulator.</p>
+          <p>Native project: Rust + Tauri + React. Libraries are loaded from the <b>LIBS</b> folder (LogicCraft .clf).</p>
+          <p>Version 0.1.0</p>
+        </ClassicDialog>
+      )}
+      {dialog?.kind === 'shortcuts' && (
+        <ClassicDialog title="Keyboard Shortcuts" width={440} onClose={() => setDialog(null)} buttons={<button className="win-btn" onClick={() => setDialog(null)}>OK</button>}>
+          <table className="shortcut-table">
+            <tbody>
+              <tr><td>V</td><td>Select</td></tr>
+              <tr><td>W</td><td>Draw wire</td></tr>
+              <tr><td>T</td><td>Text</td></tr>
+              <tr><td>R</td><td>Rotate</td></tr>
+              <tr><td>M</td><td>Mirror</td></tr>
+              <tr><td>Space</td><td>Run / stop simulation</td></tr>
+              <tr><td>S</td><td>Single step</td></tr>
+              <tr><td>F</td><td>Reduce to fit</td></tr>
+              <tr><td>Ctrl+Z / Ctrl+Shift+Z</td><td>Undo / redo</td></tr>
+              <tr><td>Ctrl+C / V / X / D</td><td>Copy / paste / cut / duplicate</td></tr>
+              <tr><td>Delete</td><td>Delete selection</td></tr>
+            </tbody>
+          </table>
+        </ClassicDialog>
+      )}
+      {dialog?.kind === 'message' && (
+        <ClassicDialog title={dialog.title} width={480} onClose={() => setDialog(null)} buttons={<button className="win-btn" onClick={() => setDialog(null)}>OK</button>}>
+          {dialog.lines.map((l, i) => <p key={i}>{l}</p>)}
+        </ClassicDialog>
+      )}
+      {dialog?.kind === 'libraries' && (
+        <ClassicDialog title="Library Folder" width={560} onClose={() => setDialog(null)} buttons={<button className="win-btn" onClick={() => setDialog(null)}>OK</button>}>
+          <p>Folder: {catalog.dir ?? 'not found'}</p>
+          {catalog.warnings.map((w, i) => <p key={i}>{w}</p>)}
+          <div className="library-dialog-list">
+            {catalog.libraries.map((l) => <div key={l.name}><b>{l.name}</b> — {l.parts.length} parts</div>)}
+          </div>
+        </ClassicDialog>
+      )}
+      {dialog?.kind === 'attributes' && (
+        <ClassicDialog title="Design Attributes" width={460} onClose={() => setDialog(null)} buttons={<button className="win-btn" onClick={() => setDialog(null)}>OK</button>}>
+          <fieldset className="groupbox">
+            <legend>Design</legend>
+            <div className="form-row"><label>Name</label><input className="classic-input" defaultValue={project.name} onChange={(e) => updateProject((d) => void (d.name = e.target.value))} /></div>
+            <div className="form-row"><label>Designer</label><input className="classic-input" defaultValue="Student" /></div>
+            <div className="form-row"><label>Description</label><input className="classic-input" defaultValue="Digital logic laboratory" /></div>
+          </fieldset>
+        </ClassicDialog>
+      )}
+      {dialog?.kind === 'textLabel' && (
+        <ClassicDialog title="Add Text" onClose={() => setDialog(null)} buttons={<><button className="win-btn" onClick={() => setDialog(null)}>Cancel</button><button className="win-btn default" onClick={(e) => { const v = (document.getElementById('text-label-input') as HTMLInputElement)?.value ?? 'Text'; if (v.trim()) updateSheet((d) => void newLabel(d, dialog.x, dialog.y, v, 'text')); setDialog(null); }}>OK</button></>}>
+          <div className="form-row"><label>Text</label><input id="text-label-input" className="classic-input" defaultValue="Text" autoFocus /></div>
+        </ClassicDialog>
+      )}
+      {dialog?.kind === 'renameWire' && (
+        <ClassicDialog title="Signal Name" onClose={() => setDialog(null)} buttons={<><button className="win-btn" onClick={() => setDialog(null)}>Cancel</button><button className="win-btn default" onClick={() => { const v = (document.getElementById('net-name-input') as HTMLInputElement)?.value ?? ''; updateSheet((d) => { const w = d.wires.find((x) => x.id === dialog.id); if (w) w.netName = v.trim() || undefined; }); setDialog(null); }}>OK</button></>}>
+          <div className="form-row"><label>Name</label><input id="net-name-input" className="classic-input" defaultValue={dialog.value} autoFocus /></div>
+        </ClassicDialog>
+      )}
+      {dialog?.kind === 'partInfo' && selectedPart && selectedDef && (
+        <PartInfoDialog
+          part={selectedPart}
+          def={selectedDef}
+          onClose={() => setDialog(null)}
+          onApply={(patch) => updateSheet((d) => { const p = d.parts.find((x) => x.id === selectedPart.id); if (p) Object.assign(p, patch); })}
+        />
+      )}
+      {toast && <div className={`toast ${toast.error ? 'error' : ''}`}>{toast.text}</div>}
+    </div>
+  );
+}

@@ -1,0 +1,504 @@
+/**
+ * LogicCraft .cct importer.
+ *
+ * The file is a nested, length-prefixed S-expression-ish binary format.  We
+ * decode the parts that matter for editing/simulation:
+ *   - embedded symbol definitions  (8(l<id>)(j<len> "Name)(U<code>) ... pins (7(Wx y)...)
+ *   - part instances               (<id(Wx y)(X<code>)(z<id>) ...)
+ *   - wires / nets                 (B<id>( ... (=x1 y1 x2 y2) ... (g<len> "netname) )
+ *
+ * Coordinates are 1/1000 inch-ish integer units and can be negative.
+ * Unsupported constructs are skipped with a warning instead of failing.
+ */
+import {
+  createEmptyProject,
+  nextRef,
+  uid,
+  type BodyDef,
+  type PartDef,
+  type PartInstance,
+  type PinDef,
+  type PinDir,
+  type Point,
+  type Project,
+  type Wire,
+} from '../model';
+import { findDefByName } from '../parts/library';
+import { pointKey } from '../connectivity';
+
+export interface CctImportStats {
+  symbols: number;
+  parts: number;
+  wires: number;
+  skippedParts: number;
+  skippedSegments: number;
+}
+
+export interface CctImportResult {
+  project: Project;
+  warnings: string[];
+  stats: CctImportStats;
+  bounds: { x1: number; y1: number; x2: number; y2: number };
+}
+
+interface ParsedPin {
+  name: string;
+  x: number;
+  y: number;
+  dir: PinDir;
+  inverted: boolean;
+  clock: boolean;
+}
+
+interface ParsedSymbol {
+  code: string;
+  name: string;
+  pins: ParsedPin[];
+}
+
+interface ParsedInstance {
+  id: string;
+  x: number;
+  y: number;
+  code: string;
+  uid: string;
+}
+
+interface ParsedSegment {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+interface ParsedNet {
+  name: string;
+  segments: ParsedSegment[];
+}
+
+function hex(v: string): number {
+  const n = parseInt(v, 16);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function decodeName(s: string, start: number, lenHex: string): string {
+  return s.slice(start, start + hex(lenHex));
+}
+
+function parseSymbols(s: string): ParsedSymbol[] {
+  const starts: number[] = [];
+  const re = /\(8\(l[0-9A-Fa-f]+\)(?:\([^)]*\))*\(j[0-9A-Fa-f]+ "/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(s))) starts.push(m.index);
+  // first real sheet object (part instance or net) after the symbol section
+  let sectionStart = s.length;
+  if (starts.length) {
+    const after = s.slice(starts[starts.length - 1]);
+    const lt = /\(<[0-9A-Fa-f]+\(/.exec(after);
+    const bn = /\(B[0-9A-Fa-f]+\(/.exec(after);
+    const pos = [lt?.index, bn?.index].filter((v): v is number => v != null).map((v) => v + starts[starts.length - 1]);
+    if (pos.length) sectionStart = Math.min(...pos);
+  }
+  const out: ParsedSymbol[] = [];
+  for (let i = 0; i < starts.length; i++) {
+    const start = starts[i];
+    const head = /^\(8\(l([0-9A-Fa-f]+)\)(?:\([^)]*\))*\(j([0-9A-Fa-f]+) "/.exec(s.slice(start));
+    if (!head) continue;
+    const nameStart = start + head[0].length;
+    const name = decodeName(s, nameStart, head[2]);
+    const blockEnd = i + 1 < starts.length ? starts[i + 1] : sectionStart;
+    const block = s.slice(nameStart + hex(head[2]), Math.max(nameStart + hex(head[2]), blockEnd));
+    const u = /\(U([0-9A-Fa-f]+) ([^)]*)\)/.exec(block);
+    if (!u) continue;
+    const code = `${u[1]} ${u[2]}`;
+    const pins: ParsedPin[] = [];
+    const pinStarts: number[] = [];
+    const pinRe = /\(7\(W/g;
+    while ((m = pinRe.exec(block))) pinStarts.push(m.index);
+    for (let j = 0; j < pinStarts.length; j++) {
+      const rec = block.slice(pinStarts[j], j + 1 < pinStarts.length ? pinStarts[j + 1] : block.length);
+      const cm = /\(7\(W(-?[0-9A-Fa-f]+) (-?[0-9A-Fa-f]+)\)/.exec(rec);
+      const hm = /\(h([0-9A-Fa-f]+) "/.exec(rec);
+      if (!cm || !hm) continue;
+      const pname = decodeName(rec, hm.index + hm[0].length, hm[1]);
+      if (!pname) continue;
+      let marker: PinDir = 'in';
+      const rest = rec.slice(cm[0].length);
+      const dm = /^\(([^)]*)\)/.exec(rest);
+      if (dm) {
+        const last = dm[1].slice(-1);
+        if (last === '1' || last === '3') marker = 'out';
+        else if (last === '0') marker = 'in';
+      }
+      const dir = inferDirection(pname, marker);
+      const inverted = rec.includes('Invert.Pin') || /\/$/.test(pname);
+      const clock = /^(CLK|CK|CP|CLOCK)\b/i.test(pname);
+      pins.push({ name: pname, x: hex(cm[1]), y: hex(cm[2]), dir, inverted, clock });
+    }
+    out.push({ code, name, pins });
+  }
+  return out;
+}
+
+function inferDirection(name: string, marker: PinDir): PinDir {
+  const n = name.toUpperCase();
+  if (/^(Q\d*|Q\/|OUT|Y\d*|Y\/|X\d*|Z\d*|RCO|CO|CARRY|EQ|GT|LT|SUM|P\d*|TC)\b/.test(n)) return 'out';
+  if (/^(IN[A-Z0-9_]*|D\d*|A\d*|B\d*|C\d*|CLK|CK|CP|CLOCK|ENP?|ENT?|STB|S\d*|LD\/?|CLR\/?|PRE\/?|J\d*|K\d*|T\d*|UP|DOWN|SI|SH\/LD|G\d*|G2[AB]\/|E\/|OE\/|R\/W|WE\/?|CE\/?|CS\/?)\b/.test(n)) return 'in';
+  return marker;
+}
+
+function parseInstances(s: string): ParsedInstance[] {
+  const out: ParsedInstance[] = [];
+  const re = /\(<([0-9A-Fa-f]+)\((?:G2\))?\(?W(-?[0-9A-Fa-f]+) (-?[0-9A-Fa-f]+)\)\(X([0-9A-Fa-f]+) ([^)]*)\)\(z([0-9A-Fa-f]+)\)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(s))) {
+    out.push({ id: m[1], x: hex(m[2]), y: hex(m[3]), code: `${m[4]} ${m[5]}`, uid: m[6] });
+  }
+  return out;
+}
+
+function collectSegments(raw: string): ParsedSegment[] {
+  const out: ParsedSegment[] = [];
+  const re = /\(=(?:\([^)]*\))?([^)]*)\)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(raw))) {
+    const nums = m[1].match(/-?[0-9A-Fa-f]+/g);
+    if (!nums || nums.length < 4) continue;
+    const [x1, y1, x2, y2] = nums.slice(0, 4).map(hex);
+    if (x1 === x2 && y1 === y2) continue;
+    out.push({ x1, y1, x2, y2 });
+  }
+  return out;
+}
+
+function parseNets(s: string): ParsedNet[] {
+  const starts: number[] = [];
+  const re = /\(B[0-9A-Fa-f]+\(/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(s))) starts.push(m.index);
+  const out: ParsedNet[] = [];
+  for (let i = 0; i < starts.length; i++) {
+    const start = starts[i];
+    const end = i + 1 < starts.length ? starts[i + 1] : s.length;
+    const block = s.slice(start, end);
+    let name = '';
+    const strRe = /\(g([0-9A-Fa-f]+) "/g;
+    let sm: RegExpExecArray | null;
+    while ((sm = strRe.exec(block))) {
+      const v = decodeName(block, sm.index + sm[0].length, sm[1]).trim();
+      if (v && !/^\d+$/.test(v)) {
+        name = v;
+        break;
+      }
+    }
+    const segments = collectSegments(block);
+    if (segments.length) out.push({ name, segments });
+  }
+  return out;
+}
+
+function distToSeg(px: number, py: number, s: ParsedSegment): number {
+  const dx = s.x2 - s.x1;
+  const dy = s.y2 - s.y1;
+  const l2 = dx * dx + dy * dy;
+  if (!l2) return Math.hypot(px - s.x1, py - s.y1);
+  let t = ((px - s.x1) * dx + (py - s.y1) * dy) / l2;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (s.x1 + t * dx), py - (s.y1 + t * dy));
+}
+
+function transformPin(p: ParsedPin, rotation: 0 | 90 | 180 | 270, mirror: boolean): Point {
+  let x = p.x;
+  let y = p.y;
+  if (mirror) x = -x;
+  switch (rotation) {
+    case 90:
+      return { x: -y, y: x };
+    case 180:
+      return { x: -x, y: -y };
+    case 270:
+      return { x: y, y: -x };
+    default:
+      return { x, y };
+  }
+}
+
+function chooseOrientation(inst: ParsedInstance, sym: ParsedSymbol, segments: ParsedSegment[]): { rotation: 0 | 90 | 180 | 270; mirror: boolean } {
+  let best = { rotation: 0 as 0 | 90 | 180 | 270, mirror: false, score: -1 };
+  for (const rotation of [0, 90, 180, 270] as const) {
+    for (const mirror of [false, true]) {
+      let score = 0;
+      for (const p of sym.pins) {
+        const q = transformPin(p, rotation, mirror);
+        const wx = inst.x + q.x;
+        const wy = inst.y + q.y;
+        let d = Infinity;
+        for (const s of segments) d = Math.min(d, distToSeg(wx, wy, s));
+        if (d < 1) score += 4;
+        else if (d < 12) score += 2;
+        else if (d < 80) score += 1;
+      }
+      // prefer the identity transform on ties
+      if (score > best.score || (score === best.score && rotation === 0 && !mirror)) best = { rotation, mirror, score };
+    }
+  }
+  if (best.score <= 0) return { rotation: 0, mirror: false };
+  return { rotation: best.rotation, mirror: best.mirror };
+}
+
+function inferBody(sym: ParsedSymbol, matched: PartDef | undefined): BodyDef {
+  const xs = sym.pins.map((p) => p.x);
+  const ys = sym.pins.map((p) => p.y);
+  const minX = Math.min(...xs, 0);
+  const maxX = Math.max(...xs, 560);
+  const minY = Math.min(...ys, 0);
+  const maxY = Math.max(...ys, 560);
+  const name = sym.name.toLowerCase();
+  const isGate = /^(and|nand|or|nor|xor|xnor|not|buffer)/.test(name) || (matched?.body.kind === 'gate' && !/flip|reg|counter|mux|decoder|adder/.test(name));
+  if (isGate) {
+    const shape: 'and' | 'or' | 'xor' | 'not' | 'buffer' = /^(not)/.test(name)
+      ? 'not'
+      : /^buffer/.test(name)
+        ? 'buffer'
+        : /xor/.test(name)
+          ? 'xor'
+          : /or/.test(name)
+            ? 'or'
+            : 'and';
+    const inputs = sym.pins.filter((p) => p.dir === 'in');
+    const inMinY = inputs.length ? Math.min(...inputs.map((p) => p.y)) : 70;
+    const inMaxY = inputs.length ? Math.max(...inputs.map((p) => p.y)) : 210;
+    const left = sym.pins.some((p) => p.dir === 'in' && p.x < 0) ? 0 : Math.min(...inputs.map((p) => p.x + 70));
+    const right = maxX - 100;
+    return {
+      kind: 'gate',
+      shape,
+      width: maxX,
+      height: maxY + 70,
+      left,
+      right,
+      top: inMinY - 70,
+      bottom: inMaxY + 70,
+      label: sym.name,
+    };
+  }
+  const bx = minX + 70;
+  const by = minY - 70;
+  const bw = Math.max(100, maxX - minX - 140);
+  const bh = Math.max(100, maxY - minY + 140);
+  return { kind: 'rect', x: bx, y: by, width: bw, height: bh, label: sym.name.length > 18 ? `${sym.name.slice(0, 17)}…` : sym.name };
+}
+
+function makeDef(sym: ParsedSymbol, project: Project, matched: PartDef | undefined): PartDef {
+  const body = inferBody(sym, matched);
+  const pins: PinDef[] = sym.pins.map((p) => ({
+    name: p.name,
+    x: p.x,
+    y: p.y,
+    dir: p.dir,
+    inverted: p.inverted || (p.dir === 'out' && !!matched?.behavior.invertedOutput),
+    clock: p.clock,
+    activeLow: /\/$/.test(p.name),
+  }));
+  let behavior: PartDef['behavior'] = matched?.behavior ?? { kind: 'unknown' };
+  if (behavior.kind === 'gate') {
+    // Trust the pin inversion flags embedded in the symbol: "(1-Inv)" means one
+    // inverted input, not necessarily the first one.
+    const gates = pins.filter((p) => p.dir === 'in');
+    behavior = {
+      ...behavior,
+      inputs: gates.length,
+      invertedInputs: gates.map((p, i) => (p.inverted ? i : -1)).filter((i) => i >= 0),
+    };
+  }
+  if (behavior.kind === 'decoder' && /non\s*inv/i.test(sym.name)) {
+    behavior = { ...behavior, outActiveLow: false };
+  }
+  if (['dff', 'jkff', 'tff', 'reg', 'counter', 'shift', 'latch'].includes(behavior.kind)) {
+    const input = (re: RegExp) => pins.find((p) => p.dir === 'in' && re.test(p.name))?.name;
+    behavior = {
+      ...behavior,
+      clockPin: input(/^(CLK|CK|CP|C)$/i) ?? behavior.clockPin,
+      clearPin: input(/^(CLR|CLR\/|R|R\/)$/i) ?? behavior.clearPin,
+      setPin: input(/^(PRE|PRE\/|S|S\/)$/i) ?? behavior.setPin,
+      enablePin: input(/^(EN|G)$/i) ?? behavior.enablePin,
+    };
+  }
+  const def: PartDef = {
+    id: `imp_${sym.code.replace(/\s+/g, '_')}`,
+    name: sym.name,
+    category: 'Импорт LogicCraft',
+    prefix: matched?.prefix ?? guessPrefix(sym.name),
+    pins,
+    body,
+    behavior,
+    description: matched ? `Импортировано: ${sym.name}` : `Импортированный символ: ${sym.name} (поведение неизвестно)`,
+    source: 'imported',
+    libName: matched?.name,
+  };
+  return def;
+}
+
+function guessPrefix(name: string): string {
+  const n = name.toLowerCase();
+  if (/switch|кноп|button/.test(n)) return 'SW';
+  if (/clock/.test(n)) return 'CLK';
+  if (/probe/.test(n)) return 'P';
+  if (/led|диод/.test(n)) return 'D';
+  if (/display/.test(n)) return 'U';
+  return 'U';
+}
+
+function mergeSegments(segments: ParsedSegment[]): Point[][] {
+  const key = (p: Point) => pointKey(p);
+  const edges = segments.map((s) => ({ a: { x: s.x1, y: s.y1 }, b: { x: s.x2, y: s.y2 }, used: false }));
+  const adj = new Map<string, number[]>();
+  edges.forEach((e, i) => {
+    for (const p of [e.a, e.b]) {
+      const k = key(p);
+      const arr = adj.get(k) ?? [];
+      arr.push(i);
+      adj.set(k, arr);
+    }
+  });
+  const paths: Point[][] = [];
+  const walk = (startEdge: number, startPoint: Point): Point[] => {
+    const pts = [startPoint];
+    let edgeIndex = startEdge;
+    let cur = startPoint;
+    for (let guard = 0; guard < 10000; guard++) {
+      const e = edges[edgeIndex];
+      if (!e || e.used) break;
+      e.used = true;
+      const next = key(cur) === key(e.a) ? e.b : e.a;
+      pts.push(next);
+      cur = next;
+      const candidates = adj.get(key(cur)) ?? [];
+      const nextEdge = candidates.find((i) => !edges[i].used);
+      if (nextEdge == null) break;
+      // stop branching unless the node is degree 2
+      if (candidates.filter((i) => !edges[i].used).length > 1 && candidates.length > 2) break;
+      edgeIndex = nextEdge;
+    }
+    return pts;
+  };
+  // start at endpoints/odd nodes first
+  for (const [k, list] of adj) {
+    if (list.length === 2) continue;
+    const idx = list.find((i) => !edges[i].used);
+    if (idx == null) continue;
+    const e = edges[idx];
+    const start = key(e.a) === k ? e.a : e.b;
+    const p = walk(idx, start);
+    if (p.length >= 2) paths.push(p);
+  }
+  // remaining cycles / chains
+  for (let i = 0; i < edges.length; i++) {
+    if (edges[i].used) continue;
+    const p = walk(i, edges[i].a);
+    if (p.length >= 2) paths.push(p);
+  }
+  return paths;
+}
+
+export function importCct(data: ArrayBuffer | Uint8Array | string, fileName = 'Импорт.cct'): CctImportResult {
+  const s = typeof data === 'string' ? data : new TextDecoder('latin1').decode(data instanceof Uint8Array ? data : new Uint8Array(data));
+  if (!s.startsWith('(F')) throw new Error('Это не файл LogicCraft .cct (нет заголовка F…).');
+  const project = createEmptyProject(fileName.replace(/\.cct$/i, '') || 'Импорт');
+  const warnings: string[] = [];
+  const symbols = parseSymbols(s);
+  const instances = parseInstances(s);
+  const nets = parseNets(s);
+  const allSegments = nets.flatMap((n) => n.segments);
+  if (!symbols.length) warnings.push('В файле не найдены встроенные символы.');
+  if (!instances.length) warnings.push('В файле не найдены экземпляры компонентов.');
+
+  const symMap = new Map(symbols.map((sym) => [sym.code, sym]));
+  const defMap = new Map<string, PartDef>();
+  const sheet = project.sheets[0];
+  sheet.name = /\.cct$/i.test(fileName) ? fileName : `${fileName}.cct`;
+  const stats: CctImportStats = { symbols: symbols.length, parts: 0, wires: 0, skippedParts: 0, skippedSegments: 0 };
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+
+  const note = (x: number, y: number) => {
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x);
+    maxY = Math.max(maxY, y);
+  };
+
+  for (const inst of instances) {
+    const sym = symMap.get(inst.code);
+    if (!sym) {
+      stats.skippedParts++;
+      warnings.push(`Пропущен компонент ${inst.id}: не найден символ ${inst.code}.`);
+      continue;
+    }
+    let def = defMap.get(inst.code);
+    if (!def) {
+      let matched = findDefByName(project, sym.name);
+      // strip variant suffixes that the registry does not know
+      if (!matched) {
+        const cleaned = sym.name.replace(/\s+min\.?$/i, '').replace(/\s+wo\/.*$/i, '').replace(/\s+\(.*\)$/i, '');
+        if (cleaned !== sym.name) matched = findDefByName(project, cleaned);
+      }
+      def = makeDef(sym, project, matched);
+      project.customDefs.push(def);
+      defMap.set(inst.code, def);
+      if (!matched) warnings.push(`Символ «${sym.name}» импортирован без модели поведения — он будет только рисоваться.`);
+    }
+    const orient = chooseOrientation(inst, sym, allSegments);
+    const part: PartInstance = {
+      id: uid('part'),
+      defId: def.id,
+      x: inst.x,
+      y: inst.y,
+      rotation: orient.rotation,
+      mirror: orient.mirror,
+      ref: nextRef(sheet, def.prefix),
+      props: { ...(def.defaults ?? {}) },
+    };
+    if (def.behavior.kind === 'switch' || def.behavior.kind === 'pushbutton') part.props.value = '0';
+    if (def.behavior.kind === 'keyboard') part.props.value = '0';
+    if (def.behavior.kind === 'clock') part.props.freq = part.props.freq ?? '10';
+    sheet.parts.push(part);
+    stats.parts++;
+    note(inst.x - 200, inst.y - 200);
+    note(inst.x + 700, inst.y + 700);
+  }
+
+  for (const net of nets) {
+    const paths = mergeSegments(net.segments);
+    const seen = new Set<string>();
+    for (const pts of paths) {
+      const key = pts.map((p) => pointKey(p)).join('|');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const wire: Wire = { id: uid('wire'), points: pts, netName: net.name || undefined };
+      sheet.wires.push(wire);
+      stats.wires++;
+      for (const p of pts) note(p.x, p.y);
+    }
+    stats.skippedSegments += 0;
+  }
+
+  if (!Number.isFinite(minX)) {
+    minX = 0;
+    minY = 0;
+    maxX = 1000;
+    maxY = 1000;
+  }
+
+  // drop empty import categories? no.
+  project.updatedAt = new Date().toISOString();
+  if (stats.wires === 0) warnings.push('Провода не найдены — возможно, используется несовместимая версия формата.');
+  return {
+    project,
+    warnings: [...new Set(warnings)].slice(0, 40),
+    stats,
+    bounds: { x1: minX, y1: minY, x2: maxX, y2: maxY },
+  };
+}
