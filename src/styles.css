@@ -223,3 +223,6 @@ button { cursor: default; }
 .speed-label { width: 34px; font-size: 10px; }
 
 .timing-splitter { flex: 0 0 5px; height: 5px; cursor: ns-resize; background: var(--face); border-top: 1px solid var(--white); border-bottom: 1px solid var(--shadow); }
+.tb-btn:disabled .tb-sprite { opacity: .35; filter: grayscale(1); }
+.tb-btn:disabled { cursor: default; }
+.toolbar-row { display: flex; align-items: center; gap: 1px; }
