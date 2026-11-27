@@ -125,7 +125,9 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
 
   if (def.behavior.kind === 'probe') {
     const v = live ? inVal : undefined;
-    const r = Math.min(bb.w, bb.h) * 0.32;
+    const r = rectBody ? Math.min(bb.w, bb.h) * 0.32 : 28;
+    const cx = rectBody ? bb.x + bb.w / 2 : 90;
+    const cy = rectBody ? bb.y + bb.h / 2 : 70;
     displayNodes.push(
       <g key="probe">
         <circle cx={cx} cy={cy} r={r} fill={v === 1 ? '#fee2e2' : v === 0 ? '#dbeafe' : '#f1f5f9'} stroke={v === 1 || v === 0 ? valueColor(v) : INK} strokeWidth={3} />
@@ -170,13 +172,14 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
 
   if (def.behavior.kind === 'pushbutton') {
     const v = live ? outVal : 0;
-    const yy = rectBody ? bb.y + bb.h * 0.45 : 70;
-    const x0 = rectBody ? bb.x + bb.w * 0.3 : 50;
-    const x1 = rectBody ? bb.x + bb.w * 0.7 : 150;
+    const pressed = v === 1;
+    const px = rectBody ? cx : 100;
+    const top = rectBody ? bb.y + bb.h * 0.2 : 46;
+    const bar = rectBody ? bb.y + bb.h * 0.45 : 70;
     displayNodes.push(
       <g key="pb">
-        <line x1={x0} y1={yy} x2={x1} y2={yy} stroke={INK} strokeWidth={5} />
-        <line x1={cx} y1={yy} x2={cx} y2={v === 1 ? yy + 18 : yy - 18} stroke={INK} strokeWidth={6} strokeLinecap="round" />
+        <line x1={px} y1={pressed ? bar + 22 : top} x2={px} y2={pressed ? bar + 30 : bar} stroke={INK} strokeWidth={6} strokeLinecap="round" />
+        {!rectBody && pressed && <line x1={50} y1={100} x2={150} y2={100} stroke={INK} strokeWidth={5} />}
       </g>,
     );
   }
@@ -224,7 +227,7 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
   }
 
   if (def.behavior.kind === 'keyboard') {
-    let val = Number(part.props.value ?? '0') & 0xf;
+    let val = (parseInt(String(part.props.value ?? '0'), 16) || 0) & 0xf;
     if (live) {
       val = 0;
       for (let i = 0; i < 4; i++) if (pinVal(pinValues, part.id, `Q${i}`) === 1) val |= 1 << i;
