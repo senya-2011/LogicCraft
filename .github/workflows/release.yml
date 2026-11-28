@@ -1,7 +1,8 @@
 name: Release
 
 # Собирает macOS (Apple Silicon и Intel) и Windows и прикладывает установщики к черновику релиза.
-# Запуск: git tag v0.1.0 && git push origin v0.1.0  (или вручную: Actions -> Release -> Run workflow).
+# Запуск: GitHub -> Actions -> Release -> Run workflow (тег vX.Y.Z создастся сам при публикации черновика)
+# или git tag vX.Y.Z && git push origin vX.Y.Z.
 
 on:
   push:
@@ -46,8 +47,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: 'LogicCraft ${{ github.ref_name }}'
+          # версия берётся из tauri.conf.json: работает и при запуске кнопкой, и по тегу
+          tagName: v__VERSION__
+          releaseName: 'LogicCraft v__VERSION__'
           releaseBody: 'См. CHANGELOG.md. macOS: приложение не подписано, при первом запуске ПКМ -> Открыть. Windows: SmartScreen может показать предупреждение (Подробнее -> Выполнить в любом случае).'
           releaseDraft: true
           prerelease: false
