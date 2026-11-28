@@ -759,7 +759,7 @@ export default function App() {
                 notify(`Signal ${name || 'N' + netId}: ${v === 0 ? '0' : v === 1 ? '1' : v === 2 ? 'X' : 'Z'}`);
                 addSignal(netId);
               }}
-              onWirePicked={(id, p) => { lastWirePick.current = { id, p }; }}
+              onWirePicked={(id, p, segment) => { lastWirePick.current = segment ? { id, p } : null; }}
               onDeleteBranch={deleteBranchAt}
               onSetWireColor={setColorOnWires}
               onRenameWire={(id) => setDialog({ kind: 'renameWire', id, value: sheet.wires.find((w) => w.id === id)?.netName ?? '' })}
