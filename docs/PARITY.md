@@ -1,3 +1,5 @@
+> Снимок аудита на момент до v0.1.0 (часть строк помечена «ПО ПАМЯТИ»). Актуальные задачи и приоритеты: [TASKS.md](TASKS.md); меню оригинала сверено живьём: [ORIGINAL_UI.md](ORIGINAL_UI.md).
+
 # PARITY: LogicCraft против LogicWorks 4
 
 Статусы: DONE, PARTIAL (что не так), MISSING.
