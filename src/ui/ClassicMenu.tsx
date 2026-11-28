@@ -22,11 +22,14 @@ function splitShortcut(text: string): { label: string; shortcut?: string } {
 export function ClassicMenu({ menus, onAction, canUndo, canRedo, checks = {}, disabledIds, onItemContext }: { onItemContext?: (id: string) => void; menus: MenuDef[]; onAction: (id: string) => void; canUndo: boolean; canRedo: boolean; checks?: Record<string, boolean>; disabledIds?: Set<string> }) {
   useLang();
   const [open, setOpen] = useState<number | null>(null);
+  const [ctx, setCtx] = useState<{ id: string; x: number; y: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (open === null) return;
     const close = (e: PointerEvent) => {
+      if ((e.target as HTMLElement).closest?.('.recent-ctx')) return;
       if (!ref.current?.contains(e.target as Node)) setOpen(null);
+      setCtx(null);
     };
     window.addEventListener('pointerdown', close);
     return () => window.removeEventListener('pointerdown', close);
@@ -54,7 +57,7 @@ export function ClassicMenu({ menus, onAction, canUndo, canRedo, checks = {}, di
                   <button
                     key={(e as { id: string }).id}
                     className="menu-item"
-                    onContextMenu={(ev) => { ev.preventDefault(); if (onItemContext && (e as { id: string }).id.startsWith('file.recent.')) { setOpen(null); onItemContext((e as { id: string }).id); } }}
+                    onContextMenu={(ev) => { ev.preventDefault(); const id = (e as { id: string }).id; if (onItemContext && /^file\.recent\.\d+$/.test(id)) setCtx({ id, x: ev.clientX, y: ev.clientY }); }}
                     title={(e as { id: string }).id.startsWith('file.recent.') && !(e as { id: string }).id.endsWith('none') ? t('Right-click: remove from recent') : undefined}
                     disabled={disabled((e as { id: string }).id) || !!(e as { disabled?: boolean }).disabled}
                     onClick={() => {
@@ -74,6 +77,11 @@ export function ClassicMenu({ menus, onAction, canUndo, canRedo, checks = {}, di
           )}
         </div>
       ))}
+      {ctx && (
+        <div className="context-menu recent-ctx" style={{ position: 'fixed', left: ctx.x, top: ctx.y, zIndex: 900 }}>
+          <button onClick={() => { onItemContext?.(ctx.id); setCtx(null); setOpen(null); }}>{t('Remove from recent')}</button>
+        </div>
+      )}
     </div>
   );
 }

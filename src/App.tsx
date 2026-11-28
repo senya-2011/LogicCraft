@@ -803,9 +803,11 @@ export default function App() {
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT')) return;
       const mod = e.metaKey || e.ctrlKey;
       if (dialog) return; // dialogs own the keyboard
+      // letters are taken from the physical key, so shortcuts also work on a Russian layout
+      const letter = /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key.length === 1 ? e.key.toLowerCase() : e.key;
       if (mod) {
-        const key = e.key.toLowerCase();
-        const combo = `Ctrl+${e.shiftKey ? 'Shift+' : ''}${e.key.toUpperCase()}`;
+        const key = letter;
+        const combo = `Ctrl+${e.shiftKey ? 'Shift+' : ''}${letter.length === 1 ? letter.toUpperCase() : e.key}`;
         const menuId = shortcutMap.get(combo);
         const builtin = ['n', 'o', 's', 'z', 'c', 'v', 'x', 'd', 'a'];
         if (menuId && !(builtin.includes(key) && !e.shiftKey)) { e.preventDefault(); handleAction(menuId); return; }
@@ -826,14 +828,14 @@ export default function App() {
         setStatusMsg('Ready');
       }
       else if (e.key === 'Delete' || e.key === 'Backspace') { if (selection.size) { e.preventDefault(); deleteSelection(); } }
-      else if (e.key === 'v' || e.key === 'V') onTool('select');
-      else if (e.key === 'w' || e.key === 'W') onTool('wire');
-      else if (e.key === 't' || e.key === 'T') onTool('text');
-      else if (e.key === 'r' || e.key === 'R') rotateSelection();
-      else if (e.key === 'm' || e.key === 'M') mirrorSelection();
-      else if (e.key === 'f' || e.key === 'F') fitContent();
-      else if (e.key === ' ') { e.preventDefault(); setTool('select'); setPending(null); }
-      else if (e.key === 's' || e.key === 'S') { if (e.shiftKey) { sim.restart(); setSignalIds(new Set()); } else sim.step(); }
+      else if (letter === 'v') onTool('select');
+      else if (letter === 'w') onTool('wire');
+      else if (letter === 't') onTool('text');
+      else if (letter === 'r') rotateSelection();
+      else if (letter === 'm') mirrorSelection();
+      else if (letter === 'f') fitContent();
+      else if (e.key === ' ') { e.preventDefault(); if (sim.status === 'running') sim.halt(); else sim.start(); }
+      else if (letter === 's') { if (e.shiftKey) { sim.restart(); setSignalIds(new Set()); } else sim.step(); }
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
@@ -954,7 +956,7 @@ export default function App() {
           <p><b>LogicCraft</b> — native schematic editor and simulator.</p>
           <p>Native project: Rust + Tauri + React. Libraries are loaded from the <b>LIBS</b> folder (LogicCraft .clf).</p>
           <p>{t('Version')} {__APP_VERSION__}</p>
-          <p><a href={REPO_URL} onClick={(e) => { e.preventDefault(); void openRepoUrl(REPO_URL); }} style={{ color: '#0000c0' }}>{REPO_URL}</a></p>
+          <p>GitHub: <a href={REPO_URL} onClick={(e) => { e.preventDefault(); void openRepoUrl(REPO_URL); }} style={{ color: '#0000c0' }}>{REPO_URL}</a></p>
           {latest && isNewerVersion(latest.tag, __APP_VERSION__) && (
             <p><b>{t('New version available')}: {latest.tag}</b>{' '}
               <a href={latest.url} onClick={(e) => { e.preventDefault(); void openRepoUrl(`${REPO_URL}/releases/latest`); }} style={{ color: '#0000c0' }}>{t('Download')}</a>
