@@ -36,13 +36,61 @@ export function gatePath(body: Extract<BodyDef, { kind: 'gate' }>): string {
   return `M ${left} ${top} L ${left} ${bottom} L ${right} ${cy} Z`;
 }
 
+/** x of a cubic bezier at the parameter where its y equals `y` (curves here are monotonic in y) */
+function bezierXAtY(p0: Point, p1: Point, p2: Point, p3: Point, y: number): number {
+  let lo = 0;
+  let hi = 1;
+  const inc = p3.y > p0.y;
+  const at = (t: number, a: number, b: number, c: number, d: number) => {
+    const u = 1 - t;
+    return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
+  };
+  for (let i = 0; i < 30; i++) {
+    const mid = (lo + hi) / 2;
+    const yy = at(mid, p0.y, p1.y, p2.y, p3.y);
+    if (yy < y === inc) lo = mid;
+    else hi = mid;
+  }
+  const t = (lo + hi) / 2;
+  return at(t, p0.x, p1.x, p2.x, p3.x);
+}
+
 /** point on the body edge for a pin (where the stub ends / bubble sits) */
 export function bodyEdge(def: PartDef, pin: PinDef): Point {
   const b = def.body;
   if (b.kind === 'gate') {
     const g = gateBounds(b);
     if (pin.dir === 'out' || pin.x >= g.right) return { x: g.right, y: pin.y };
-    if (pin.x <= g.left) return { x: g.left, y: pin.y };
+    if (pin.x <= g.left) {
+      // OR / XOR have a concave back: the input stub must reach the curve, not the bounding box
+      if (b.shape === 'or' || b.shape === 'xor') {
+        const h = g.bottom - g.top;
+        const w = g.right - g.left;
+        const k = (f: number) => Math.min(h, w * 1.3) * f;
+        const dx = b.shape === 'xor' ? 12 : 0;
+        const y = Math.min(g.bottom, Math.max(g.top, pin.y));
+        const back = bezierXAtY(
+          { x: g.left + dx, y: g.bottom },
+          { x: g.left + k(0.3), y: g.bottom - h * 0.2 },
+          { x: g.left + k(0.3), y: g.top + h * 0.2 },
+          { x: g.left + dx, y: g.top },
+          y,
+        );
+        // the extra XOR arc sits further left and is what the stubs touch
+        if (b.shape === 'xor') {
+          const outer = bezierXAtY(
+            { x: g.left - 22, y: g.top },
+            { x: g.left + 40, y: g.top + 10 },
+            { x: g.left + 40, y: g.bottom - 10 },
+            { x: g.left - 22, y: g.bottom },
+            y,
+          );
+          return { x: outer, y: pin.y };
+        }
+        return { x: back, y: pin.y };
+      }
+      return { x: g.left, y: pin.y };
+    }
     return { x: Math.max(g.left, Math.min(g.right, pin.x)), y: pin.y };
   }
   if (b.kind === 'rect') {

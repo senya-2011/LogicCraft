@@ -6,6 +6,7 @@ import { sheetBBox } from '../edit';
 import { downloadBlob } from './project';
 import { pointKey } from '../connectivity';
 import { pointOnSegment } from '../geometry';
+import { buildNetlist } from '../connectivity';
 
 interface ExportProps {
   sheet: Sheet;
@@ -52,7 +53,7 @@ function JunctionDots({ sheet, defs }: { sheet: Sheet; defs: Map<string, PartDef
       {[...counts.values()]
         .filter((c) => c.n >= 3)
         .map((c, i) => (
-          <circle key={i} cx={c.x} cy={c.y} r={5.5} fill="#334155" />
+          <circle key={i} cx={c.x} cy={c.y} r={9} fill="#b00000" />
         ))}
     </g>
   );
@@ -63,6 +64,18 @@ export function SheetSvg({ sheet, defs, showPinNames, title }: ExportProps) {
   const margin = 80;
   const w = Math.max(200, box.x2 - box.x1 + margin * 2);
   const h = Math.max(140, box.y2 - box.y1 + margin * 2);
+  // one name label per net, on its longest named wire (same rule as the editor)
+  const netlist = buildNetlist(sheet, defs);
+  const len = (pts: { x: number; y: number }[]) => pts.reduce((a, p, i) => (i ? a + Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y) : 0), 0);
+  const owner = new Map<number | string, { id: string; len: number }>();
+  for (const wire of sheet.wires) {
+    if (!wire.netName) continue;
+    const nid = netlist.pointToNet.get(pointKey(wire.points[0])) ?? wire.id;
+    const l = len(wire.points);
+    const cur = owner.get(nid);
+    if (!cur || l > cur.len) owner.set(nid, { id: wire.id, len: l });
+  }
+  const ownerIds = new Set([...owner.values()].map((o) => o.id));
   return (
     <svg xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${w} ${h}`} width={w} height={h}>
       <rect width={w} height={h} fill="#ffffff" />
@@ -72,16 +85,46 @@ export function SheetSvg({ sheet, defs, showPinNames, title }: ExportProps) {
             key={wire.id}
             d={wire.points.map((p, i) => `${i ? 'L' : 'M'} ${p.x} ${p.y}`).join(' ')}
             fill="none"
-            stroke="#334155"
-            strokeWidth={3.2}
+            stroke={wire.color ?? '#e0301e'}
+            strokeWidth={wire.color ? 5 : 4}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
         ))}
         <JunctionDots sheet={sheet} defs={defs} />
+        {sheet.wires.map((wire) => {
+          if (!wire.netName || !ownerIds.has(wire.id)) return null;
+          let bi = 0;
+          let bl = -1;
+          for (let i = 0; i + 1 < wire.points.length; i++) {
+            const l = Math.hypot(wire.points[i + 1].x - wire.points[i].x, wire.points[i + 1].y - wire.points[i].y);
+            if (l > bl) { bl = l; bi = i; }
+          }
+          const a = wire.points[bi];
+          const b = wire.points[bi + 1] ?? a;
+          const horizontal = Math.abs(a.y - b.y) < 0.01;
+          const mx = (a.x + b.x) / 2;
+          const my = (a.y + b.y) / 2;
+          return (
+            <text
+              key={`n${wire.id}`}
+              x={horizontal ? mx : mx + 14}
+              y={horizontal ? my - 14 : my}
+              textAnchor={horizontal ? 'middle' : 'start'}
+              fontSize={Math.min(60, Math.max(30, bl / (wire.netName.length * 0.75)))}
+              fill="#000080"
+              stroke="#fff"
+              strokeWidth={8}
+              paintOrder="stroke"
+              fontFamily="Arial, Helvetica, sans-serif"
+            >
+              {wire.netName}
+            </text>
+          );
+        })}
         {sheet.parts.map((part) => {
           const def = defs.get(part.defId);
-          return def ? <PartSymbol key={part.id} part={part} def={def} pinValues={null} showPinNames={showPinNames} /> : null;
+          return def ? <PartSymbol key={part.id} part={part} def={def} pinValues={null} showPinNames={showPinNames} zoom={0.35} /> : null;
         })}
         {sheet.labels.map((l) => (
           <text key={l.id} x={l.x} y={l.y} fontSize={l.size ?? 22} fill="#0f172a" fontFamily="ui-sans-serif, system-ui">
