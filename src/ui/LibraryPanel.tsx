@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Catalog, CatalogLibrary, CatalogPart } from '../platform';
 import type { PartDef, Project } from '../core/model';
 import { cleanPartName, libraryEntries } from '../core/libraryCatalog';
@@ -24,6 +24,32 @@ interface Props {
   onPlaceSelected: () => void;
 }
 
+function LibSelect({ value, options, onChange }: { value: string; options: string[]; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    window.addEventListener('pointerdown', close);
+    return () => window.removeEventListener('pointerdown', close);
+  }, [open]);
+  return (
+    <div className="lib-dd" ref={ref}>
+      <button className="classic-select lib-select lib-dd-btn" onClick={() => setOpen((o) => !o)}>
+        <span>{value}</span>
+        <span className="lib-dd-arrow">▾</span>
+      </button>
+      {open && (
+        <div className="lib-dd-list">
+          {options.map((o) => (
+            <button key={o} className={`lib-dd-item ${o === value ? 'active' : ''}`} onClick={() => { onChange(o); setOpen(false); }}>{o}</button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function LibraryPanel(props: Props) {
   const { project, catalog, selectedLib, filter } = props;
   const entries = useMemo(() => {
@@ -35,12 +61,7 @@ export function LibraryPanel(props: Props) {
   return (
     <aside className="library-panel">
       <div className="lib-title">Libraries</div>
-      <select className="classic-select lib-select" value={selectedLib} onChange={(e) => props.setSelectedLib(e.target.value)}>
-        <option value="ALL LIBRARIES">ALL LIBRARIES</option>
-        {catalog.libraries.map((l) => (
-          <option key={l.name} value={l.name}>{l.name}</option>
-        ))}
-      </select>
+      <LibSelect value={selectedLib} options={['ALL LIBRARIES', ...catalog.libraries.map((l) => l.name)]} onChange={props.setSelectedLib} />
 
       <div className="lib-preview">
         {props.preview && props.selected ? (
