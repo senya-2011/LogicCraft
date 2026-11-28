@@ -19,7 +19,7 @@ function splitShortcut(text: string): { label: string; shortcut?: string } {
   return { label: a, shortcut: b };
 }
 
-export function ClassicMenu({ menus, onAction, canUndo, canRedo }: { menus: MenuDef[]; onAction: (id: string) => void; canUndo: boolean; canRedo: boolean }) {
+export function ClassicMenu({ menus, onAction, canUndo, canRedo, checks = {} }: { menus: MenuDef[]; onAction: (id: string) => void; canUndo: boolean; canRedo: boolean; checks?: Record<string, boolean> }) {
   useLang();
   const [open, setOpen] = useState<number | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -60,7 +60,7 @@ export function ClassicMenu({ menus, onAction, canUndo, canRedo }: { menus: Menu
                       onAction((e as { id: string }).id);
                     }}
                   >
-                    <span className="menu-check">{/* filled dynamically for checkable items */}</span>
+                    <span className="menu-check">{checks[(e as { id: string }).id] ? '✓' : ''}</span>
                     <span className="menu-label">
                       <Label text={t(splitShortcut((e as { label: string }).label).label)} />
                     </span>

@@ -555,7 +555,8 @@ export default function App() {
         case 'edit.selectAll': selectAll(); break;
         case 'edit.text': setTool('text'); break;
         case 'edit.signal': setTool('wire'); break;
-        case 'options.language': setLang(getLang() === 'ru' ? 'en' : 'ru'); break;
+        case 'options.lang.en': setLang('en'); break;
+        case 'options.lang.ru': setLang('ru'); break;
         case 'edit.bus': notify('Bus drawing: use separate wires for each bit (bus support is next).'); break;
         case 'edit.zap': setSelection(new Set()); setPending(null); break;
         case 'edit.point': setTool('select'); break;
@@ -660,7 +661,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <ClassicMenu menus={menus} onAction={handleAction} canUndo={menuStates.canUndo} canRedo={menuStates.canRedo} />
+      <ClassicMenu menus={menus} onAction={handleAction} canUndo={menuStates.canUndo} canRedo={menuStates.canRedo} checks={{ 'options.lang.en': getLang() === 'en', 'options.lang.ru': getLang() === 'ru', 'options.grid': project.settings.showGrid, 'options.pinNames': project.settings.showPinNames }} />
       <Toolbars tool={tool} onTool={onTool} onAction={handleAction} timeNs={sim.time} running={sim.status === 'running'} speed={sim.speed} onSpeed={sim.setSpeed} />
       <div className="main">
         <div className="workspace-col">
