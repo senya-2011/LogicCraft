@@ -899,7 +899,7 @@ export default function App() {
             />
           </div>
           <div className="sheet-tab-row">
-            <div className="sheet-tab active"><span className="tab-icon" />{sheet.name}</div>
+            <div className="sheet-tab active"><span className="tab-icon" />{projectPath ? projectPath.split(/[\\/]/).pop() : sheet.name}</div>
           </div>
           {timingOpen && (
             <div
