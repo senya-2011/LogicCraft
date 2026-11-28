@@ -48,6 +48,7 @@ interface CanvasProps {
   onFit: () => void;
   onTextRequest: (x: number, y: number) => void;
   onRenameWire: (id: string) => void;
+  levelColors?: boolean;
   onWirePicked: (id: string, p: Point) => void;
   onDeleteBranch: (id: string, p: Point) => void;
   onSetWireColor: (ids: string[], color: string | undefined, wholeNet: boolean) => void;
@@ -101,7 +102,7 @@ interface MenuState {
 }
 
 const COLORS: Record<number, string> = { 0: '#0000d0', 1: '#e0301e', 2: '#808000', 3: '#707070' };
-const WIRE = '#b00000';
+const WIRE = '#e0301e';
 const WIRE_COLORS = ['#000000', '#e0301e', '#e8830c', '#d4b200', '#2e9b3a', '#0aa0a0', '#1f4fd8', '#7a2fc9', '#d6339a', '#7a5230'];
 
 function manhattan(points: Point[]): Point[] {
@@ -110,7 +111,7 @@ function manhattan(points: Point[]): Point[] {
   for (let i = 1; i < points.length; i++) {
     const last = out[out.length - 1];
     const prev = out.length > 1 ? out[out.length - 2] : null;
-    const lastAxis: 'h' | 'v' = prev && Math.abs(prev.y - last.y) < 0.01 ? 'h' : 'v';
+    const lastAxis: 'h' | 'v' = prev ? (Math.abs(prev.y - last.y) < 0.01 ? 'h' : 'v') : 'h';
     const extra = orthoPath(last, points[i], 'auto', lastAxis);
     for (let j = 1; j < extra.length; j++) out.push(extra[j]);
   }
@@ -148,6 +149,7 @@ export function Canvas(props: CanvasProps) {
     onTextRequest,
     onRenameWire,
     onWirePicked,
+    levelColors,
     onDeleteBranch,
     onSetWireColor,
     sim,
@@ -266,6 +268,41 @@ export function Canvas(props: CanvasProps) {
       }
     }
     return null;
+  }
+
+  /** Closest point on an existing wire (snapped along it), so new wires join mid-wire exactly. */
+  function snapToWire(world: Point): Point | null {
+    const r = 10 / zoom;
+    let best: { p: Point; d: number } | null = null;
+    for (const w of sheet.wires) {
+      for (let j = 0; j + 1 < w.points.length; j++) {
+        const a = w.points[j];
+        const b = w.points[j + 1];
+        const d = distToSegment(world, a, b);
+        if (d > r || (best && d >= best.d)) continue;
+        let p: Point;
+        if (Math.abs(a.y - b.y) < 0.01) p = { x: Math.min(Math.max(snapPoint(world, grid, snap).x, Math.min(a.x, b.x)), Math.max(a.x, b.x)), y: a.y };
+        else if (Math.abs(a.x - b.x) < 0.01) p = { x: a.x, y: Math.min(Math.max(snapPoint(world, grid, snap).y, Math.min(a.y, b.y)), Math.max(a.y, b.y)) };
+        else continue;
+        best = { p, d };
+      }
+    }
+    return best ? best.p : null;
+  }
+
+  function endPoint(world: Point): Point {
+    const pin = pinUnder(world);
+    if (pin) return pin.point;
+    return snapToWire(world) ?? snapPoint(world, grid, snap);
+  }
+
+  function startDraftAt(point: Point, e: React.PointerEvent): void {
+    const pts = [{ ...point }];
+    setWireDraft(pts);
+    wireDraftRef.current = pts;
+    wireDragRef.current = { x: e.clientX, y: e.clientY };
+    onStatus(t('Wire: drag to a pin or click to add bends; double-click or Enter to finish'));
+    (e.target as Element).setPointerCapture?.(e.pointerId);
   }
 
   function pinUnder(world: Point) {
@@ -390,7 +427,7 @@ export function Canvas(props: CanvasProps) {
 
     if (tool === 'wire' || wireDraftRef.current) {
       const pin = pinUnder(world);
-      const target = pin ? pin.point : snapped;
+      const target = pin ? pin.point : snapToWire(world) ?? snapped;
       const draft = wireDraftRef.current;
       if (!draft) {
         const pts = [target];
@@ -410,6 +447,17 @@ export function Canvas(props: CanvasProps) {
     }
 
     const additive = e.shiftKey || e.metaKey || e.ctrlKey;
+    // drag out of a junction dot (or Alt+corner/end of any wire) to start a new wire there
+    if (!additive || e.altKey) {
+      for (const j of junctionDots) {
+        if (Math.hypot(j.p.x - world.x, j.p.y - world.y) <= 10 / zoom) { startDraftAt(j.p, e); return; }
+      }
+      if (e.altKey) {
+        for (const w of sheet.wires) for (const q of w.points) {
+          if (Math.hypot(q.x - world.x, q.y - world.y) <= 10 / zoom) { startDraftAt(q, e); return; }
+        }
+      }
+    }
     // vertex handles of a selected wire
     if (!additive) {
       for (const w of sheet.wires) {
@@ -445,12 +493,7 @@ export function Canvas(props: CanvasProps) {
       return;
     }
     if (hit.kind === 'pin' && !additive) {
-      const pts = [hit.point];
-      setWireDraft(pts);
-      wireDraftRef.current = pts;
-      wireDragRef.current = { x: e.clientX, y: e.clientY };
-      onStatus(t('Wire: drag to a pin or click to add bends; double-click or Enter to finish'));
-      (e.target as Element).setPointerCapture?.(e.pointerId);
+      startDraftAt(hit.point, e);
       return;
     }
     beginMove(hit, world, additive);
@@ -503,7 +546,7 @@ export function Canvas(props: CanvasProps) {
     if (tool === 'wire' || wireDraftRef.current) {
       const pin = pinUnder(world);
       setHoverPin(pin ? { partId: pin.part.id, pinName: pin.pin.name, point: pin.point } : null);
-      setPreview(pin ? pin.point : snapPoint(world, grid, snap));
+      setPreview(pin ? pin.point : snapToWire(world) ?? snapPoint(world, grid, snap));
     } else {
       const pin = pinUnder(world);
       setHoverPin(pin ? { partId: pin.part.id, pinName: pin.pin.name, point: pin.point } : null);
@@ -518,7 +561,7 @@ export function Canvas(props: CanvasProps) {
       if (wireDraftRef.current && Math.hypot(e.clientX - wd.x, e.clientY - wd.y) > 6) {
         const world = toWorld(e.clientX, e.clientY);
         const pin = pinUnder(world);
-        finishWire([...wireDraftRef.current, pin ? pin.point : snapPoint(world, grid, snap)]);
+        finishWire([...wireDraftRef.current, pin ? pin.point : snapToWire(world) ?? snapPoint(world, grid, snap)]);
       } else {
         // a plain click on a pin is not a wire: drop the draft and just select the part
         const pin = pinUnder(toWorld(e.clientX, e.clientY));
@@ -583,7 +626,7 @@ export function Canvas(props: CanvasProps) {
     if (wireDraftRef.current) {
       const pts = [...wireDraftRef.current];
       const pin = pinUnder(world);
-      pts.push(pin ? pin.point : snapPoint(world, grid, snap));
+      pts.push(pin ? pin.point : snapToWire(world) ?? snapPoint(world, grid, snap));
       finishWire(pts);
       return;
     }
@@ -704,12 +747,25 @@ export function Canvas(props: CanvasProps) {
 
   const wireColor = (w: Wire): string => {
     if (w.color) return w.color;
-    if (sim.active) {
+    if (levelColors && sim.active) {
       const id = netlist.pointToNet.get(pointKey(w.points[0]));
       if (id != null && sim.netValues?.has(id)) return COLORS[sim.netValues.get(id) as number] ?? WIRE;
     }
     return WIRE;
   };
+
+  // one name label per net: on the longest named wire of the net
+  const nameOwner = useMemo(() => {
+    const best = new Map<number | string, { id: string; len: number }>();
+    for (const w of sheet.wires) {
+      if (!w.netName) continue;
+      const nid = netlist.pointToNet.get(pointKey(w.points[0])) ?? w.id;
+      const len = pathLength(w.points);
+      const cur = best.get(nid);
+      if (!cur || len > cur.len) best.set(nid, { id: w.id, len });
+    }
+    return new Set([...best.values()].map((b) => b.id));
+  }, [sheet.wires, netlist]);
 
   const draftPath = useMemo(() => {
     const d = wireDraft;
@@ -846,8 +902,8 @@ export function Canvas(props: CanvasProps) {
             <circle key={i} cx={j.p.x} cy={j.p.y} r={3 / zoom} fill="#b00000" />
           ))}
           {sheet.wires.map((w) => {
-            if (!w.netName) return null;
-            if (view.zoom < 0.28) return null;
+            if (!w.netName || !nameOwner.has(w.id)) return null;
+            if (view.zoom < 0.2) return null;
             // put the name on the longest segment, centred, with a white halo for legibility
             let bi = 0;
             let bl = -1;

@@ -114,6 +114,7 @@ export function buildMenus(): MenuDef[] {
         sep,
         item('options.grid', 'Show Grid'),
         item('options.pinNames', 'Show Pin Names'),
+        item('options.levelColors', 'Color Wires by Signal Level'),
       ],
     },
     {

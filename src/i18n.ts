@@ -38,6 +38,7 @@ const RU: Record<string, string> = {
   'Click the page to place text': 'Кликните по листу, чтобы поставить текст',
   'Wire: drag to a pin or click to add bends; double-click or Enter to finish': 'Провод: тяните к выводу или кликайте для изгибов; двойной клик или Enter — завершить',
   'Language': 'Язык',
+  'Color Wires by Signal Level': 'Красить провода по уровню сигнала',
   '&Simulation': '&Симуляция', '&Run': '&Запуск', '&Pause': '&Пауза', '&Step': '&Шаг', 'Re&set': '&Сброс', '&Faster': '&Быстрее', 'S&lower': '&Медленнее',
   'Delete branch to junction': 'Удалить участок до узла', 'Delete entire wire': 'Удалить весь провод', 'Wire color': 'Цвет провода', 'Automatic color': 'Авто-цвет', 'Whole net': 'Вся цепь',
   'OK': 'ОК', 'Cancel': 'Отмена', 'Apply': 'Применить', 'Close': 'Закрыть',

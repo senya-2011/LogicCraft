@@ -95,6 +95,7 @@ export default function App() {
   const [signalIds, setSignalIds] = useState<Set<number>>(new Set());
   const [timingOpen, setTimingOpen] = useState(true);
   const [timingH, setTimingH] = useState(168);
+  const [levelColors, setLevelColors] = useState(false);
   const [showLibrary, setShowLibrary] = useState(true);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [statusMsg, setStatusMsg] = useState('Ready');
@@ -555,6 +556,7 @@ export default function App() {
         case 'edit.selectAll': selectAll(); break;
         case 'edit.text': setTool('text'); break;
         case 'edit.signal': setTool('wire'); break;
+        case 'options.levelColors': setLevelColors((v) => !v); break;
         case 'options.lang.en': setLang('en'); break;
         case 'options.lang.ru': setLang('ru'); break;
         case 'edit.bus': notify('Bus drawing: use separate wires for each bit (bus support is next).'); break;
@@ -662,7 +664,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <ClassicMenu menus={menus} onAction={handleAction} canUndo={menuStates.canUndo} canRedo={menuStates.canRedo} checks={{ 'options.lang.en': getLang() === 'en', 'options.lang.ru': getLang() === 'ru', 'options.grid': project.settings.showGrid, 'options.pinNames': project.settings.showPinNames }} />
+      <ClassicMenu menus={menus} onAction={handleAction} canUndo={menuStates.canUndo} canRedo={menuStates.canRedo} checks={{ 'options.lang.en': getLang() === 'en', 'options.lang.ru': getLang() === 'ru', 'options.grid': project.settings.showGrid, 'options.pinNames': project.settings.showPinNames, 'options.levelColors': levelColors }} />
       <Toolbars tool={tool} onTool={onTool} onAction={handleAction} timeNs={sim.time} running={sim.status === 'running'} paused={sim.status === 'paused'} speed={sim.speed} onSpeed={sim.setSpeed} />
       <div className="main">
         <div className="workspace-col">
@@ -695,6 +697,7 @@ export default function App() {
               onSelectAll={selectAll}
               onFit={fitContent}
               onTextRequest={(x, y) => setDialog({ kind: 'textLabel', x, y })}
+              levelColors={levelColors}
               onWirePicked={(id, p) => { lastWirePick.current = { id, p }; }}
               onDeleteBranch={deleteBranchAt}
               onSetWireColor={setColorOnWires}
@@ -811,7 +814,7 @@ export default function App() {
         </ClassicDialog>
       )}
       {dialog?.kind === 'renameWire' && (
-        <ClassicDialog title={t("Signal Name")} onClose={() => setDialog(null)} buttons={<><button className="win-btn" onClick={() => setDialog(null)}>{t('Cancel')}</button><button className="win-btn default" onClick={() => { const v = (document.getElementById('net-name-input') as HTMLInputElement)?.value ?? ''; updateSheet((d) => { const w = d.wires.find((x) => x.id === dialog.id); if (w) w.netName = v.trim() || undefined; }); setDialog(null); }}>{t('OK')}</button></>}>
+        <ClassicDialog title={t("Signal Name")} onClose={() => setDialog(null)} buttons={<><button className="win-btn" onClick={() => setDialog(null)}>{t('Cancel')}</button><button className="win-btn default" onClick={() => { const v = (document.getElementById('net-name-input') as HTMLInputElement)?.value ?? ''; const net = netlist.nets.find((n) => n.wires.includes(dialog.id)); const ids = new Set(net ? net.wires : [dialog.id]); updateSheet((d) => { for (const w of d.wires) if (ids.has(w.id)) w.netName = v.trim() || undefined; }); setDialog(null); }}>{t('OK')}</button></>}>
           <div className="form-row"><label>{t('Name')}</label><input id="net-name-input" className="classic-input" defaultValue={dialog.value} autoFocus /></div>
         </ClassicDialog>
       )}
