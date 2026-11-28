@@ -1,6 +1,6 @@
 import type { BodyDef, PartDef, PinDef, Point } from '../model';
 
-export function gateBounds(body: Extract<BodyDef, { kind: 'gate' }>) {
+export function gateBounds(body: Extract<BodyDef, { kind: 'gate' }>, pins?: PinDef[]) {
   const w = body.width;
   const h = body.height;
   const left = body.left ?? 70;
@@ -9,19 +9,22 @@ export function gateBounds(body: Extract<BodyDef, { kind: 'gate' }>) {
   let bottom = body.bottom ?? h - 10;
   if (body.shape === 'not' || body.shape === 'buffer') {
     // inverter / buffer: equilateral triangle centred between the pins (also for imported symbols)
-    const cy = (top + bottom) / 2;
     const side = Math.min(bottom - top, 200);
     const len = side * 0.866;
+    // centre between the real pins (imported symbols are wider than their pin span)
+    const xs = pins?.map((p) => p.x) ?? [];
+    const ys = pins?.map((p) => p.y) ?? [];
+    const cy = ys.length ? (Math.min(...ys) + Math.max(...ys)) / 2 : (top + bottom) / 2;
     top = cy - side / 2;
     bottom = cy + side / 2;
-    const l = Math.max(0, (w - len) / 2);
+    const l = xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 - len / 2 : Math.max(0, (w - len) / 2);
     return { left: l, right: l + len, top, bottom, bubbleX: l + len, bubbleY: cy, bubbleR: 10 };
   }
   return { left, right, top, bottom, bubbleX: right, bubbleY: top + (bottom - top) / 2, bubbleR: 10 };
 }
 
-export function gatePath(body: Extract<BodyDef, { kind: 'gate' }>): string {
-  const { left, right, top, bottom } = gateBounds(body);
+export function gatePath(body: Extract<BodyDef, { kind: 'gate' }>, pins?: PinDef[]): string {
+  const { left, right, top, bottom } = gateBounds(body, pins);
   const h = bottom - top;
   const cy = (top + bottom) / 2;
   if (body.shape === 'and') {
@@ -69,7 +72,7 @@ function bezierXAtY(p0: Point, p1: Point, p2: Point, p3: Point, y: number): numb
 export function bodyEdge(def: PartDef, pin: PinDef): Point {
   const b = def.body;
   if (b.kind === 'gate') {
-    const g = gateBounds(b);
+    const g = gateBounds(b, def.pins);
     if (pin.dir === 'out' || pin.x >= g.right) return { x: g.right, y: pin.y };
     if (pin.x <= g.left) {
       // OR / XOR have a concave back: the input stub must reach the curve, not the bounding box
@@ -126,7 +129,7 @@ export function bodyEdge(def: PartDef, pin: PinDef): Point {
 export function bodyBox(def: PartDef): { x: number; y: number; w: number; h: number } {
   const b = def.body;
   if (b.kind === 'gate') {
-    const g = gateBounds(b);
+    const g = gateBounds(b, def.pins);
     return { x: g.left, y: g.top, w: g.right - g.left, h: g.bottom - g.top };
   }
   if (b.kind === 'rect') return { x: b.x ?? 0, y: b.y ?? 0, w: b.width, h: b.height };

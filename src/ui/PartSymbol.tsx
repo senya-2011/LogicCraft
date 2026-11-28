@@ -263,14 +263,14 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
     const v = live ? outVal : 0;
     const x0 = bb.x + 16;
     const x1 = bb.x + bb.w - 16;
-    const yy0 = bb.y + bb.h * 0.4;
-    const yy1 = bb.y + bb.h * 0.7;
+    const yy0 = bb.y + bb.h * 0.2;
+    const yy1 = bb.y + bb.h * 0.5;
     const xs = [x0, x0 + (x1 - x0) * 0.15, x0 + (x1 - x0) * 0.15, x0 + (x1 - x0) * 0.4, x0 + (x1 - x0) * 0.4, x0 + (x1 - x0) * 0.65, x0 + (x1 - x0) * 0.65, x0 + (x1 - x0) * 0.9, x1];
     const ys = [yy1, yy1, yy0, yy0, yy1, yy1, yy0, yy0, yy1];
     displayNodes.push(
       <g key="clk">
         <polyline points={xs.map((x, i) => `${x},${ys[i]}`).join(' ')} fill="none" stroke={live ? valueColor(v, ink) : ink} strokeWidth={2.4} />
-        <text x={cx} y={bb.y + bb.h - 12} textAnchor="middle" fontSize={70} fill="#475569">
+        <text x={cx} y={bb.y + bb.h - 22} textAnchor="middle" fontSize={44} fill="#475569">
           {part.props.freq ?? '10'} Hz
         </text>
       </g>,
@@ -300,7 +300,7 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
       <g transform={`translate(${part.x} ${part.y}) rotate(${part.rotation}) scale(${(part.mirror ? -1 : 1) * partScale(part)} ${partScale(part)})`}>
         {/* body */}
         {body.kind === 'gate' && (
-          <path d={gatePath(body)} fill={fillC} stroke={ink} strokeWidth={2.4} strokeLinejoin="round" />
+          <path d={gatePath(body, def.pins)} fill={fillC} stroke={ink} strokeWidth={2.4} strokeLinejoin="round" />
         )}
         {body.kind === 'gate' && body.shape === 'xor' && (
           <path
@@ -371,7 +371,7 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
           if (body.kind === 'gate') {
             // gates: names sit inside the body with a gap from the edge / bubble
             const gap = pin.inverted ? 26 : 16;
-            const outSide = pin.dir === 'out' || pin.x >= gateBounds(body).right;
+            const outSide = pin.dir === 'out' || pin.x >= gateBounds(body, def.pins).right;
             tx = outSide ? edge.x - gap : edge.x + gap;
             anchor = outSide ? 'end' : 'start';
           }

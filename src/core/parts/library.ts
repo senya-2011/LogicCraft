@@ -286,7 +286,7 @@ ioDefs.push(
     { kind: 'clock' },
     [{ name: 'OUT', side: 'right', pos: 70, dir: 'out' }],
     { defaults: { freq: '10' }, description: 'Генератор прямоугольных импульсов (частота в Гц)', keywords: ['clock', 'генератор', 'тактовый'] },
-    { label: 'CLK' },
+    { label: '' },
   ),
 );
 

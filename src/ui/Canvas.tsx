@@ -16,7 +16,7 @@ import { PAGE, worldToLocal } from '../core/model';
 import { PartSymbol, hexKeyAt } from './PartSymbol';
 import type { Bit } from '../core/values';
 import { t } from '../i18n';
-import { jogSegment, moveSegment, moveVertex } from '../core/wireEdit';
+import { jogSegment, moveSegment, moveVertex, trimOverlap } from '../core/wireEdit';
 import { deleteItems } from '../core/edit';
 import type { SimDisplay, Tool, View } from './types';
 
@@ -698,7 +698,9 @@ export function Canvas(props: CanvasProps) {
   }
 
   function finishWire(points: Point[]): void {
-    const pts = simplifyPath(manhattan(points));
+    const pins: Point[] = [];
+    for (const { part, def } of partHits) for (const pin of def.pins) pins.push(pinWorld(part, pin));
+    const pts = trimOverlap(simplifyPath(manhattan(points)), sheet.wires, pins);
     if (pts.length >= 2 && pathLength(pts) > 0.5) onAddWire(pts);
     setWireDraft(null);
     wireDraftRef.current = null;
