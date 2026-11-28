@@ -20,6 +20,7 @@ import { svgStringForSheet, printSheet } from './core/io/export';
 import { useDocument } from './ui/useDocument';
 import { useSimulation } from './ui/useSimulation';
 import { getLang, setLang, t, useLang } from './i18n';
+import { deleteBranch, setWireColor } from './core/wireEdit';
 import { Canvas } from './ui/Canvas';
 import { ClassicMenu } from './ui/ClassicMenu';
 import { buildMenus } from './ui/menuData';
@@ -225,12 +226,38 @@ export default function App() {
   );
   const updateProject = useCallback((fn: (d: Project) => void, history = true) => { if (!editBlocked()) doc.update(fn, history); }, [doc, editBlocked]);
 
+  const lastWirePick = useRef<{ id: string; p: Point } | null>(null);
+  const uidWire = () => `wire_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  const deleteBranchAt = useCallback(
+    (id: string, p: Point) => {
+      updateSheet((d) => deleteBranch(d, defs, id, p, uidWire));
+      setSelection(new Set());
+    },
+    [updateSheet, defs],
+  );
+  const setColorOnWires = useCallback(
+    (ids: string[], color: string | undefined, wholeNet: boolean) => {
+      const set = new Set(ids);
+      if (wholeNet) {
+        for (const net of netlist.nets) if (net.wires.some((w) => set.has(w))) net.wires.forEach((w) => set.add(w));
+      }
+      updateSheet((d) => setWireColor(d, set, color));
+    },
+    [updateSheet, netlist],
+  );
+
   const deleteSelection = useCallback(() => {
     if (!selection.size) return;
+    // a single picked wire: delete only the branch up to the nearest junctions
+    const pick = lastWirePick.current;
+    if (selection.size === 1 && pick && selection.has(pick.id) && sheet.wires.some((w) => w.id === pick.id)) {
+      deleteBranchAt(pick.id, pick.p);
+      return;
+    }
     const ids = selection;
     updateSheet((d) => deleteItems(d, ids));
     setSelection(new Set());
-  }, [selection, updateSheet]);
+  }, [selection, updateSheet, sheet.wires, deleteBranchAt]);
 
   const copySelection = useCallback(() => {
     if (!selection.size) return;
@@ -648,6 +675,9 @@ export default function App() {
               onSelectAll={selectAll}
               onFit={fitContent}
               onTextRequest={(x, y) => setDialog({ kind: 'textLabel', x, y })}
+              onWirePicked={(id, p) => { lastWirePick.current = { id, p }; }}
+              onDeleteBranch={deleteBranchAt}
+              onSetWireColor={setColorOnWires}
               onRenameWire={(id) => setDialog({ kind: 'renameWire', id, value: sheet.wires.find((w) => w.id === id)?.netName ?? '' })}
               sim={sim.display}
               fitRequest={fitRequest}

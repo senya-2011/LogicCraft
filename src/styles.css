@@ -232,3 +232,11 @@ button { cursor: default; }
 .wave-svg { flex: 0 0 auto; }
 .timing-strip { margin-top: auto; }
 .sb-corner { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; background: var(--face); z-index: 30; }
+.color-row { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px 6px; max-width: 150px; }
+.color-swatch { width: 16px; height: 16px; padding: 0; border: 1px solid #000; }
+.color-swatch.auto { background: var(--face); font-size: 9px; line-height: 12px; }
+.menu-check-row { display: flex; align-items: center; gap: 4px; padding: 2px 8px; font-size: 11px; }
+.context-menu .color-row { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px 8px; width: 150px; }
+.context-menu .color-swatch { display: inline-block; width: 16px; height: 16px; padding: 0; border: 1px solid #000; }
+.context-menu .color-swatch:hover { outline: 2px solid var(--navy); }
+.context-menu .color-swatch.auto { background: var(--face); color: #000; font-size: 9px; line-height: 12px; text-align: center; }
