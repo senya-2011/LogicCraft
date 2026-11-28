@@ -31,7 +31,7 @@ function pinVal(pinValues: Map<string, Bit> | null, partId: string, name: string
 const SEG_NAMES = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
 
 function SevenSeg({ on, dot, color, x, y, w, h }: { on: boolean[]; dot: boolean; color: string; x: number; y: number; w: number; h: number }) {
-  const t = Math.min(w, h) * 0.13;
+  const t = w * 0.15;
   const segs: { k: number; pts: [number, number][] }[] = [
     { k: 0, pts: [[x + t, y], [x + w - t, y], [x + w - 2 * t, y + t], [x + 2 * t, y + t]] },
     { k: 1, pts: [[x + w, y + t], [x + w, y + h / 2 - t / 2], [x + w - t, y + h / 2 - 1.5 * t], [x + w - t, y + 2 * t]] },
@@ -44,7 +44,7 @@ function SevenSeg({ on, dot, color, x, y, w, h }: { on: boolean[]; dot: boolean;
   return (
     <g>
       {segs.map((s) => (
-        <polygon key={s.k} points={s.pts.map((p) => p.join(',')).join(' ')} fill={on[s.k] ? color : '#374151'} opacity={on[s.k] ? 1 : 0.55} />
+        <polygon key={s.k} points={s.pts.map((p) => p.join(',')).join(' ')} fill={on[s.k] ? color : '#4b5563'} opacity={on[s.k] ? 1 : 0.7} />
       ))}
       <circle cx={x + w + t * 1.2} cy={y + h} r={t * 0.7} fill={dot ? color : '#374151'} opacity={dot ? 1 : 0.55} />
     </g>
@@ -203,7 +203,8 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
     const dot = pinVal(pinValues, part.id, 'dot') === 1;
     const sw = bb.w - 24;
     const sh = bb.h - 24;
-    const dw = Math.min(sw * 0.55, sh * 0.35);
+    const dw = Math.min(sw * 0.6, 240);
+    const dh = Math.min(dw * 2.1, sh - 300);
     displayNodes.push(
       <g key="7seg">
         <rect x={bb.x + 12} y={bb.y + 12} width={sw} height={sh} rx={10} fill="#111827" stroke="#334155" strokeWidth={2} />
@@ -211,7 +212,7 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
           <text key={n} x={bb.x + 24} y={280 + (6 - i) * 140 + 14 - 0} fontSize={44} fill="#9ca3af" fontFamily="ui-sans-serif, system-ui">{n}</text>
         ))}
         <text x={bb.x + 24} y={140 + 14} fontSize={44} fill="#9ca3af" fontFamily="ui-sans-serif, system-ui">dot</text>
-        <SevenSeg on={on} dot={dot} color={color} x={bb.x + 70} y={bb.y + 260} w={dw} h={Math.min(sh - 400, 700)} />
+        <SevenSeg on={on} dot={dot} color={color} x={bb.x + (bb.w - dw) / 2 + 30} y={bb.y + (bb.h - dh) / 2 + 40} w={dw} h={dh} />
       </g>,
     );
   }

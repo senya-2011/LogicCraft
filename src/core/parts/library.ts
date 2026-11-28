@@ -387,7 +387,7 @@ ioDefs.push(
     '7-Seg Disp',
     'Ввод / вывод',
     'DISP',
-    170,
+    420,
     1260,
     { kind: 'sevenseg' },
     [
