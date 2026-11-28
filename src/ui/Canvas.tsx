@@ -17,6 +17,7 @@ import { PartSymbol, hexKeyAt } from './PartSymbol';
 import type { Bit } from '../core/values';
 import { t } from '../i18n';
 import { jogSegment, moveSegment, moveVertex } from '../core/wireEdit';
+import { deleteItems } from '../core/edit';
 import type { SimDisplay, Tool, View } from './types';
 
 interface CanvasProps {
@@ -49,6 +50,7 @@ interface CanvasProps {
   onTextRequest: (x: number, y: number) => void;
   onRenameWire: (id: string) => void;
   levelColors?: boolean;
+  onProbe?: (netId: number | null, name: string) => void;
   onWirePicked: (id: string, p: Point) => void;
   onDeleteBranch: (id: string, p: Point) => void;
   onSetWireColor: (ids: string[], color: string | undefined, wholeNet: boolean) => void;
@@ -149,6 +151,7 @@ export function Canvas(props: CanvasProps) {
     onTextRequest,
     onRenameWire,
     onWirePicked,
+    onProbe,
     levelColors,
     onDeleteBranch,
     onSetWireColor,
@@ -417,6 +420,24 @@ export function Canvas(props: CanvasProps) {
 
     if (pendingDef) {
       onPlace(snapped.x, snapped.y);
+      return;
+    }
+
+    if (tool === 'zap') {
+      // Zap cursor: whatever is clicked is erased
+      const z = hitTest(world);
+      if (z) {
+        const ids = new Set(itemIdsOf(z));
+        onUpdateSheet((d) => deleteItems(d, ids));
+      }
+      return;
+    }
+
+    if (tool === 'probe') {
+      // signal probe: report the signal under the cursor
+      const z = hitTest(world);
+      if (z?.kind === 'wire') onProbe?.(z.netId, z.wire.netName ?? '');
+      else if (z?.kind === 'pin') onProbe?.(netlist.pinToNet.get(`${z.part.id}.${z.pinName}`) ?? null, '');
       return;
     }
 

@@ -6,7 +6,7 @@ export interface View {
   zoom: number;
 }
 
-export type Tool = 'select' | 'wire' | 'text' | 'pan';
+export type Tool = 'select' | 'wire' | 'text' | 'pan' | 'zap' | 'probe';
 
 export interface SimDisplay {
   pinValues: Map<string, Bit> | null;

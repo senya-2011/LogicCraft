@@ -24,6 +24,7 @@ export interface SimApi {
   restart: () => void;
   stop: () => void;
   halt: () => void;
+  clearUnknowns: () => void;
   step: () => void;
   setSpeed: (s: number) => void;
   setInput: (partId: string, value: string | number) => void;
@@ -157,6 +158,14 @@ export function useSimulation(sheet: Sheet, defs: Map<string, PartDef>): SimApi 
     if (sim) publish(sim);
   }, [cancelLoop, publish, setStatusBoth]);
 
+  /** Try to clear unknown (X) values: let pending logic settle, then refresh the display. */
+  const clearUnknowns = useCallback(() => {
+    const sim = simRef.current;
+    if (!sim) return;
+    sim.settle();
+    publish(sim);
+  }, [publish]);
+
   const step = useCallback(() => {
     let sim = simRef.current;
     if (!sim) sim = build();
@@ -210,6 +219,7 @@ export function useSimulation(sheet: Sheet, defs: Map<string, PartDef>): SimApi 
     restart,
     stop,
     halt,
+    clearUnknowns,
     step,
     setSpeed,
     setInput,

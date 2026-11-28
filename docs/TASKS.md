@@ -11,16 +11,16 @@
 | T-003 | Несколько открытых документов (MDI), Cascade/Tile, список документов в Window | Window → Cascade, Tile | M | open |
 | T-004 | Рамка листа с зонами, Sheet Size, несколько листов | Schematic → Sheet Size | M | open |
 | T-005 | Simulation Params: задержки, единицы времени, лимиты | Simulation → Simulation Params | M | open |
-| T-006 | Clear Unknowns | Simulation → Clear Unknowns | S | open |
+| T-006 | Clear Unknowns (сделано в упрощённом виде: симулятор не вводит X, поэтому действие только дорабатывает логику) | Simulation → Clear Unknowns | S | partial |
 | T-007 | Stick Signals (закрепить значения сигналов) | Simulation → Stick Signals | M | open |
 | T-008 | Import/Export/Print Timing и Timing Print Setup | Simulation → Import/Export/Print Timing | M | open |
 | T-009 | PROM/RAM/PLA Wizard | Simulation → PROM/RAM/PLA Wizard | L | open |
-| T-010 | Zap (назначение в оригинале уточнить) | Edit → Zap | S | open |
+| T-010 | Zap (стереть щелчком) | Edit → Zap, тулбар 2 | S | done |
 | T-011 | Magnify (лупа-инструмент) | View → Magnify | S | open |
 | T-012 | Справка онлайн, Technical Support (ссылки) | Help | S | open |
 | T-013 | Print Setup (параметры печати листа) | File → Print Setup | S | open |
 | T-014 | Add as Group в Timing | Simulation → Add as Group | S | open |
-| T-015 | Кнопки второго тулбара: Fix-up, Wizard, Probe-инструмент, Unknown и др. (назначение угадано) | второй тулбар | M | open |
+| T-015 | Второй тулбар: назначение иконок сверено со строками оригинала (`strings.csv`): Add automatically, Add to timing, Zap, Signal probe, Run/Stop, Reset, Clear unknowns, Timing zoom ×3, Single step готовы; иконка 11 и ползунок скорости/счётчик (поле справа) уточнить | второй тулбар | S | partial |
 | T-016 | Экспорт `.cct`: проверено в живом LogicWorks 4 (файл `test2.cct` открывается, цепи на месте), но символы деталей рисуются чёрной заливкой, имена цепей зелёные на чёрном, провода жёлтые, не кодируются поворот и отражение | File → Export LogicWorks .cct | L | partial |
 | T-017 | Модель симуляции: X при старте, задержки по деталям, pull-up, индикатор неустойчивости, лимит событий | Симуляция | L | open |
 | T-018 | Покрытие моделей деталей: 7400DEVS (24 из 186), DISCRETE, SPICE, MAKEPLD, PSEUDO | Палитра | L | partial |

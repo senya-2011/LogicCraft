@@ -606,7 +606,8 @@ export default function App() {
         case 'options.lang.en': setLang('en'); break;
         case 'options.lang.ru': setLang('ru'); break;
         case 'edit.bus': notify('Bus drawing: use separate wires for each bit (bus support is next).'); break;
-        case 'edit.zap': setSelection(new Set()); setPending(null); break;
+        case 'edit.zap': onTool('zap'); break;
+        case 'sim.clearUnknowns': sim.clearUnknowns(); notify('Unknown values cleared where possible'); break;
         case 'edit.point': setTool('select'); break;
         case 'view.toolbar': break;
         case 'view.statusbar': break;
@@ -718,7 +719,7 @@ export default function App() {
   return (
     <div className="app">
       <ClassicMenu menus={menus} onAction={handleAction} canUndo={menuStates.canUndo} canRedo={menuStates.canRedo} disabledIds={new Set([...(sim.status === 'running' ? ['sim.step'] : []), ...menuDisabled])} checks={{ 'options.lang.en': getLang() === 'en', 'options.lang.ru': getLang() === 'ru', 'options.grid': project.settings.showGrid, 'options.pinNames': project.settings.showPinNames, 'options.levelColors': levelColors, 'view.drawToolbar': showDrawBar, 'view.simToolbar': showSimBar, 'view.statusbar': showStatus, 'window.timing': timingOpen, 'window.library': showLibrary, 'sim.runStop': sim.status === 'running', 'sim.addAuto': autoAdd, 'window.current': true }} />
-      <Toolbars tool={tool} onTool={onTool} onAction={handleAction} timeNs={sim.time} running={sim.status === 'running'} paused={sim.status === 'paused'} speed={sim.speed} onSpeed={sim.setSpeed} showDraw={showDrawBar} showSim={showSimBar} />
+      <Toolbars tool={tool} onTool={onTool} onAction={handleAction} timeNs={sim.time} running={sim.status === 'running'} paused={sim.status === 'paused'} speed={sim.speed} onSpeed={sim.setSpeed} autoAdd={autoAdd} showDraw={showDrawBar} showSim={showSimBar} />
       <div className="main">
         <div className="workspace-col">
           <div className="canvas-frame">
@@ -751,6 +752,12 @@ export default function App() {
               onFit={fitContent}
               onTextRequest={(x, y) => setDialog({ kind: 'textLabel', x, y })}
               levelColors={levelColors}
+              onProbe={(netId, name) => {
+                if (netId == null) { notify('No signal there', true); return; }
+                const v = sim.display.netValues?.get(netId);
+                notify(`Signal ${name || 'N' + netId}: ${v === 0 ? '0' : v === 1 ? '1' : v === 2 ? 'X' : 'Z'}`);
+                addSignal(netId);
+              }}
               onWirePicked={(id, p) => { lastWirePick.current = { id, p }; }}
               onDeleteBranch={deleteBranchAt}
               onSetWireColor={setColorOnWires}

@@ -110,16 +110,15 @@ public/catalog.json каталог LIBS для веб-сборки
 | Window → Cascade, Tile (несколько документов) | T-003 |
 | Schematic → Sheet Size (рамка листа, листы) | T-004 |
 | Simulation → Simulation Params | T-005 |
-| Simulation → Clear Unknowns | T-006 |
+| Simulation → Clear Unknowns (упрощённо: симулятор не вводит X) | T-006 |
 | Simulation → Stick Signals | T-007 |
 | Simulation → Import / Export / Print Timing, Timing Print Setup | T-008 |
 | Simulation → PROM/RAM/PLA Wizard | T-009 |
-| Edit → Zap | T-010 |
 | View → Magnify | T-011 |
 | Help → LogicWorks Online, Technical Support | T-012 |
 | File → Print Setup | T-013 |
 | Simulation → Add as Group | T-014 |
-| Серые кнопки второго тулбара (Fix-up, Wizard, Probe, Unknown) | T-015 |
+| Иконка 11 второго тулбара и поле счётчика справа (назначение уточнить) | T-015 |
 | File → Export LogicWorks .cct (экспорт частично отличается от оригинала) | T-016 |
 | Модель симуляции, детали 7400DEVS/SPICE/DISCRETE, детекторы, тестовые векторы | T-017…T-020 |
 | Диалоги оригинала (info-диалоги, Orientation, Preferences, Sheet/Border/Hierarchy Wizards, атрибуты, Export Wizard, Delay/Clock Parameters, Timing Options, PLA wizards, Librarian, редактор символов), контекстные меню, точные подсказки тулбаров | T-027…T-040 |
