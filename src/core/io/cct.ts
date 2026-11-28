@@ -503,6 +503,11 @@ export function importCct(data: ArrayBuffer | Uint8Array | string, fileName = 'Ð
     };
     if (def.behavior.kind === 'switch' || def.behavior.kind === 'pushbutton') part.props.value = '0';
     if (def.behavior.kind === 'keyboard') part.props.value = '0';
+    if (def.behavior.kind === 'sevenseg') {
+      const c = /-\s*(red|green|blue|yellow|cyan|magenta|black)\b/i.exec(inst.code + ' ' + (sym.name ?? ''))?.[1]?.toLowerCase();
+      const map: Record<string, string> = { red: '#ef4444', green: '#22c55e', blue: '#3b82f6', yellow: '#facc15', cyan: '#22d3ee', magenta: '#d946ef', black: '#e5e7eb' };
+      if (c && map[c]) part.props.color = map[c];
+    }
     if (def.behavior.kind === 'clock') part.props.freq = part.props.freq ?? '10';
     sheet.parts.push(part);
     stats.parts++;

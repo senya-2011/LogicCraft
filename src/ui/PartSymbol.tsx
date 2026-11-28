@@ -28,48 +28,25 @@ function pinVal(pinValues: Map<string, Bit> | null, partId: string, name: string
   return pinValues?.get(`${partId}.${name}`);
 }
 
-/** seven-segment patterns for 0..F: a b c d e f g */
-const SEG: Record<string, string> = {
-  '0': 'abcdef',
-  '1': 'bc',
-  '2': 'abdeg',
-  '3': 'abcdg',
-  '4': 'bcfg',
-  '5': 'acdfg',
-  '6': 'acdefg',
-  '7': 'abc',
-  '8': 'abcdefg',
-  '9': 'abcdfg',
-  A: 'abcefg',
-  B: 'cdefg',
-  C: 'adef',
-  D: 'bcdeg',
-  E: 'adefg',
-  F: 'aefg',
-};
+const SEG_NAMES = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
 
-function SevenSeg({ value, segments, x, y, w, h }: { value: string; segments?: string; x: number; y: number; w: number; h: number }) {
-  const on = segments ?? SEG[value] ?? '';
-  const t = 10;
-  const segs: { k: string; pts: [number, number][] }[] = [
-    { k: 'a', pts: [[x + t, y], [x + w - t, y], [x + w - 2 * t, y + t], [x + 2 * t, y + t]] },
-    { k: 'b', pts: [[x + w, y + t], [x + w, y + h / 2 - t], [x + w - t, y + h / 2 - 2 * t], [x + w - t, y + 2 * t]] },
-    { k: 'c', pts: [[x + w, y + h / 2 + t], [x + w, y + h - t], [x + w - t, y + h - 2 * t], [x + w - t, y + h / 2 + 2 * t]] },
-    { k: 'd', pts: [[x + t, y + h], [x + w - t, y + h], [x + w - 2 * t, y + h - t], [x + 2 * t, y + h - t]] },
-    { k: 'e', pts: [[x, y + h / 2 + t], [x, y + h - t], [x + t, y + h - 2 * t], [x + t, y + h / 2 + 2 * t]] },
-    { k: 'f', pts: [[x, y + t], [x, y + h / 2 - t], [x + t, y + h / 2 - 2 * t], [x + t, y + 2 * t]] },
-    { k: 'g', pts: [[x + t, y + h / 2], [x + w - t, y + h / 2], [x + w - 2 * t, y + h / 2 + t], [x + 2 * t, y + h / 2 + t]] },
+function SevenSeg({ on, dot, color, x, y, w, h }: { on: boolean[]; dot: boolean; color: string; x: number; y: number; w: number; h: number }) {
+  const t = Math.min(w, h) * 0.13;
+  const segs: { k: number; pts: [number, number][] }[] = [
+    { k: 0, pts: [[x + t, y], [x + w - t, y], [x + w - 2 * t, y + t], [x + 2 * t, y + t]] },
+    { k: 1, pts: [[x + w, y + t], [x + w, y + h / 2 - t / 2], [x + w - t, y + h / 2 - 1.5 * t], [x + w - t, y + 2 * t]] },
+    { k: 2, pts: [[x + w, y + h / 2 + t / 2], [x + w, y + h - t], [x + w - t, y + h - 2 * t], [x + w - t, y + h / 2 + 1.5 * t]] },
+    { k: 3, pts: [[x + t, y + h], [x + w - t, y + h], [x + w - 2 * t, y + h - t], [x + 2 * t, y + h - t]] },
+    { k: 4, pts: [[x, y + h / 2 + t / 2], [x, y + h - t], [x + t, y + h - 2 * t], [x + t, y + h / 2 + 1.5 * t]] },
+    { k: 5, pts: [[x, y + t], [x, y + h / 2 - t / 2], [x + t, y + h / 2 - 1.5 * t], [x + t, y + 2 * t]] },
+    { k: 6, pts: [[x + t, y + h / 2], [x + 2 * t, y + h / 2 - t / 2], [x + w - 2 * t, y + h / 2 - t / 2], [x + w - t, y + h / 2], [x + w - 2 * t, y + h / 2 + t / 2], [x + 2 * t, y + h / 2 + t / 2]] },
   ];
   return (
     <g>
       {segs.map((s) => (
-        <polygon
-          key={s.k}
-          points={s.pts.map((p) => p.join(',')).join(' ')}
-          fill={on.includes(s.k) ? '#ef4444' : '#d1d5db'}
-          opacity={on.includes(s.k) ? 0.95 : 0.28}
-        />
+        <polygon key={s.k} points={s.pts.map((p) => p.join(',')).join(' ')} fill={on[s.k] ? color : '#374151'} opacity={on[s.k] ? 1 : 0.55} />
       ))}
+      <circle cx={x + w + t * 1.2} cy={y + h} r={t * 0.7} fill={dot ? color : '#374151'} opacity={dot ? 1 : 0.55} />
     </g>
   );
 }
@@ -204,7 +181,7 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
   }
 
   if (def.behavior.kind === 'hexdisplay') {
-    const bits = [0, 1, 2, 3].map((i) => pinVal(pinValues, part.id, `D${i}`));
+    const bits = def.pins.filter((p) => p.dir === 'in').slice(0, 4).map((p) => pinVal(pinValues, part.id, p.name));
     const defined = live && bits.every((b) => b === 0 || b === 1);
     const val = defined ? bits.reduce<number>((acc, b, i) => acc + (b ? 1 << i : 0), 0) : null;
     displayNodes.push(
@@ -218,21 +195,26 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
   }
 
   if (def.behavior.kind === 'sevenseg') {
-    const bits = [0, 1, 2, 3].map((i) => pinVal(pinValues, part.id, `D${i}`));
-    const defined = live && bits.every((b) => b === 0 || b === 1);
-    const val = defined ? bits.reduce<number>((acc, b, i) => acc + (b ? 1 << i : 0), 0) : null;
-    const sw = Math.max(30, bb.w - 24);
-    const sh = Math.max(80, bb.h - 30);
+    const color = part.props.color || '#ef4444';
+    const on = SEG_NAMES.map((_, i) => pinVal(pinValues, part.id, String(i)) === 1);
+    const dot = pinVal(pinValues, part.id, 'dot') === 1;
+    const sw = bb.w - 24;
+    const sh = bb.h - 24;
+    const dw = Math.min(sw * 0.55, sh * 0.35);
     displayNodes.push(
       <g key="7seg">
         <rect x={bb.x + 12} y={bb.y + 12} width={sw} height={sh} rx={10} fill="#111827" stroke="#334155" strokeWidth={2} />
-        <SevenSeg value={!live ? '—' : defined ? val!.toString(16).toUpperCase() : 'X'} x={bb.x + 12 + sw * 0.18} y={bb.y + 20} w={sw * 0.64} h={sh - 20} />
+        {SEG_NAMES.map((n, i) => (
+          <text key={n} x={bb.x + 24} y={280 + (6 - i) * 140 + 14 - 0} fontSize={44} fill="#9ca3af" fontFamily="ui-sans-serif, system-ui">{n}</text>
+        ))}
+        <text x={bb.x + 24} y={140 + 14} fontSize={44} fill="#9ca3af" fontFamily="ui-sans-serif, system-ui">dot</text>
+        <SevenSeg on={on} dot={dot} color={color} x={bb.x + 70} y={bb.y + 260} w={dw} h={Math.min(sh - 400, 700)} />
       </g>,
     );
   }
 
   if (def.behavior.kind === 'ascii') {
-    const bits = [0, 1, 2, 3].map((i) => pinVal(pinValues, part.id, `D${i}`));
+    const bits = def.pins.filter((p) => p.dir === 'in').slice(0, 4).map((p) => pinVal(pinValues, part.id, p.name));
     const defined = live && bits.every((b) => b === 0 || b === 1);
     const val = defined ? bits.reduce<number>((acc, b, i) => acc + (b ? 1 << i : 0), 0) : null;
     displayNodes.push(
