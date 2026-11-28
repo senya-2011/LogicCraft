@@ -353,6 +353,7 @@ ioDefs.push(
       { name: 'STB', side: 'left', pos: 150, dir: 'in' },
     ],
     { defaults: { value: '0' }, description: 'Шестнадцатеричная клавиатура (4 бита + строб)', keywords: ['keyboard', 'клавиатура', 'hex'] },
+    { label: '' },
   ),
 );
 

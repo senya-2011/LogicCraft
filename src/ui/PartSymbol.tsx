@@ -104,6 +104,28 @@ function pinLineAndBubble(def: PartDef, pin: PinDef, color: string, zoom = 1) {
   );
 }
 
+/** Layout of the hex keyboard face: a small display on top and a 4x4 key grid below. */
+export function hexKeyGeometry(bb: { x: number; y: number; w: number; h: number }) {
+  const dx = bb.x + 10;
+  const dy = bb.y + 10;
+  const dw = bb.w - 20;
+  const dh = 56;
+  const kx = bb.x + 10;
+  const ky = dy + dh + 10;
+  const kw = (bb.w - 20) / 4;
+  const kh = (bb.h - (ky - bb.y) - 10) / 4;
+  return { dx, dy, dw, dh, kx, ky, kw, kh };
+}
+
+/** Which key (0-15) is under a point given in the part's local coordinates, if any. */
+export function hexKeyAt(def: PartDef, local: { x: number; y: number }): number | null {
+  const g = hexKeyGeometry(bodyBox(def));
+  const col = Math.floor((local.x - g.kx) / g.kw);
+  const row = Math.floor((local.y - g.ky) / g.kh);
+  if (col < 0 || col > 3 || row < 0 || row > 3) return null;
+  return row * 4 + col;
+}
+
 /** Largest font size (<= max) at which `text` fits inside `width` with a small margin. */
 function fitFont(text: string, width: number, max: number): number {
   const chars = Math.max(1, text.length);
@@ -229,15 +251,28 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
       val = 0;
       for (let i = 0; i < 4; i++) if (pinVal(pinValues, part.id, `Q${i}`) === 1) val |= 1 << i;
     }
+    const g = hexKeyGeometry(bb);
     displayNodes.push(
       <g key="kbd">
-        <rect x={bb.x + 12} y={bb.y + 30} width={bb.w - 24} height={Math.min(bb.h - 40, 110)} rx={8} fill="#0f172a" />
-        <text x={cx} y={bb.y + 30 + Math.min(bb.h - 40, 110) * 0.72} textAnchor="middle" fontSize={Math.min(bb.w * 0.5, 62)} fontFamily="ui-monospace, monospace" fontWeight={700} fill="#fbbf24">
+        <rect x={g.dx} y={g.dy} width={g.dw} height={g.dh} rx={6} fill="#0f172a" />
+        <text x={g.dx + g.dw / 2} y={g.dy + g.dh * 0.74} textAnchor="middle" fontSize={g.dh * 0.7} fontFamily="ui-monospace, monospace" fontWeight={700} fill="#fbbf24">
           {val.toString(16).toUpperCase()}
         </text>
-        <text x={cx} y={bb.y + 24} textAnchor="middle" fontSize={70} fill="#475569">
-          HEX KEYBOARD
-        </text>
+        {Array.from({ length: 16 }, (_, k) => {
+          const col = k % 4;
+          const row = Math.floor(k / 4);
+          const kx = g.kx + col * g.kw;
+          const ky = g.ky + row * g.kh;
+          const on = k === val;
+          return (
+            <g key={k}>
+              <rect x={kx + 3} y={ky + 3} width={g.kw - 6} height={g.kh - 6} rx={4} fill={on ? '#fde68a' : '#e5e7eb'} stroke="#334155" strokeWidth={1.6} />
+              <text x={kx + g.kw / 2} y={ky + g.kh / 2 + g.kh * 0.17} textAnchor="middle" fontSize={g.kh * 0.46} fontFamily="Arial, sans-serif" fontWeight={600} fill="#0f172a">
+                {k.toString(16).toUpperCase()}
+              </text>
+            </g>
+          );
+        })}
       </g>,
     );
   }
@@ -297,12 +332,12 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
           <>
             <rect x={body.x ?? 0} y={body.y ?? 0} width={body.width} height={body.height} rx={body.rounded ? 12 : 2} fill="#fffdf7" stroke={INK} strokeWidth={2.4} />
             {body.label && (
-              <text x={(body.x ?? 0) + body.width / 2} y={(body.y ?? 0) + 55} textAnchor="middle" fontSize={fitFont(body.label, body.width, 90)} fontWeight={600} fill="#334155">
+              <text x={(body.x ?? 0) + body.width / 2} y={(body.y ?? 0) + 55} textAnchor="middle" fontSize={fitFont(body.label, body.width, 66)} fontWeight={600} fill="#334155">
                 {body.label}
               </text>
             )}
             {body.sublabel && (
-              <text x={(body.x ?? 0) + body.width / 2} y={(body.y ?? 0) + body.height - 35} textAnchor="middle" fontSize={fitFont(body.sublabel ?? '', body.width, 80)} fill="#64748b">
+              <text x={(body.x ?? 0) + body.width / 2} y={(body.y ?? 0) + body.height - 35} textAnchor="middle" fontSize={fitFont(body.sublabel ?? "", body.width, 56)} fill="#64748b">
                 {body.sublabel}
               </text>
             )}
@@ -403,7 +438,7 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
       </g>
 
       {/* reference / value labels, always upright */}
-      <text x={bbox.x1} y={bbox.y1 - 26} fontSize={64} fontFamily="ui-sans-serif, system-ui" fontWeight={600} fill="#475569" stroke="#fff" strokeWidth={8} paintOrder="stroke">
+      <text x={bbox.x1} y={bbox.y1 - 34} fontSize={60} fontFamily="ui-sans-serif, system-ui" fontWeight={600} fill="#475569" stroke="#fff" strokeWidth={8} paintOrder="stroke">
         {part.ref}
         {part.label ? ` · ${part.label}` : ''}
       </text>

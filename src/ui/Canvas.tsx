@@ -12,8 +12,8 @@ import {
 import { buildNetlist, pointKey, type Netlist } from '../core/connectivity';
 import { bboxContains, bboxIntersects, distToSegment, orthoPath, pathLength, pointOnSegment, samePoint, simplifyPath, snapPoint } from '../core/geometry';
 import { attachedWireVertices, sheetBBox, translateItems } from '../core/edit';
-import { PAGE } from '../core/model';
-import { PartSymbol } from './PartSymbol';
+import { PAGE, worldToLocal } from '../core/model';
+import { PartSymbol, hexKeyAt } from './PartSymbol';
 import type { Bit } from '../core/values';
 import { t } from '../i18n';
 import { jogSegment, moveSegment, moveVertex } from '../core/wireEdit';
@@ -37,7 +37,7 @@ interface CanvasProps {
   onUpdateSheet: (fn: (draft: Sheet) => void, history?: boolean) => void;
   onBeginDrag: () => Project;
   onEndDrag: (snapshot: Project) => void;
-  onInteract: (partId: string, down: boolean) => void;
+  onInteract: (partId: string, down: boolean, value?: number) => void;
   onEditPart: (id: string) => void;
   onAddSignal: (netId: number) => void;
   onDeleteSelection: () => void;
@@ -554,7 +554,11 @@ export function Canvas(props: CanvasProps) {
       } else if (d.part) {
         const beh = defs.get(d.part.defId)?.behavior.kind;
         if (beh === 'switch' || beh === 'keyboard' || beh === 'pushbutton') {
-          if (beh !== 'pushbutton') onInteract(d.part.id, true);
+          if (beh === 'keyboard') {
+            const def = defs.get(d.part.defId)!;
+            const key = hexKeyAt(def, worldToLocal(d.part, toWorld(e.clientX, e.clientY)));
+            if (key != null) onInteract(d.part.id, true, key);
+          } else if (beh !== 'pushbutton') onInteract(d.part.id, true);
         }
       }
     }

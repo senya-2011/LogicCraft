@@ -360,7 +360,7 @@ export default function App() {
   }, []);
 
   const interact = useCallback(
-    (partId: string, down: boolean) => {
+    (partId: string, down: boolean, keyValue?: number) => {
       const part = sheet.parts.find((p) => p.id === partId);
       const def = part ? defs.get(part.defId) : undefined;
       if (!part || !def) return;
@@ -369,6 +369,7 @@ export default function App() {
       const out = def.pins.find((p) => p.dir === 'out')?.name ?? def.pins[0]?.name ?? 'OUT';
       let value = 0;
       if (kind === 'pushbutton') value = down ? 1 : 0;
+      else if (kind === 'keyboard' && keyValue !== undefined) value = keyValue & 0xf;
       else if (kind === 'keyboard') {
         let cur = 0;
         for (let i = 0; i < 4; i++) if (sim.display.pinValues?.get(`${part.id}.Q${i}`) === 1) cur |= 1 << i;
@@ -578,6 +579,8 @@ export default function App() {
         case 'sim.stop': sim.pause(); break;
         case 'sim.step': sim.step(); break;
         case 'sim.reset': sim.restart(); setSignalIds(new Set()); break;
+        case 'sim.faster': sim.setSpeed(Math.min(4, sim.speed * 2)); break;
+        case 'sim.slower': sim.setSpeed(Math.max(0.25, sim.speed / 2)); break;
         case 'sim.runStop': if (sim.status === 'running') sim.pause(); else sim.start(); break;
         default: notify(`Not implemented: ${id}`);
       }
