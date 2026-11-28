@@ -12,6 +12,7 @@
  */
 import {
   createEmptyProject,
+  localToWorld,
   nextRef,
   uid,
   type BodyDef,
@@ -23,7 +24,7 @@ import {
   type Project,
   type Wire,
 } from '../model';
-import { findDefByName } from '../parts/library';
+import { BUILTIN_DEFS, findDefByName } from '../parts/library';
 import { pointKey } from '../connectivity';
 
 export interface CctImportStats {
@@ -246,6 +247,26 @@ function chooseOrientation(inst: ParsedInstance, sym: ParsedSymbol, segments: Pa
   return { rotation: best.rotation, mirror: best.mirror };
 }
 
+/**
+ * If our built-in definition has the same pins as the LogicWorks symbol, only shifted by one constant
+ * offset, we can use the built-in artwork and model as they are and just shift the instance.
+ */
+function builtinFit(sym: ParsedSymbol, matched: PartDef | undefined): { def: PartDef; dx: number; dy: number } | null {
+  if (!matched || matched.pins.length !== sym.pins.length || matched.pins.length === 0) return null;
+  const byPos = <T extends { x: number; y: number }>(a: T[]) => [...a].sort((p, q) => p.x - q.x || p.y - q.y);
+  const a = byPos(sym.pins);
+  const b = byPos(matched.pins);
+  const dx = a[0].x - b[0].x;
+  const dy = a[0].y - b[0].y;
+  for (let i = 0; i < a.length; i++) {
+    if (Math.abs(a[i].x - b[i].x - dx) > 1 || Math.abs(a[i].y - b[i].y - dy) > 1) return null;
+    const bn = b[i].name.toLowerCase();
+    const an = a[i].name.toLowerCase();
+    if (a[i].dir !== b[i].dir && !(an === bn)) return null;
+  }
+  return { def: matched, dx, dy };
+}
+
 function inferBody(sym: ParsedSymbol, matched: PartDef | undefined): BodyDef {
   const xs = sym.pins.map((p) => p.x);
   const ys = sym.pins.map((p) => p.y);
@@ -415,6 +436,8 @@ export function importCct(data: ArrayBuffer | Uint8Array | string, fileName = '�
 
   const symMap = new Map(symbols.map((sym) => [sym.code, sym]));
   const defMap = new Map<string, PartDef>();
+  const offsets = new Map<string, { dx: number; dy: number }>();
+  const BUILTIN_IDS = new Set(BUILTIN_DEFS.map((d) => d.id));
   const sheet = project.sheets[0];
   sheet.name = /\.cct$/i.test(fileName) ? fileName : `${fileName}.cct`;
   const stats: CctImportStats = { symbols: symbols.length, parts: 0, wires: 0, skippedParts: 0, skippedSegments: 0 };
@@ -445,17 +468,33 @@ export function importCct(data: ArrayBuffer | Uint8Array | string, fileName = '�
         const cleaned = sym.name.replace(/\s+min\.?$/i, '').replace(/\s+wo\/.*$/i, '').replace(/\s+\(.*\)$/i, '');
         if (cleaned !== sym.name) matched = findDefByName(project, cleaned);
       }
-      def = makeDef(sym, project, matched);
-      project.customDefs.push(def);
+      const fit = builtinFit(sym, matched);
+      if (fit) {
+        def = fit.def;
+        offsets.set(inst.code, { dx: fit.dx, dy: fit.dy });
+        if (!project.customDefs.some((d) => d.id === def!.id) && !BUILTIN_IDS.has(def.id)) project.customDefs.push(def);
+      } else {
+        def = makeDef(sym, project, matched);
+        project.customDefs.push(def);
+      }
       defMap.set(inst.code, def);
       if (!matched) warnings.push(`Символ «${sym.name}» импортирован без модели поведения — он будет только рисоваться.`);
     }
     const orient = chooseOrientation(inst, sym, allSegments);
+    const off = offsets.get(inst.code);
+    let px = inst.x;
+    let py = inst.y;
+    if (off) {
+      // instance origin moves so every pin of the built-in symbol lands on the LogicWorks pin
+      const w = localToWorld({ x: 0, y: 0, rotation: orient.rotation, mirror: orient.mirror } as PartInstance, { x: off.dx, y: off.dy });
+      px += w.x;
+      py += w.y;
+    }
     const part: PartInstance = {
       id: uid('part'),
       defId: def.id,
-      x: inst.x,
-      y: inst.y,
+      x: px,
+      y: py,
       rotation: orient.rotation,
       mirror: orient.mirror,
       ref: nextRef(sheet, def.prefix),
