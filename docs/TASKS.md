@@ -1,55 +1,74 @@
 # Реестр задач (паритет с LogicWorks 4)
 
-Всё, что в приложении пока заглушка или реализовано не полностью, имеет номер `T-NNN`. Заглушки в интерфейсе показывают этот номер в диалоге «Not implemented yet», а в README есть таблица «Известные заглушки». Подробный анализ: `docs/PARITY.md`, структура меню оригинала: `docs/ORIGINAL_UI.md`.
+Всё, что в приложении заглушка или реализовано не полностью, имеет номер `T-NNN`. Заглушки в интерфейсе показывают номер в диалоге «Not implemented yet». В `README.md` есть таблица «Известные заглушки». Данные оригинала: `docs/ORIGINAL_UI.md` (меню), `docs/PARITY.md` (анализ), реверс `../reverse` (диалоги, команды, строки, форматы).
 
-Статус: `open` — не начато, `partial` — частично, `done` — готово.
+**Приоритеты:** `P0` — нужно для первого релиза v0.1 (сделано), `P1` — v0.2 (самое используемое в оригинале), `P2` — v0.3, `P3` — позже.
+**Статус:** `done`, `partial`, `open`, `won't` (сознательно не делаем).
+**Размер:** S — день, M — несколько дней, L — неделя и больше.
+
+## Релиз v0.1 (P0): закрыто
+
+| ID | Что | Статус |
+|----|-----|--------|
+| T-016 | Экспорт `.cct`. Проверено в живом LogicWorks 4: файл открывается, детали, цепи, имена на месте, пробы показывают значения, Timing видит сигналы. Чёрная заливка и жёлтые провода в окне LogicWorks не вина экспорта: тот же эффект получает и оригинальный `NAND.cct` после смены состояния окна LogicWorks в Parallels. Ограничение: поворот и отражение деталей не кодируются (T-041) | done |
+| T-017 | Модель симуляции. Сделано: триггеры, защёлки, регистры, счётчики и сдвиговые регистры стартуют в неизвестном состоянии (X), как в оригинале; счёт от X остаётся X; индикатор «Unstable» в строке состояния. Осталось: задержки по деталям, pull-up у open-collector, лимит событий (T-042) | partial |
+| T-006 | Clear Unknowns: переводит неизвестные состояния в 0 и досчитывает схему | done |
+| T-010 | Zap: стереть щелчком (меню и тулбар) | done |
+| T-015 | Второй тулбар сверен со строками оригинала. Осталась иконка 11 и поле счётчика (T-043) | partial |
+| T-022 | Undo для кликов по switch: не делаем, как в оригинале это состояние симуляции, а не правка схемы | won't |
+| T-025 | Строгий CSP в Tauri (`default-src 'self'`, без внешних источников) | done |
+
+## v0.2 (P1)
 
 | ID | Что | Где видно | Размер | Статус |
 |----|-----|-----------|--------|--------|
 | T-001 | Шины: Draw Bus, New Breakout, ширина проводов, разветвители | Edit → Draw Bus, Schematic → New Breakout | L | open |
-| T-002 | Иерархия: Push Into, Pop Up, Attach/Detach/Discard Sub-circuit, свои символы | Schematic → пункты подсхем | L | open |
-| T-003 | Несколько открытых документов (MDI), Cascade/Tile, список документов в Window | Window → Cascade, Tile | M | open |
 | T-004 | Рамка листа с зонами, Sheet Size, несколько листов | Schematic → Sheet Size | M | open |
-| T-005 | Simulation Params: задержки, единицы времени, лимиты | Simulation → Simulation Params | M | open |
-| T-006 | Clear Unknowns (сделано в упрощённом виде: симулятор не вводит X, поэтому действие только дорабатывает логику) | Simulation → Clear Unknowns | S | partial |
-| T-007 | Stick Signals (закрепить значения сигналов) | Simulation → Stick Signals | M | open |
-| T-008 | Import/Export/Print Timing и Timing Print Setup | Simulation → Import/Export/Print Timing | M | open |
-| T-009 | PROM/RAM/PLA Wizard | Simulation → PROM/RAM/PLA Wizard | L | open |
-| T-010 | Zap (стереть щелчком) | Edit → Zap, тулбар 2 | S | done |
-| T-011 | Magnify (лупа-инструмент) | View → Magnify | S | open |
-| T-012 | Справка онлайн, Technical Support (ссылки) | Help | S | open |
-| T-013 | Print Setup (параметры печати листа) | File → Print Setup | S | open |
-| T-014 | Add as Group в Timing | Simulation → Add as Group | S | open |
-| T-015 | Второй тулбар: назначение иконок сверено со строками оригинала (`strings.csv`): Add automatically, Add to timing, Zap, Signal probe, Run/Stop, Reset, Clear unknowns, Timing zoom ×3, Single step готовы; иконка 11 и ползунок скорости/счётчик (поле справа) уточнить | второй тулбар | S | partial |
-| T-016 | Экспорт `.cct`: проверено в живом LogicWorks 4 (файл `test2.cct` открывается, цепи на месте), но символы деталей рисуются чёрной заливкой, имена цепей зелёные на чёрном, провода жёлтые, не кодируются поворот и отражение | File → Export LogicWorks .cct | L | partial |
-| T-017 | Модель симуляции: X при старте, задержки по деталям, pull-up, индикатор неустойчивости, лимит событий | Симуляция | L | open |
-| T-018 | Покрытие моделей деталей: 7400DEVS (24 из 186), DISCRETE, SPICE, MAKEPLD, PSEUDO | Палитра | L | partial |
-| T-019 | Детекторы Glitch, Setup/Hold, Unknown | Simulation IO.clf | M | open |
-| T-020 | Тестовые векторы, курсоры в Timing | Timing | L | open |
-| T-021 | Недостающие диалоги: Get Info полный (атрибуты, позиция), Design Preferences полный | Schematic | M | partial |
-| T-022 | Undo для кликов по switch/клавишам | Правка | S | open |
+| T-018 | Покрытие моделей деталей: 7400DEVS (24 из 186), Simulation IO/Logic до конца, MAKEPLD, PSEUDO | Палитра | L | partial |
+| T-021 | Get Info полный (атрибуты, позиция), Design Preferences полный | Schematic | M | partial |
 | T-023 | Перевод на русский: названия деталей, динамические сообщения | RU | M | partial |
-| T-024 | Производительность: клонирование проекта на каждое изменение | Большие схемы | M | open |
-| T-025 | Строгий CSP в Tauri | Безопасность | S | open |
-| T-026 | Web-версия и остальные платформы | Платформы | L | open |
-
-## Источник истины для остальных задач
-
-Реверс оригинала лежит рядом с приложением: `../reverse/ui` (все 142 диалога, меню, 736 команд, 1503 строки с подсказками тулбаров: `dialogs.csv`, `menus.csv`, `commands.csv`, `strings.csv`, `rc/*.rc`), `../reverse/analysis` (форматы `.clf/.cct`, карта кода), `../reverse/decompiled` (18 205 функций). Все диалоги ниже реализуются по `dialogs/*.json` с точными подписями и размерами.
-
-| ID | Диалоги/функции оригинала | Модуль | Размер | Статус |
-|----|---------------------------|--------|--------|--------|
-| T-027 | Signal Info, Pin Information, Device info, Bus Info, Bus Pin Info, Add Signals to Bus, Information on Port Connector | Drawing.dwx | L | open |
-| T-028 | Device Orientation, Text Justification, Text Object Options, Picture Object Info, Text Tool Settings | Drawing.dwx | M | open |
-| T-029 | Design Preferences (полный), Print Scaling, Page Setup, Statistics for circuit | Drawing.dwx, System.dll | M | open |
-| T-030 | Sheet Size Wizard (6 шагов), Border Wizard, Customize Sheet Setup, Page Select, Circuit Pages, Import Sheet Info | Drawing.dwx | L | open |
-| T-031 | Hierarchy Wizard, Hierarchy Mode, Physical Hierarchy Mode, Device Naming and Packaging, Packaging Options, Name Tool, Signal Auto-Naming Options | Drawing.dwx | L | open |
-| T-032 | Define Attribute Fields, Attribute Values for…, Make Unique Type, Save Part Type to Library, Update from Library, Select Library, Select Part | Drawing.dwx | M | open |
-| T-033 | Export Wizard и Export Text Reports (netlist, BOM) | Drawing.dwx | L | open |
+| T-027 | Signal Info, Pin Information, Device info, Bus Info, Bus Pin Info, Add Signals to Bus, Port Connector | Drawing.dwx | L | open |
 | T-034 | Device/Pin Delay, Clock Parameters, Simulation Trigger Setup | Simulator.dwx | M | open |
+| T-005 | Simulation Params: задержки, единицы времени, лимиты | Simulation → Simulation Params | M | open |
 | T-035 | Timing: Signal Info, Find, Group Info, Timing Options | Timing.dwx | M | open |
-| T-036 | PLA/PROM/RAM Construction Wizard и синтезаторы | pla.dwx | L | open |
-| T-037 | Librarian: Parts List, Library Maintenance, Name Change, Duplicate Device, Close Library | Librarian.dwx | L | open |
-| T-038 | Редактор символов (DevEditor): Part Type, Pin List, Auto Create Symbol, Add Pins, Grid Settings, Line Width, Arc/Rounded Rectangle Properties, Save Part As | DevEditor.dwx | L | open |
-| T-039 | Контекстные меню оригинала (IDM_13002…13008: провода, сигналы, текст, pin info) | Drawing.dwx | M | open |
-| T-040 | Подсказки тулбаров из `strings.csv` (точные тексты) | Drawing.dwx | S | open |
+| T-003 | Несколько открытых документов (MDI), Cascade/Tile, список в Window | Window | M | open |
+| T-039 | Контекстные меню оригинала (IDM_13002…13008) | Drawing.dwx | M | open |
+| T-040 | Подсказки тулбаров из `strings.csv` (точные тексты) | тулбары | S | open |
+| T-042 | Симуляция: задержки по деталям, pull-up, лимит событий с предупреждением | Симуляция | M | open |
+| T-041 | Экспорт `.cct`: поворот и отражение деталей, детали без символа в `.clf` | File → Export | M | open |
+
+## v0.3 (P2)
+
+| ID | Что | Размер | Статус |
+|----|-----|--------|--------|
+| T-002 | Иерархия: Push Into, Pop Up, Attach/Detach/Discard Sub-circuit, свои символы | L | open |
+| T-007 | Stick Signals | M | open |
+| T-008 | Import/Export/Print Timing, Timing Print Setup | M | open |
+| T-014 | Add as Group в Timing | S | open |
+| T-020 | Тестовые векторы, курсоры в Timing | L | open |
+| T-024 | Производительность: не клонировать проект на каждое изменение | M | open |
+| T-028 | Device Orientation (диалог оригинала), Text Justification, Text Object Options | M | open |
+| T-029 | Design Preferences (полный), Print Scaling, Page Setup, Statistics | M | open |
+| T-030 | Sheet Size Wizard, Border Wizard, Customize Sheet Setup, Page Select, Circuit Pages | L | open |
+| T-032 | Define Attribute Fields, Attribute Values, Make Unique Type, Save/Update from Library | M | open |
+| T-033 | Export Wizard и Export Text Reports (netlist, BOM) | L | open |
+| T-011 | Magnify | S | open |
+| T-013 | Print Setup | S | open |
+| T-026 | Web-версия (фронт уже работает в браузере), затем Windows/Linux/планшеты | L | open |
+| T-043 | Иконка 11 второго тулбара и поле счётчика справа | S | open |
+
+## Позже (P3)
+
+| ID | Что | Размер | Статус |
+|----|-----|--------|--------|
+| T-009 | PROM/RAM/PLA Wizard | L | open |
+| T-019 | Детекторы Glitch, Setup/Hold, Unknown | M | open |
+| T-031 | Hierarchy Wizard и режимы, Device Naming/Packaging, Signal Auto-Naming | L | open |
+| T-036 | PLA/PROM/RAM синтезаторы | L | open |
+| T-037 | Librarian: Parts List, Library Maintenance | L | open |
+| T-038 | Редактор символов (DevEditor) | L | open |
+| T-012 | Справка онлайн, Technical Support (ссылки) | S | open |
+
+## Источник истины для диалогов
+
+`../reverse/ui/dialogs/*.json` (точные подписи, размеры, поля), `strings.csv` (подсказки), `menus.csv`, `commands.csv`, `../reverse/analysis/formats.md` (форматы файлов).

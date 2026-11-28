@@ -818,7 +818,7 @@ export default function App() {
           />
         )}
       </div>
-      {showStatus && <StatusBar message={statusMsg} cursor={cursor} zoom={view.zoom} time={sim.time} status={sim.status} sheetName={sheet.name} />}
+      {showStatus && <StatusBar message={statusMsg} cursor={cursor} zoom={view.zoom} time={sim.time} status={sim.status} sheetName={sheet.name} unstable={sim.unstable} />}
 
       {dialog?.kind === 'about' && (
         <ClassicDialog title={t("About LogicCraft")} onClose={() => setDialog(null)} buttons={<button className="win-btn" onClick={() => setDialog(null)}>{t('OK')}</button>}>

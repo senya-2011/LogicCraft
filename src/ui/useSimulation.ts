@@ -162,7 +162,7 @@ export function useSimulation(sheet: Sheet, defs: Map<string, PartDef>): SimApi 
   const clearUnknowns = useCallback(() => {
     const sim = simRef.current;
     if (!sim) return;
-    sim.settle();
+    sim.clearUnknowns();
     publish(sim);
   }, [publish]);
 

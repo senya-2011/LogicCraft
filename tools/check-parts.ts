@@ -98,7 +98,9 @@ function expect(label: string, got: unknown, exp: unknown) {
 
 { // D flip-flop
   const r = rig('D Flip Flop');
-  r.setMany({ 'S/': 1, 'R/': 1, D: 1 }); r.pulse('CLK');
+  r.setMany({ 'S/': 1, 'R/': 1, D: 1 });
+  expect('dff unknown before first clock', r.get('Q'), 2);
+  r.pulse('CLK');
   expect('dff load 1', r.get('Q'), 1); expect('dff Q/ inverted', r.get('Q/'), 0);
   r.set('D', 0); expect('dff holds without clock', r.get('Q'), 1);
   r.pulse('CLK'); expect('dff load 0', r.get('Q'), 0);
@@ -113,7 +115,8 @@ function expect(label: string, got: unknown, exp: unknown) {
 }
 { // T
   const r = rig('T Flip Flop');
-  r.setMany({ 'R/': 1, T: 1 }); r.pulse('CLK'); expect('t toggle 1', r.get('Q'), 1); r.pulse('CLK'); expect('t toggle 0', r.get('Q'), 0);
+  r.set('R/', 0); r.set('R/', 1); // unknown at start, like LogicWorks: reset first
+  r.set('T', 1); r.pulse('CLK'); expect('t toggle 1', r.get('Q'), 1); r.pulse('CLK'); expect('t toggle 0', r.get('Q'), 0);
   r.set('T', 0); r.pulse('CLK'); expect('t hold', r.get('Q'), 0);
 }
 { // latch
@@ -130,6 +133,7 @@ function expect(label: string, got: unknown, exp: unknown) {
 }
 { // counter
   const r = rig('Counter-4');
+  r.set('CLR', 0); r.set('CLR', 1);
   r.setMany({ CLR: 1, EN: 1, UP: 1, 'LD/': 1, D0: 0, D1: 0, D2: 0, D3: 0 });
   for (let i = 1; i <= 5; i++) { r.pulse('CLK'); expect(`counter up ${i}`, r.word('Q', 4), i); }
   r.set('UP', 0); r.pulse('CLK'); expect('counter down', r.word('Q', 4), 4);
@@ -229,6 +233,7 @@ quad('74_30', [[['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], 'Y']], (b) => 1 - b.re
 }
 { // shift register
   const r = rig('Shift Reg-4');
+  r.set('CLR', 0); r.set('CLR', 1);
   r.setMany({ CLR: 1, 'SH/LD': 1, SI: 1 });
   r.pulse('CLK'); expect('shift 1', r.word('Q', 4), 1);
   r.set('SI', 0); r.pulse('CLK'); expect('shift 2', r.word('Q', 4), 2);

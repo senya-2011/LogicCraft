@@ -38,6 +38,7 @@ const RU: Record<string, string> = {
   'Click the page to place text': 'Кликните по листу, чтобы поставить текст',
   'Wire: drag to a pin or click to add bends; double-click or Enter to finish': 'Провод: тяните к выводу или кликайте для изгибов; двойной клик или Enter — завершить',
   'Language': 'Язык',
+  'Unstable': 'Неустойчиво',
   'Add to timing automatically': 'Автодобавление в Timing', 'Add signals to timing': 'Добавить сигналы в Timing', 'Zap (delete)': 'Zap (удалить)', 'Signal probe': 'Пробник сигнала', 'Clear unknowns': 'Очистить неизвестные', 'Unknown values cleared where possible': 'Неизвестные значения очищены, где возможно', 'No signal there': 'Здесь нет сигнала',
   '&Import LogicWorks .cct...': '&Импорт .cct LogicWorks...', 'Export LogicWorks .cct...': 'Экспорт .cct LogicWorks...', '&Simulation Toolbar': '&Панель симуляции', 'Status &Bar': 'Строка &состояния', 'Sche&matic': 'С&хема', 'Si&mulation': 'Си&муляция',
   'Design &Preferences...': '&Настройки проекта...', 'Sheet Size...': 'Размер листа...', 'Single Step': 'Один шаг', 'Reset Simulation': 'Сбросить симуляцию', 'Clear Unknowns': 'Очистить неизвестные',

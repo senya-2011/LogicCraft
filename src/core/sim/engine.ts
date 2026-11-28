@@ -264,7 +264,7 @@ export class Simulator {
       case 'jkff':
       case 'tff': {
         if (initial) {
-          part.state.q = L0;
+          part.state.q = LX; // like LogicWorks: unknown until set, reset or clocked
           part.prevClock = read(b.clockPin ?? 'CLK');
         }
         let q = (part.state.q as Bit) ?? L0;
@@ -305,8 +305,8 @@ export class Simulator {
         break;
       }
       case 'latch': {
-        if (initial) part.state.q = L0;
-        let q = (part.state.q as Bit) ?? L0;
+        if (initial) part.state.q = LX;
+        let q = (part.state.q as Bit) ?? LX;
         const en = read(b.enablePin ?? 'EN');
         if (en === L1) q = read('D');
         else if (en === LX) q = LX;
@@ -318,7 +318,7 @@ export class Simulator {
       case 'reg': {
         const bits = b.bits ?? 4;
         if (initial) {
-          for (let i = 0; i < bits; i++) part.state[`q${i}`] = L0;
+          for (let i = 0; i < bits; i++) part.state[`q${i}`] = LX;
           part.prevClock = read(b.clockPin ?? 'CLK');
         }
         const clr = b.clearPin ? read(b.clearPin) : L1;
@@ -331,13 +331,13 @@ export class Simulator {
           }
           part.prevClock = clk;
         }
-        for (let i = 0; i < bits; i++) drive(`Q${i}`, (part.state[`q${i}`] as Bit) ?? L0);
+        for (let i = 0; i < bits; i++) drive(`Q${i}`, (part.state[`q${i}`] as Bit) ?? LX);
         break;
       }
       case 'counter': {
         const bits = b.bits ?? 4;
         if (initial) {
-          for (let i = 0; i < bits; i++) part.state[`q${i}`] = L0;
+          for (let i = 0; i < bits; i++) part.state[`q${i}`] = LX;
           part.prevClock = read(b.clockPin ?? 'CLK');
         }
         const clr = b.clearPin ? read(b.clearPin) : L1;
@@ -355,16 +355,21 @@ export class Simulator {
             } else if (en) {
               const upPin = def.pins.find((p) => p.name === 'UP');
               const up = upPin ? read('UP') !== L0 : true;
-              const cur = this.readStateNumber(part, bits);
-              const next = up ? (cur + 1) % (1 << bits) : (cur - 1 + (1 << bits)) % (1 << bits);
-              for (let i = 0; i < bits; i++) part.state[`q${i}`] = ((next >> i) & 1) as Bit;
+              const anyUnknown = Array.from({ length: bits }, (_, i) => part.state[`q${i}`]).some((v) => v !== L0 && v !== L1);
+              if (anyUnknown) {
+                for (let i = 0; i < bits; i++) part.state[`q${i}`] = LX; // counting from an unknown value stays unknown
+              } else {
+                const cur = this.readStateNumber(part, bits);
+                const next = up ? (cur + 1) % (1 << bits) : (cur - 1 + (1 << bits)) % (1 << bits);
+                for (let i = 0; i < bits; i++) part.state[`q${i}`] = ((next >> i) & 1) as Bit;
+              }
             }
           }
           part.prevClock = clk;
         }
-        for (let i = 0; i < bits; i++) drive(`Q${i}`, (part.state[`q${i}`] as Bit) ?? L0);
+        for (let i = 0; i < bits; i++) drive(`Q${i}`, (part.state[`q${i}`] as Bit) ?? LX);
         if (def.pins.some((p) => p.name === 'RCO')) {
-          const all = Array.from({ length: bits }, (_, i) => (part.state[`q${i}`] as Bit) ?? L0);
+          const all = Array.from({ length: bits }, (_, i) => (part.state[`q${i}`] as Bit) ?? LX);
           drive('RCO', reduceAnd(all));
         }
         break;
@@ -372,7 +377,7 @@ export class Simulator {
       case 'shift': {
         const bits = b.bits ?? 4;
         if (initial) {
-          for (let i = 0; i < bits; i++) part.state[`q${i}`] = L0;
+          for (let i = 0; i < bits; i++) part.state[`q${i}`] = LX;
           part.prevClock = read(b.clockPin ?? 'CLK');
         }
         const clr = b.clearPin ? read(b.clearPin) : L1;
@@ -384,7 +389,7 @@ export class Simulator {
             const shPin = def.pins.find((p) => p.name === 'SH/LD');
             const shift = shPin ? read('SH/LD') === L1 : true;
             if (shift) {
-              for (let i = bits - 1; i > 0; i--) part.state[`q${i}`] = (part.state[`q${i - 1}`] as Bit) ?? L0;
+              for (let i = bits - 1; i > 0; i--) part.state[`q${i}`] = (part.state[`q${i - 1}`] as Bit) ?? LX;
               part.state.q0 = read('SI');
             } else {
               for (let i = 0; i < bits; i++) if (def.pins.some((p) => p.name === `D${i}`)) part.state[`q${i}`] = read(`D${i}`);
@@ -392,7 +397,7 @@ export class Simulator {
           }
           part.prevClock = clk;
         }
-        for (let i = 0; i < bits; i++) drive(`Q${i}`, (part.state[`q${i}`] as Bit) ?? L0);
+        for (let i = 0; i < bits; i++) drive(`Q${i}`, (part.state[`q${i}`] as Bit) ?? LX);
         break;
       }
       case 'mux': {
@@ -554,6 +559,21 @@ export class Simulator {
       if (this.stopped) break;
     }
     this.time = Math.max(this.time, targetTime);
+  }
+
+  /** Clear unknown (X) stored values: flip-flops, latches, registers and counters resolve to 0. */
+  clearUnknowns(): void {
+    for (const part of this.parts.values()) {
+      let changed = false;
+      for (const k of Object.keys(part.state)) {
+        if (/^q\d*$/.test(k) && part.state[k] === LX) {
+          part.state[k] = L0;
+          changed = true;
+        }
+      }
+      if (changed) this.evaluate(part);
+    }
+    this.settle();
   }
 
   /** Propagate pending logic changes immediately without advancing visible time (live edit mode). */
@@ -817,7 +837,7 @@ export class Simulator {
         part.state.ck = clk;
       }
       for (let i = 0; i < bits; i++) drive(`Q${'ABCD'[i]}`, (part.state[`q${i}`] as Bit) ?? L0);
-      const all = Array.from({ length: bits }, (_, i) => (part.state[`q${i}`] as Bit) ?? L0);
+      const all = Array.from({ length: bits }, (_, i) => (part.state[`q${i}`] as Bit) ?? LX);
       drive('RCO', read('ENT') === L1 && reduceAnd(all) === L1 ? L1 : L0);
       return;
     }
@@ -846,7 +866,7 @@ export class Simulator {
         part.state.ck = clk;
       }
       for (let i = 0; i < bits; i++) drive(`Q${'ABCD'[i]}`, (part.state[`q${i}`] as Bit) ?? L0);
-      const all = Array.from({ length: bits }, (_, i) => (part.state[`q${i}`] as Bit) ?? L0);
+      const all = Array.from({ length: bits }, (_, i) => (part.state[`q${i}`] as Bit) ?? LX);
       const rco = decade ? all[3] === L1 && all[0] === L1 : reduceAnd(all) === L1;
       drive('RCO', read('ENT') === L1 && rco ? L1 : L0);
       return;

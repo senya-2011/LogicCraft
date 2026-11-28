@@ -101,7 +101,7 @@ public/catalog.json каталог LIBS для веб-сборки
 
 ## Известные заглушки и открытые задачи
 
-Цель — полный паритет с LogicWorks 4. Всё, что ещё не сделано, получило номер в [docs/TASKS.md](docs/TASKS.md). В интерфейсе такие пункты открывают диалог «Not implemented yet» с номером задачи. Структура меню оригинала снята с живого окна: [docs/ORIGINAL_UI.md](docs/ORIGINAL_UI.md); полный анализ различий: [docs/PARITY.md](docs/PARITY.md).
+Версия **0.1.0**. Цель — полный паритет с LogicWorks 4; приоритеты задач (P0 сделаны для v0.1, P1 — v0.2, P2 — v0.3, P3 — позже) в [docs/TASKS.md](docs/TASKS.md). Всё, что ещё не сделано, получило номер в [docs/TASKS.md](docs/TASKS.md). В интерфейсе такие пункты открывают диалог «Not implemented yet» с номером задачи. Структура меню оригинала снята с живого окна: [docs/ORIGINAL_UI.md](docs/ORIGINAL_UI.md); полный анализ различий: [docs/PARITY.md](docs/PARITY.md).
 
 | Где в программе | Задача |
 |---|---|
@@ -110,7 +110,6 @@ public/catalog.json каталог LIBS для веб-сборки
 | Window → Cascade, Tile (несколько документов) | T-003 |
 | Schematic → Sheet Size (рамка листа, листы) | T-004 |
 | Simulation → Simulation Params | T-005 |
-| Simulation → Clear Unknowns (упрощённо: симулятор не вводит X) | T-006 |
 | Simulation → Stick Signals | T-007 |
 | Simulation → Import / Export / Print Timing, Timing Print Setup | T-008 |
 | Simulation → PROM/RAM/PLA Wizard | T-009 |
@@ -119,6 +118,6 @@ public/catalog.json каталог LIBS для веб-сборки
 | File → Print Setup | T-013 |
 | Simulation → Add as Group | T-014 |
 | Иконка 11 второго тулбара и поле счётчика справа (назначение уточнить) | T-015 |
-| File → Export LogicWorks .cct (экспорт частично отличается от оригинала) | T-016 |
-| Модель симуляции, детали 7400DEVS/SPICE/DISCRETE, детекторы, тестовые векторы | T-017…T-020 |
+| File → Export LogicWorks .cct: не кодируются поворот и отражение деталей | T-041 |
+| Модель симуляции (задержки по деталям, pull-up), детали 7400DEVS/SPICE/DISCRETE, детекторы, тестовые векторы | T-017, T-018, T-019, T-020, T-042 |
 | Диалоги оригинала (info-диалоги, Orientation, Preferences, Sheet/Border/Hierarchy Wizards, атрибуты, Export Wizard, Delay/Clock Parameters, Timing Options, PLA wizards, Librarian, редактор символов), контекстные меню, точные подсказки тулбаров | T-027…T-040 |
