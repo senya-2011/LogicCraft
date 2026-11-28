@@ -113,12 +113,25 @@ export function buildMenus(): MenuDef[] {
       ],
     },
     {
+      label: '&Simulation',
+      entries: [
+        item('sim.run', '&Run'),
+        item('sim.stop', '&Pause'),
+        item('sim.step', '&Step'),
+        item('sim.reset', 'Re&set'),
+        sep,
+        item('sim.faster', '&Faster'),
+        item('sim.slower', 'S&lower'),
+        sep,
+        item('window.timing', '&Timing Window'),
+      ],
+    },
+    {
       label: '&Window',
       entries: [
         item('window.cascade', '&Cascade'),
         item('window.tile', '&Tile'),
         item('window.library', '&Parts Palette'),
-        item('window.timing', '&Timing Window'),
       ],
     },
     {
