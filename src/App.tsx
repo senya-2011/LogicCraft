@@ -373,9 +373,7 @@ export default function App() {
       if (kind === 'pushbutton') value = down ? 1 : 0;
       else if (kind === 'keyboard' && keyValue !== undefined) value = keyValue & 0xf;
       else if (kind === 'keyboard') {
-        let cur = 0;
-        for (let i = 0; i < 4; i++) if (sim.display.pinValues?.get(`${part.id}.Q${i}`) === 1) cur |= 1 << i;
-        value = (cur + 1) & 0xf;
+        value = ((parseInt(String(part.props.value ?? '0'), 16) || 0) + 1) & 0xf;
       } else {
         const cur = sim.display.pinValues?.get(`${part.id}.${out}`) === 1 ? 1 : 0;
         value = cur ? 0 : 1;

@@ -244,7 +244,9 @@ export class Simulator {
       }
       case 'keyboard': {
         const val = (parseInt(String(part.inst.props.value ?? '0'), 16) || 0) & 0xf;
-        for (let i = 0; i < 4; i++) drive(`Q${i}`, ((val >> i) & 1) as Bit);
+        // imported symbols may name their outputs differently: drive the output pins in order
+        const names = outs.length ? outs.map((p) => p.name) : ['Q0', 'Q1', 'Q2', 'Q3'];
+        names.slice(0, 4).forEach((n, i) => drive(n, ((val >> i) & 1) as Bit));
         break;
       }
       case 'probe': {

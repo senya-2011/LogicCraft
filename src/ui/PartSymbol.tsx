@@ -246,11 +246,7 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
   }
 
   if (def.behavior.kind === 'keyboard') {
-    let val = (parseInt(String(part.props.value ?? '0'), 16) || 0) & 0xf;
-    if (live) {
-      val = 0;
-      for (let i = 0; i < 4; i++) if (pinVal(pinValues, part.id, `Q${i}`) === 1) val |= 1 << i;
-    }
+    const val = (parseInt(String(part.props.value ?? '0'), 16) || 0) & 0xf;
     const g = hexKeyGeometry(bb);
     displayNodes.push(
       <g key="kbd">
