@@ -54,7 +54,7 @@ export function ClassicMenu({ menus, onAction, canUndo, canRedo, checks = {}, di
                   <button
                     key={(e as { id: string }).id}
                     className="menu-item"
-                    disabled={disabled((e as { id: string }).id)}
+                    disabled={disabled((e as { id: string }).id) || !!(e as { disabled?: boolean }).disabled}
                     onClick={() => {
                       setOpen(null);
                       onAction((e as { id: string }).id);

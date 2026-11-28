@@ -161,3 +161,70 @@ export async function confirmDiscard(message: string): Promise<boolean> {
   }
   return window.confirm(message);
 }
+
+
+/** Several files at once (native: multi-select dialog; web: multiple file input). */
+export async function openManyFiles(): Promise<OpenedFile[]> {
+  if (isTauri) {
+    const selected = await openDialog({
+      multiple: true,
+      directory: false,
+      filters: [{ name: 'LogicCraft schematic', extensions: EXT_ALL }],
+    });
+    if (!selected) return [];
+    const paths = Array.isArray(selected) ? selected : [selected];
+    return await Promise.all(paths.map((p) => readFileAt(p)));
+  }
+  return await new Promise<OpenedFile[]>((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.multiple = true;
+    input.accept = '.cct,.lwlab,.json';
+    input.onchange = async () => {
+      const files = Array.from(input.files ?? []);
+      resolve(await Promise.all(files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))));
+    };
+    input.click();
+  });
+}
+
+export async function readFileAt(path: string): Promise<OpenedFile> {
+  const bytes = await invoke<number[]>('read_binary_file', { path });
+  return { path, name: path.split(/[\\/]/).pop() ?? 'file', bytes: new Uint8Array(bytes) };
+}
+
+export interface RecentFile {
+  path: string;
+  name: string;
+}
+const RECENT_KEY = 'logiccraft.recent';
+
+export function getRecent(): RecentFile[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]');
+    return Array.isArray(v) ? v.filter((r) => r && typeof r.path === 'string').slice(0, 10) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function addRecent(path: string): RecentFile[] {
+  const name = path.split(/[\\/]/).pop() ?? path;
+  const list = [{ path, name }, ...getRecent().filter((r) => r.path !== path)].slice(0, 10);
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+  } catch {
+    /* ignore */
+  }
+  return list;
+}
+
+export function removeRecent(path: string): RecentFile[] {
+  const list = getRecent().filter((r) => r.path !== path);
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+  } catch {
+    /* ignore */
+  }
+  return list;
+}

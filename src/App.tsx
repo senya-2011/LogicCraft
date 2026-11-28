@@ -27,6 +27,7 @@ import { partBBox } from './core/model';
 import { Canvas } from './ui/Canvas';
 import { ClassicMenu } from './ui/ClassicMenu';
 import { buildMenus } from './ui/menuData';
+import type { DocSnapshot } from './ui/useDocument';
 import { Toolbars } from './ui/Toolbars';
 import { LibraryPanel, type PendingPart } from './ui/LibraryPanel';
 import { TimingPanel } from './ui/TimingPanel';
@@ -43,6 +44,13 @@ import {
   loadSampleCct,
   loadLwSymbolDb,
   saveBytesAs,
+  openManyFiles,
+  readFileAt,
+  getRecent,
+  addRecent,
+  removeRecent,
+  type OpenedFile,
+  type RecentFile,
   saveTextAs,
   type Catalog,
 } from './platform';
@@ -109,6 +117,8 @@ export default function App() {
   const [dialog, setDialog] = useState<DialogState>(null);
   const [statusMsg, setStatusMsg] = useState('Ready');
   const [projectPath, setProjectPath] = useState<string | null>(null);
+  const projectPathRef = useRef<string | null>(null);
+  projectPathRef.current = projectPath;
   const [clipboard, setClipboard] = useState<Clipboard | null>(null);
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
   const autoSignals = useRef(false);
@@ -117,7 +127,15 @@ export default function App() {
   const netlist = useMemo(() => buildNetlist(sheet, defs), [sheet, defs]);
   useLang();
   const sim = useSimulation(sheet, defs);
-  const menus = useMemo(() => buildMenus(), []);
+  const [recent, setRecent] = useState<RecentFile[]>(() => getRecent());
+  const docsRef = useRef<{ id: string; path: string | null; state: DocSnapshot | null }[]>([{ id: 'd0', path: null, state: null }]);
+  const activeDocRef = useRef('d0');
+  const docSeq = useRef(0);
+  const [docsTick, setDocsTick] = useState(0);
+  const docNames = docsRef.current.map((d) => ({ id: d.id, name: d.id === activeDocRef.current ? project.name : d.state?.present.name ?? 'Circuit.cct' }));
+  const docNamesKey = docNames.map((d) => `${d.id}:${d.name}`).join('|');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const menus = useMemo(() => buildMenus(recent, docNames), [recent, docNamesKey, docsTick]);
   const shortcutMap = useMemo(() => {
     const m = new Map<string, string>();
     for (const menu of menus) for (const en of menu.entries) if ('id' in en && en.shortcut) m.set(en.shortcut.toUpperCase().replace('CTRL+SHIFT+', 'Ctrl+Shift+').replace(/^CTRL\+/, 'Ctrl+'), en.id);
@@ -410,69 +428,154 @@ export default function App() {
     [doc.dirty],
   );
 
+  /** keep the current document's state aside so another one can take the window */
+  const stashCurrent = useCallback(() => {
+    const e = docsRef.current.find((d) => d.id === activeDocRef.current);
+    if (e) {
+      e.state = doc.snapshot();
+      e.path = projectPathRef.current;
+    }
+  }, [doc]);
+
+  /** show a freshly loaded project: reuse the window if it is an untouched empty document, else open a new document */
+  const showProject = useCallback(
+    (p: Project, path: string | null, fit?: { x1: number; y1: number; x2: number; y2: number }) => {
+      const pristine = docsRef.current.length === 1 && !doc.dirty && !projectPathRef.current && sheet.parts.length === 0 && sheet.wires.length === 0;
+      if (!pristine) {
+        stashCurrent();
+        const id = `d${++docSeq.current}`;
+        docsRef.current.push({ id, path, state: null });
+        activeDocRef.current = id;
+      }
+      doc.reset(p);
+      setSheetIdx(0);
+      setSelection(new Set());
+      setProjectPath(path);
+      projectPathRef.current = path;
+      setPending(null);
+      if (fit) {
+        setFitBox({ x1: fit.x1 - 200, y1: fit.y1 - 200, x2: fit.x2 + 200, y2: fit.y2 + 200 });
+        setFitRequest((n) => n + 1);
+      } else fitPage();
+      setDocsTick((n) => n + 1);
+    },
+    [doc, sheet, stashCurrent, fitPage],
+  );
+
   const newProject = useCallback(async () => {
-    if (!(await discardOk())) return;
+    stashCurrent();
+    const id = `d${++docSeq.current}`;
+    docsRef.current.push({ id, path: null, state: null });
+    activeDocRef.current = id;
     doc.reset(createEmptyProject('Circuit.cct'));
     setSheetIdx(0);
     setSelection(new Set());
     setProjectPath(null);
+    projectPathRef.current = null;
     setPending(null);
     fitPage();
-  }, [doc, fitPage, discardOk]);
+    setDocsTick((n) => n + 1);
+  }, [doc, fitPage, stashCurrent]);
+
+  const switchDoc = useCallback(
+    (id: string) => {
+      if (id === activeDocRef.current) return;
+      const target = docsRef.current.find((d) => d.id === id);
+      if (!target?.state) return;
+      stashCurrent();
+      activeDocRef.current = id;
+      doc.load(target.state);
+      setProjectPath(target.path);
+      projectPathRef.current = target.path;
+      setSheetIdx(0);
+      setSelection(new Set());
+      setPending(null);
+      setDocsTick((n) => n + 1);
+    },
+    [doc, stashCurrent],
+  );
+
+  const closeDoc = useCallback(async () => {
+    if (doc.dirty && !(await confirmDiscard(t('Discard unsaved changes?')))) return;
+    const list = docsRef.current;
+    const idx = list.findIndex((d) => d.id === activeDocRef.current);
+    list.splice(idx, 1);
+    const next = list[Math.min(idx, list.length - 1)];
+    if (next?.state) {
+      activeDocRef.current = next.id;
+      doc.load(next.state);
+      setProjectPath(next.path);
+      projectPathRef.current = next.path;
+    } else {
+      const id = `d${++docSeq.current}`;
+      list.push({ id, path: null, state: null });
+      activeDocRef.current = id;
+      doc.reset(createEmptyProject('Circuit.cct'));
+      setProjectPath(null);
+      projectPathRef.current = null;
+    }
+    setSheetIdx(0);
+    setSelection(new Set());
+    setPending(null);
+    setDocsTick((n) => n + 1);
+  }, [doc]);
+
+  /** open one file (.cct is imported, .lwlab/.json are native projects) */
+  const openLoadedFile = useCallback(
+    (f: OpenedFile, announce: boolean) => {
+      if (f.name.toLowerCase().endsWith('.cct')) {
+        const r = importCct(f.bytes, f.name);
+        showProject(r.project, null, r.bounds);
+        if (announce) setDialog({ kind: 'message', title: 'Import LogicCraft', lines: [`${f.name}: ${r.stats.parts} parts, ${r.stats.wires} wires, ${r.stats.skippedParts} skipped.`, ...r.warnings] });
+        else if (r.warnings.length) notify(`${f.name}: ${r.warnings.length} warning(s)`);
+      } else {
+        const p = parseProject(new TextDecoder('utf-8').decode(f.bytes));
+        showProject(p, f.path ?? null);
+        notify(`Opened ${f.name}`);
+      }
+      if (f.path) setRecent(addRecent(f.path));
+    },
+    [showProject, notify],
+  );
 
   const importFile = useCallback(async () => {
     try {
       const f = await openImportCct();
       if (!f) return;
-      if (!(await discardOk())) return;
-      const r = importCct(f.bytes, f.name);
-      doc.replace(r.project, false);
-      setSheetIdx(0);
-      setSelection(new Set());
-      setProjectPath(null);
-      setFitBox({ x1: r.bounds.x1 - 200, y1: r.bounds.y1 - 200, x2: r.bounds.x2 + 200, y2: r.bounds.y2 + 200 });
-      setFitRequest((n) => n + 1);
-      setDialog({
-        kind: 'message',
-        title: 'Import LogicCraft',
-        lines: [
-          `${f.name}: ${r.stats.parts} parts, ${r.stats.wires} wires, ${r.stats.skippedParts} skipped.`,
-          ...r.warnings,
-        ],
-      });
+      openLoadedFile(f, true);
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Import failed', true);
     }
-  }, [doc, notify]);
+  }, [openLoadedFile, notify]);
 
   const openFile = useCallback(async () => {
     try {
-      const f = await openAnyFile();
-      if (!f) return;
-      if (!(await discardOk())) return;
-      if (f.name.toLowerCase().endsWith('.cct')) {
-        const r = importCct(f.bytes, f.name);
-        doc.replace(r.project, false);
-        setSheetIdx(0);
-        setSelection(new Set());
-        setProjectPath(null);
-        setFitBox({ x1: r.bounds.x1 - 200, y1: r.bounds.y1 - 200, x2: r.bounds.x2 + 200, y2: r.bounds.y2 + 200 });
-        setFitRequest((n) => n + 1);
-        setDialog({ kind: 'message', title: 'Import LogicCraft', lines: [`${f.name}: ${r.stats.parts} parts, ${r.stats.wires} wires.`, ...r.warnings] });
-        return;
-      }
-      const text = new TextDecoder('utf-8').decode(f.bytes);
-      const p = parseProject(text);
-      doc.reset(p);
-      setSheetIdx(0);
-      setSelection(new Set());
-      setProjectPath(f.path ?? null);
-      fitPage();
-      notify(`Opened ${f.name}`);
+      const files = await openManyFiles();
+      files.forEach((f, i) => {
+        try {
+          openLoadedFile(f, files.length === 1 && i === 0);
+        } catch (e) {
+          notify(`${f.name}: ${e instanceof Error ? e.message : 'Open failed'}`, true);
+        }
+      });
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Open failed', true);
     }
-  }, [doc, notify, fitPage, discardOk]);
+  }, [openLoadedFile, notify]);
+
+  const openRecent = useCallback(
+    async (i: number) => {
+      const r = recent[i];
+      if (!r) return;
+      try {
+        openLoadedFile(await readFileAt(r.path), false);
+      } catch (e) {
+        setRecent(removeRecent(r.path));
+        notify(`${r.name}: ${e instanceof Error ? e.message : 'cannot open'}`, true);
+      }
+    },
+    [recent, openLoadedFile, notify],
+  );
 
   const saveAs = useCallback(async () => {
     try {
@@ -553,10 +656,22 @@ export default function App() {
         case 'file.new': void newProject(); break;
         case 'file.open': void openFile(); break;
         case 'file.importCct': void importFile(); break;
-        case 'file.close': void newProject(); break;
+        case 'file.close': void closeDoc(); break;
         case 'file.save': void save(); break;
         case 'file.saveAs': void saveAs(); break;
-        case 'file.revert': void openFile(); break;
+        case 'file.revert': {
+          const p = projectPathRef.current;
+          if (!p) { notify('Nothing to revert: the document has not been saved.'); break; }
+          void (async () => {
+            if (doc.dirty && !(await confirmDiscard(t('Discard unsaved changes?')))) return;
+            try {
+              const f = await readFileAt(p);
+              doc.reset(parseProject(new TextDecoder('utf-8').decode(f.bytes)));
+              setSelection(new Set());
+            } catch (e) { notify(e instanceof Error ? e.message : 'Revert failed', true); }
+          })();
+          break;
+        }
         case 'file.exportSvg': void exportSvg(); break;
         case 'file.exportPng': void exportPng(); break;
         case 'file.exportCct': void exportCctFile(); break;
@@ -564,7 +679,6 @@ export default function App() {
           try { printSheet(project, sheet, defs); } catch (e) { notify(e instanceof Error ? e.message : 'Print failed', true); }
           break;
         case 'file.printSetup': setDialog({ kind: 'message', title: 'Print Setup', lines: ['Use the system print dialog from File > Print.'] }); break;
-        case 'file.recent': setDialog({ kind: 'message', title: 'Recent File', lines: ['No recent files.'] }); break;
         case 'file.exit': if (isTauri) import('@tauri-apps/api/window').then(({ getCurrentWindow }) => getCurrentWindow().close()); break;
         case 'file.libraries': setDialog({ kind: 'libraries' }); break;
         case 'edit.undo': if (!editBlocked()) doc.undo(); break;
@@ -581,7 +695,6 @@ export default function App() {
         case 'view.simToolbar': setShowSimBar((v) => !v); break;
         case 'view.statusbar': setShowStatus((v) => !v); break;
         case 'sim.addAuto': setAutoAdd((v) => !v); break;
-        case 'window.current': break;
         case 'schematic.orientation': setDialog({ kind: 'orientation' }); break;
         case 'schematic.goto': {
           const picked = sheet.parts.filter((p) => selection.has(p.id));
@@ -653,13 +766,15 @@ export default function App() {
         case 'sim.slower': sim.setSpeed(Math.max(0.25, sim.speed / 2)); break;
         case 'sim.runStop': if (sim.status === 'running') sim.halt(); else sim.start(); break;
         default:
-          if (id.startsWith('stub:')) {
+          if (id.startsWith('file.recent.')) void openRecent(Number(id.slice('file.recent.'.length)));
+          else if (id.startsWith('window.doc.')) switchDoc(id.slice('window.doc.'.length));
+          else if (id.startsWith('stub:')) {
             const [, task, label] = id.split(':');
             setDialog({ kind: 'message', title: label || 'Not implemented', lines: ['Not implemented yet (see docs/TASKS.md).', `Task ${task}`] });
           } else notify(`Not implemented: ${id}`);
       }
     },
-    [newProject, openFile, importFile, save, saveAs, exportSvg, exportPng, exportCctFile, notify, doc, project, sheet, defs, copySelection, deleteSelection, pasteClipboard, duplicateSelection, selectAll, fitContent, updateProject, sim],
+    [newProject, openFile, importFile, save, saveAs, exportSvg, exportPng, exportCctFile, notify, doc, project, sheet, defs, copySelection, deleteSelection, pasteClipboard, duplicateSelection, selectAll, fitContent, updateProject, sim, closeDoc, openRecent, switchDoc],
   );
 
   const onTool = useCallback((t: Tool) => {
@@ -719,7 +834,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <ClassicMenu menus={menus} onAction={handleAction} canUndo={menuStates.canUndo} canRedo={menuStates.canRedo} disabledIds={new Set([...(sim.status === 'running' ? ['sim.step'] : []), ...menuDisabled])} checks={{ 'options.lang.en': getLang() === 'en', 'options.lang.ru': getLang() === 'ru', 'options.grid': project.settings.showGrid, 'options.pinNames': project.settings.showPinNames, 'options.levelColors': levelColors, 'view.drawToolbar': showDrawBar, 'view.simToolbar': showSimBar, 'view.statusbar': showStatus, 'window.timing': timingOpen, 'window.library': showLibrary, 'sim.runStop': sim.status === 'running', 'sim.addAuto': autoAdd, 'window.current': true }} />
+      <ClassicMenu menus={menus} onAction={handleAction} canUndo={menuStates.canUndo} canRedo={menuStates.canRedo} disabledIds={new Set([...(sim.status === 'running' ? ['sim.step'] : []), ...menuDisabled])} checks={{ 'options.lang.en': getLang() === 'en', 'options.lang.ru': getLang() === 'ru', 'options.grid': project.settings.showGrid, 'options.pinNames': project.settings.showPinNames, 'options.levelColors': levelColors, 'view.drawToolbar': showDrawBar, 'view.simToolbar': showSimBar, 'view.statusbar': showStatus, 'window.timing': timingOpen, 'window.library': showLibrary, 'sim.runStop': sim.status === 'running', 'sim.addAuto': autoAdd, [`window.doc.${activeDocRef.current}`]: true }} />
       <Toolbars tool={tool} onTool={onTool} onAction={handleAction} timeNs={sim.time} running={sim.status === 'running'} paused={sim.status === 'paused'} speed={sim.speed} onSpeed={sim.setSpeed} autoAdd={autoAdd} showDraw={showDrawBar} showSim={showSimBar} />
       <div className="main">
         <div className="workspace-col">

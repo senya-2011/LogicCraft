@@ -26,7 +26,16 @@ function stub(task: string, label: string, shortcut?: string): MenuAction {
   return { id: `stub:${task}:${label.replace(/&|\.\.\./g, '')}`, label, shortcut, stub: task };
 }
 
-export function buildMenus(): MenuDef[] {
+export interface RecentItem {
+  path: string;
+  name: string;
+}
+export interface DocItem {
+  id: string;
+  name: string;
+}
+
+export function buildMenus(recent: RecentItem[] = [], docs: DocItem[] = []): MenuDef[] {
   return [
     {
       label: '&File',
@@ -46,7 +55,9 @@ export function buildMenus(): MenuDef[] {
         item('file.print', '&Print...', 'Ctrl+P'),
         stub('T-013', 'P&rint Setup...'),
         sep,
-        item('file.recent', 'Recent File'),
+        ...(recent.length
+          ? recent.map((r, i) => item(`file.recent.${i}`, `${i + 1}  ${r.name}`))
+          : [{ id: 'file.recent.none', label: 'Recent Files', disabled: true } as MenuAction]),
         sep,
         item('file.exit', 'E&xit', 'Alt+F4'),
       ],
@@ -143,7 +154,7 @@ export function buildMenus(): MenuDef[] {
         item('window.library', '&Parts Palette'),
         item('window.timing', '&Timing Window'),
         sep,
-        item('window.current', '1 Circuit'),
+        ...docs.map((d, i) => item(`window.doc.${d.id}`, `${i + 1}  ${d.name}`)),
       ],
     },
     {
