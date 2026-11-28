@@ -54,6 +54,7 @@ export function pinKey(partId: string, pinName: string): string {
 }
 
 interface WireInfo {
+  net?: string;
   id: string;
   points: Point[];
   netName?: string;
@@ -62,8 +63,10 @@ interface WireInfo {
 export function buildNetlist(sheet: Sheet, defs: Map<string, PartDef>): Netlist {
   const uf = new UnionFind();
   const points = new Map<string, Point>();
-  const addPoint = (p: Point): string => {
-    const k = pointKey(p);
+  const pointNet = new Map<string, string | undefined>();
+  const addPoint = (p: Point, ns?: string): string => {
+    const k = ns ? `${ns}#${pointKey(p)}` : pointKey(p);
+    pointNet.set(k, ns);
     if (!points.has(k)) points.set(k, { x: p.x, y: p.y });
     uf.find(k);
     return k;
@@ -71,17 +74,17 @@ export function buildNetlist(sheet: Sheet, defs: Map<string, PartDef>): Netlist 
 
   const wires: WireInfo[] = sheet.wires
     .filter((w) => w.points.length >= 2)
-    .map((w) => ({ id: w.id, points: w.points.map((p) => ({ x: p.x, y: p.y })), netName: w.netName }));
+    .map((w) => ({ id: w.id, net: w.net, points: w.points.map((p) => ({ x: p.x, y: p.y })), netName: w.netName }));
 
-  const segs: { a: Point; b: Point; wireId: string; index: number; ka: string; kb: string }[] = [];
+  const segs: { a: Point; b: Point; wireId: string; index: number; ka: string; kb: string; net?: string }[] = [];
   for (const w of wires) {
     for (let i = 0; i + 1 < w.points.length; i++) {
       const a = w.points[i];
       const b = w.points[i + 1];
-      const ka = addPoint(a);
-      const kb = addPoint(b);
+      const ka = addPoint(a, w.net);
+      const kb = addPoint(b, w.net);
       uf.union(ka, kb);
-      segs.push({ a, b, wireId: w.id, index: i, ka, kb });
+      segs.push({ a, b, wireId: w.id, index: i, ka, kb, net: w.net });
     }
   }
 
@@ -107,6 +110,8 @@ export function buildNetlist(sheet: Sheet, defs: Map<string, PartDef>): Netlist 
   for (const [k, p] of points) {
     for (const s of segs) {
       if (pointsEqual(p, s.a) || pointsEqual(p, s.b)) continue;
+      const pn = pointNet.get(k);
+      if (pn !== undefined && s.net !== undefined && pn !== s.net) continue; // different imported nets do not touch
       if (pointOnSegment(p, s.a, s.b, 0.8)) uf.union(k, s.ka);
     }
   }
@@ -147,7 +152,7 @@ export function buildNetlist(sheet: Sheet, defs: Map<string, PartDef>): Netlist 
   }
 
   for (const w of wires) {
-    const root = uf.find(pointKey(w.points[0]));
+    const root = uf.find(w.net ? `${w.net}#${pointKey(w.points[0])}` : pointKey(w.points[0]));
     const net = ensureNet(root);
     if (!net.wires.includes(w.id)) net.wires.push(w.id);
     for (const p of w.points) {

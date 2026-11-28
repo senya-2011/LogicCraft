@@ -318,7 +318,8 @@ export class Simulator {
       case 'reg': {
         const bits = b.bits ?? 4;
         if (initial) {
-          for (let i = 0; i < bits; i++) part.state[`q${i}`] = LX;
+          // counters/registers start at 0 (the original NAND.cct counter runs without a reset)
+          for (let i = 0; i < bits; i++) part.state[`q${i}`] = L0;
           part.prevClock = read(b.clockPin ?? 'CLK');
         }
         const clr = b.clearPin ? read(b.clearPin) : L1;
@@ -337,7 +338,8 @@ export class Simulator {
       case 'counter': {
         const bits = b.bits ?? 4;
         if (initial) {
-          for (let i = 0; i < bits; i++) part.state[`q${i}`] = LX;
+          // counters/registers start at 0 (the original NAND.cct counter runs without a reset)
+          for (let i = 0; i < bits; i++) part.state[`q${i}`] = L0;
           part.prevClock = read(b.clockPin ?? 'CLK');
         }
         const clr = b.clearPin ? read(b.clearPin) : L1;
@@ -377,7 +379,8 @@ export class Simulator {
       case 'shift': {
         const bits = b.bits ?? 4;
         if (initial) {
-          for (let i = 0; i < bits; i++) part.state[`q${i}`] = LX;
+          // counters/registers start at 0 (the original NAND.cct counter runs without a reset)
+          for (let i = 0; i < bits; i++) part.state[`q${i}`] = L0;
           part.prevClock = read(b.clockPin ?? 'CLK');
         }
         const clr = b.clearPin ? read(b.clearPin) : L1;

@@ -167,6 +167,8 @@ export interface Wire {
   points: Point[];
   /** net name displayed on the wire */
   netName?: string;
+  /** id of the net this wire belonged to in an imported file: wires of different imported nets never connect by geometry alone */
+  net?: string;
   /** bus width; 1 or undefined = scalar */
   width?: number;
   color?: string;

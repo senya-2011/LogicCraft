@@ -509,14 +509,16 @@ export function importCct(data: ArrayBuffer | Uint8Array | string, fileName = 'Ð
     note(inst.x + 700, inst.y + 700);
   }
 
+  let netIndex = 0;
   for (const net of nets) {
+    netIndex++;
     const paths = mergeSegments(net.segments);
     const seen = new Set<string>();
     for (const pts of paths) {
       const key = pts.map((p) => pointKey(p)).join('|');
       if (seen.has(key)) continue;
       seen.add(key);
-      const wire: Wire = { id: uid('wire'), points: pts, netName: net.name || undefined };
+      const wire: Wire = { id: uid('wire'), points: pts, netName: net.name || undefined, net: `cct${netIndex}` };
       sheet.wires.push(wire);
       stats.wires++;
       for (const p of pts) note(p.x, p.y);
