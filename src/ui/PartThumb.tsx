@@ -27,11 +27,14 @@ export function PartThumb({ def, width = 66, height = 44 }: { def: PartDef; widt
     y2 = Math.max(b.height, ...def.pins.map((p) => p.y));
   }
   const pad = 20;
-  const vb = `${x1 - pad} ${y1 - pad} ${Math.max(1, x2 - x1 + pad * 2)} ${Math.max(1, y2 - y1 + pad * 2)}`;
+  const vbW = Math.max(1, x2 - x1 + pad * 2);
+  const vbH = Math.max(1, y2 - y1 + pad * 2);
+  const vb = `${x1 - pad} ${y1 - pad} ${vbW} ${vbH}`;
+  const scale = Math.min(width / vbW, height / vbH);
   const part = { id: 'thumb', defId: def.id, x: 0, y: 0, rotation: 0 as const, mirror: false, ref: '', props: { ...(def.defaults ?? {}) } };
   return (
     <svg className="thumb-sym" width={width} height={height} viewBox={vb} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-      <PartSymbol part={part} def={def} pinValues={null} showPinNames={false} selected={false} zoom={1} />
+      <PartSymbol part={part} def={def} pinValues={null} showPinNames={false} selected={false} zoom={scale} />
     </svg>
   );
 }

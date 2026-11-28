@@ -7,6 +7,8 @@ import { Icon } from './Icon';
 
 interface Props {
   height?: number;
+  winNs?: number;
+  onWinNs?: (v: number | ((w: number) => number)) => void;
   open: boolean;
   onToggle: () => void;
   traces: Map<number, Trace>;
@@ -53,7 +55,9 @@ function yFor(v: Bit, row: number): number {
 }
 
 export function TimingPanel(props: Props) {
-  const [winNs, setWinNs] = useState(2e9);
+  const [localWin, setLocalWin] = useState(2e9);
+  const winNs = props.winNs ?? localWin;
+  const setWinNs = props.onWinNs ?? setLocalWin;
   const zoomTime = (f: number) => setWinNs((w) => Math.min(3600e9, Math.max(1e3, w * f)));
   const [wrapRef, width] = useWidth(props.open);
   const listRef = useRef<HTMLDivElement>(null);

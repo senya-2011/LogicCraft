@@ -95,6 +95,8 @@ export default function App() {
   const [signalIds, setSignalIds] = useState<Set<number>>(new Set());
   const [timingOpen, setTimingOpen] = useState(true);
   const [timingH, setTimingH] = useState(168);
+  const [timingWin, setTimingWin] = useState(2e9);
+  const zoomTiming = useCallback((f: number) => setTimingWin((w) => Math.min(3600e9, Math.max(1e3, w * f))), []);
   const [levelColors, setLevelColors] = useState(false);
   const [showLibrary, setShowLibrary] = useState(true);
   const [dialog, setDialog] = useState<DialogState>(null);
@@ -271,9 +273,21 @@ export default function App() {
   const pasteClipboard = useCallback(() => {
     if (!clipboard) return;
     let ids = new Set<string>();
-    updateSheet((d) => { ids = pasteItems(d, clipboard, 20, 20, defs); });
+    // drop the copied items so their top-left corner lands on the mouse cursor (grid snapped)
+    let dx = 20;
+    let dy = 20;
+    if (cursor) {
+      const xs = [...clipboard.parts.map((p) => p.x), ...clipboard.wires.flatMap((w) => w.points.map((q) => q.x)), ...clipboard.labels.map((l) => l.x)];
+      const ys = [...clipboard.parts.map((p) => p.y), ...clipboard.wires.flatMap((w) => w.points.map((q) => q.y)), ...clipboard.labels.map((l) => l.y)];
+      if (xs.length) {
+        const g = project.settings.grid || 10;
+        dx = Math.round((cursor.x - Math.min(...xs)) / g) * g;
+        dy = Math.round((cursor.y - Math.min(...ys)) / g) * g;
+      }
+    }
+    updateSheet((d) => { ids = pasteItems(d, clipboard, dx, dy, defs); });
     setSelection(ids);
-  }, [clipboard, updateSheet, defs]);
+  }, [clipboard, updateSheet, defs, cursor, project.settings.grid]);
 
   const duplicateSelection = useCallback(() => {
     if (!selection.size) return;
@@ -595,6 +609,9 @@ export default function App() {
         case 'sim.mode': setStatusMsg('Simulation tools'); break;
         case 'sim.run': sim.start(); break;
         case 'sim.halt': sim.halt(); break;
+        case 'timing.zoomIn': zoomTiming(0.5); break;
+        case 'timing.zoomOut': zoomTiming(2); break;
+        case 'timing.fit': setTimingWin(Math.max(1e3, sim.time * 1.05)); break;
         case 'sim.stop': if (sim.status === 'running') sim.pause(); else if (sim.status === 'paused') sim.start(); break;
         case 'sim.step': sim.step(); break;
         case 'sim.reset': sim.restart(); setSignalIds(new Set()); break;
@@ -729,6 +746,8 @@ export default function App() {
           )}
           <TimingPanel
             height={timingH}
+            winNs={timingWin}
+            onWinNs={setTimingWin}
             open={timingOpen}
             onToggle={() => setTimingOpen((v) => !v)}
             traces={sim.traces}

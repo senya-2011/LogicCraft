@@ -50,9 +50,9 @@ const SIM: Btn[] = [
   { icon: 4, title: 'Run / stop simulation', action: 'sim.runStop', toggle: 'run' },
   { icon: 5, title: 'Reset simulation', action: 'sim.reset' },
   { icon: 6, title: 'Delete', action: 'edit.delete' },
-  { icon: 7, title: 'Junction', disabled: true, gap: true },
-  { icon: 8, title: 'No connect', disabled: true },
-  { icon: 9, title: 'Equal', disabled: true },
+  { icon: 7, title: 'Timing: zoom in', action: 'timing.zoomIn', gap: true },
+  { icon: 8, title: 'Timing: zoom out', action: 'timing.zoomOut' },
+  { icon: 9, title: 'Timing: show all', action: 'timing.fit' },
   { icon: 10, title: 'Single step', action: 'sim.step', gap: true },
   { icon: 11, title: 'Pause', action: 'sim.stop', toggle: 'pause' },
 ];

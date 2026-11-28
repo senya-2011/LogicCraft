@@ -121,6 +121,7 @@ export function buildMenus(): MenuDef[] {
       label: '&Simulation',
       entries: [
         item('sim.run', '&Run'),
+        item('sim.halt', 'S&top'),
         item('sim.stop', '&Pause'),
         item('sim.step', '&Step'),
         item('sim.reset', 'Re&set'),
