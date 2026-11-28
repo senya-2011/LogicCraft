@@ -513,6 +513,14 @@ export function Canvas(props: CanvasProps) {
         const world = toWorld(e.clientX, e.clientY);
         const pin = pinUnder(world);
         finishWire([...wireDraftRef.current, pin ? pin.point : snapPoint(world, grid, snap)]);
+      } else {
+        // a plain click on a pin is not a wire: drop the draft and just select the part
+        const pin = pinUnder(toWorld(e.clientX, e.clientY));
+        setWireDraft(null);
+        wireDraftRef.current = null;
+        setPreview(null);
+        onStatus('');
+        if (pin) onSelection(new Set([pin.part.id]));
       }
       return;
     }
@@ -582,6 +590,14 @@ export function Canvas(props: CanvasProps) {
 
   function onContextMenu(e: React.MouseEvent): void {
     e.preventDefault();
+    if (wireDraftRef.current) {
+      // right click cancels a wire in progress
+      setWireDraft(null);
+      wireDraftRef.current = null;
+      setPreview(null);
+      onStatus('');
+      return;
+    }
     const world = toWorld(e.clientX, e.clientY);
     const hit = hitTest(world);
     if (hit) {
@@ -618,8 +634,8 @@ export function Canvas(props: CanvasProps) {
         e.preventDefault();
       } else if (e.key === 'Backspace') {
         const pts = [...wireDraftRef.current];
-        if (pts.length > 1) setWireDraft(pts.slice(0, -1));
-        else setWireDraft(null);
+        if (pts.length > 1) { setWireDraft(pts.slice(0, -1)); wireDraftRef.current = pts.slice(0, -1); }
+        else { setWireDraft(null); wireDraftRef.current = null; }
         e.preventDefault();
       }
     };
