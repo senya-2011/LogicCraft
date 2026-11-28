@@ -35,6 +35,7 @@ export function buildMenus(): MenuDef[] {
         sep,
         item('file.exportSvg', 'Export SVG...'),
         item('file.exportPng', 'Export PNG...'),
+        item('file.exportCct', 'Export LogicWorks .&cct...'),
         sep,
         item('file.print', '&Print...', 'Ctrl+P'),
         item('file.printSetup', 'P&rint Setup...'),

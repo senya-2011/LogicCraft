@@ -14,6 +14,7 @@ import {
 import { buildNetlist, pointKey } from './core/connectivity';
 import { BUILTIN_DEFS, defsByCategory } from './core/parts/library';
 import { importCct } from './core/io/cct';
+import { exportCct } from './core/io/cctExport';
 import { parseProject, safeFileName, serializeProject } from './core/io/project';
 import { cloneItemsFromProject, deleteItems, mirrorPart, newLabel, pasteItems, rotatePart } from './core/edit';
 import { svgStringForSheet, printSheet } from './core/io/export';
@@ -38,6 +39,7 @@ import {
   openAnyFile,
   openImportCct,
   loadSampleCct,
+  loadLwSymbolDb,
   saveBytesAs,
   saveTextAs,
   type Catalog,
@@ -511,6 +513,20 @@ export default function App() {
     if (path) notify('PNG exported');
   }, [sheet, defs, project.name, notify]);
 
+  const exportCctFile = useCallback(async () => {
+    try {
+      const db = await loadLwSymbolDb();
+      const r = exportCct(project, sheet, db);
+      const path = await saveBytesAs(safeFileName(project.name, '.cct'), r.bytes);
+      if (!path) return;
+      const lines = [`${path.split(/[\\/]/).pop()}: ${r.stats.parts} parts, ${r.stats.nets} nets.`, ...r.warnings];
+      if (r.warnings.length) setDialog({ kind: 'message', title: 'Export LogicWorks .cct', lines });
+      else notify(`Exported ${path.split(/[\\/]/).pop()}`);
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'Export failed', true);
+    }
+  }, [project, sheet, notify]);
+
   const handleAction = useCallback(
     (id: string) => {
       switch (id) {
@@ -523,6 +539,7 @@ export default function App() {
         case 'file.revert': void openFile(); break;
         case 'file.exportSvg': void exportSvg(); break;
         case 'file.exportPng': void exportPng(); break;
+        case 'file.exportCct': void exportCctFile(); break;
         case 'file.print':
           try { printSheet(project, sheet, defs); } catch (e) { notify(e instanceof Error ? e.message : 'Print failed', true); }
           break;
@@ -585,7 +602,7 @@ export default function App() {
         default: notify(`Not implemented: ${id}`);
       }
     },
-    [newProject, openFile, importFile, save, saveAs, exportSvg, exportPng, notify, doc, project, sheet, defs, copySelection, deleteSelection, pasteClipboard, duplicateSelection, selectAll, fitContent, updateProject, sim],
+    [newProject, openFile, importFile, save, saveAs, exportSvg, exportPng, exportCctFile, notify, doc, project, sheet, defs, copySelection, deleteSelection, pasteClipboard, duplicateSelection, selectAll, fitContent, updateProject, sim],
   );
 
   const onTool = useCallback((t: Tool) => {

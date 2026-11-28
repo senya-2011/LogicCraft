@@ -194,6 +194,9 @@ export function Canvas(props: CanvasProps) {
   const [preview, setPreview] = useState<Point | null>(null);
   const [wireDraft, setWireDraft] = useState<Point[] | null>(null);
   const wireDraftRef = useRef<Point[] | null>(null);
+  const downClient = useRef({ x: 0, y: 0 });
+  /** true once the pointer has travelled far enough (screen px) to count as a drag, not a click */
+  const pastSlop = (e: { clientX: number; clientY: number }) => Math.hypot(e.clientX - downClient.current.x, e.clientY - downClient.current.y) > 4;
   const wireDragRef = useRef<{ x: number; y: number } | null>(null);
   const [hoverPin, setHoverPin] = useState<{ partId: string; pinName: string; point: Point } | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -363,6 +366,7 @@ export function Canvas(props: CanvasProps) {
   }
 
   function onPointerDown(e: React.PointerEvent): void {
+    downClient.current = { x: e.clientX, y: e.clientY };
     setMenu(null);
     if (e.button === 2) return;
     if (e.button === 1 || tool === 'pan') {
@@ -466,10 +470,12 @@ export function Canvas(props: CanvasProps) {
       return;
     }
     if (d?.kind === 'move') {
+      if (!d.moved && !pastSlop(e)) return;
       applyMove(world);
       return;
     }
     if (d?.kind === 'wire') {
+      if (!d.moved && !pastSlop(e)) return;
       const g = project.settings.snap ? grid : 1;
       const dx = Math.round((world.x - d.start.x) / g) * g;
       const dy = Math.round((world.y - d.start.y) / g) * g;

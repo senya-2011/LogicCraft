@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import type { LwSymbolDb } from './core/io/lwSymbols';
 import { ask, open as openDialog, save as saveDialog } from '@tauri-apps/plugin-dialog';
 
 export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -133,6 +134,20 @@ export async function loadSampleCct(name: string): Promise<Uint8Array | null> {
   } catch {
     return null;
   }
+}
+
+let lwSymbolDb: Promise<LwSymbolDb> | null = null;
+
+/** LogicWorks symbol library (converted .clf files) used by the .cct exporter. */
+export function loadLwSymbolDb(): Promise<LwSymbolDb> {
+  lwSymbolDb ??= fetch(`${import.meta.env.BASE_URL}lwsymbols.json`).then((res) => {
+    if (!res.ok) throw new Error('Не удалось загрузить библиотеку символов LogicWorks');
+    return res.json() as Promise<LwSymbolDb>;
+  });
+  lwSymbolDb.catch(() => {
+    lwSymbolDb = null;
+  });
+  return lwSymbolDb;
 }
 
 /** Ask before throwing away unsaved work. Resolves true when it is fine to continue. */
