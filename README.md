@@ -85,7 +85,7 @@ src/ui/               интерфейс: Canvas, меню, тулбары, Timi
 src/i18n.ts           словарь EN/RU
 tools/                скрипты проверки логики деталей и экспорта .cct
 scripts/              release.sh (релизные сборки), screenshots.mjs (скриншоты для README)
-docs/                 TASKS.md (задачи), PARITY.md (анализ), ORIGINAL_UI.md (меню оригинала), cct-format.md, RELEASING.md
+docs/                 TASKS.md (задачи), PARITY.md (анализ), ORIGINAL_UI.md (меню оригинала), cct-format.md
 public/               каталог LIBS и символы для веб-режима
 ```
 
