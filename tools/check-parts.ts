@@ -1,0 +1,237 @@
+// Quick sanity checks for part definitions. Run:
+// npx esbuild tools/check-parts.ts --bundle --platform=node --format=esm --outfile=/tmp/cp.mjs && node /tmp/cp.mjs
+import { createEmptyProject } from '../src/core/model';
+import { findDefByName } from '../src/core/parts/library';
+
+const project = createEmptyProject('t');
+for (const n of ['AND-2', 'AND-2 (1-Inv)', 'AND-2 (2-Inv)', 'NAND-3 (2-Inv)', 'NAND-16', 'OR-4 (4-Inv)']) {
+  const d = findDefByName(project, n);
+  console.log(n, '->', d ? `${d.name} body=${d.body.kind} pins=${d.pins.map((p) => p.name + (p.inverted ? '*' : '')).join(',')}` : 'NOT FOUND');
+}
+
+// ---- gate truth tables through the real simulator ----
+import { pinWorld, uid, type PartInstance, type Wire } from '../src/core/model';
+import { Simulator } from '../src/core/sim/engine';
+import { BUILTIN_DEFS } from '../src/core/parts/library';
+
+const defsMap = new Map(BUILTIN_DEFS.map((d) => [d.id, d]));
+let failed = 0;
+function checkGate(id: string) {
+  const def = defsMap.get(id)!;
+  const n = def.behavior.inputs ?? def.pins.filter((p) => p.dir === 'in').length;
+  const sheet = createEmptyProject('x').sheets[0];
+  const gatePart: PartInstance = { id: 'G', defId: id, x: 1000, y: 0, rotation: 0, mirror: false, ref: 'U1', props: {} };
+  sheet.parts.push(gatePart);
+  const ins = def.pins.filter((p) => p.dir === 'in');
+  const sw = defsMap.get('Binary Switch')!;
+  ins.forEach((p, i) => {
+    const s: PartInstance = { id: `S${i}`, defId: 'Binary Switch', x: -2000, y: i * 400, rotation: 0, mirror: false, ref: `SW${i}`, props: { value: '0' } };
+    sheet.parts.push(s);
+    const w: Wire = { id: uid('w'), points: [pinWorld(s, sw.pins[0]), pinWorld(gatePart, p)] };
+    sheet.wires.push(w);
+  });
+  const probe = defsMap.get('Binary Probe')!;
+  const pr: PartInstance = { id: 'P', defId: 'Binary Probe', x: 3000, y: 0, rotation: 0, mirror: false, ref: 'P1', props: {} };
+  sheet.parts.push(pr);
+  const out = def.pins.find((p) => p.dir === 'out')!;
+  sheet.wires.push({ id: uid('w'), points: [pinWorld(gatePart, out), pinWorld(pr, probe.pins[0])] });
+  const sim = new Simulator(sheet, defsMap, {});
+  const beh = def.behavior;
+  for (let m = 0; m < 1 << ins.length; m++) {
+    const bits = ins.map((_, i) => (m >> i) & 1);
+    bits.forEach((b, i) => sim.setInput(`S${i}`, b));
+    sim.settle();
+    const eff = bits.map((b, i) => (beh.invertedInputs?.includes(i) ? 1 - b : b));
+    let exp: number;
+    if (beh.kind === 'not') exp = 1 - eff[0];
+    else if (beh.kind === 'buffer') exp = eff[0];
+    else if (beh.op === 'and') exp = eff.every((b) => b) ? 1 : 0;
+    else if (beh.op === 'or') exp = eff.some((b) => b) ? 1 : 0;
+    else exp = eff.reduce((a, b) => a ^ b, 0);
+    if (beh.invertedOutput && beh.kind === 'gate') exp = 1 - exp;
+    const got = sim.getPinValue('P', 'IN');
+    if (got !== exp) {
+      failed++;
+      console.log('FAIL', id, 'inputs', bits.join(''), 'expected', exp, 'got', got);
+      return;
+    }
+  }
+}
+const gateIds = BUILTIN_DEFS.filter((d) => (d.behavior.kind === 'gate' || d.behavior.kind === 'not' || d.behavior.kind === 'buffer') && (d.behavior.inputs ?? 2) <= 5).map((d) => d.id);
+gateIds.forEach(checkGate);
+console.log(`checked ${gateIds.length} gates, ${failed} failures`);
+
+// ---- sequential / combinational parts through the real simulator ----
+function rig(id: string) {
+  const def = defsMap.get(id)!;
+  const sheet = createEmptyProject('x').sheets[0];
+  const part: PartInstance = { id: 'D', defId: id, x: 1000, y: 0, rotation: 0, mirror: false, ref: 'U1', props: {} };
+  sheet.parts.push(part);
+  const sw = defsMap.get('Binary Switch')!;
+  const pr = defsMap.get('Binary Probe')!;
+  def.pins.forEach((p, i) => {
+    if (p.dir === 'in') {
+      const s: PartInstance = { id: `S_${p.name}`, defId: 'Binary Switch', x: -3000, y: i * 400, rotation: 0, mirror: false, ref: 'S', props: { value: '0' } };
+      sheet.parts.push(s);
+      sheet.wires.push({ id: uid('w'), points: [pinWorld(s, sw.pins[0]), pinWorld(part, p)] });
+    } else if (p.dir === 'out') {
+      const q: PartInstance = { id: `P_${p.name}`, defId: 'Binary Probe', x: 4000, y: i * 400, rotation: 0, mirror: false, ref: 'P', props: {} };
+      sheet.parts.push(q);
+      sheet.wires.push({ id: uid('w'), points: [pinWorld(part, p), pinWorld(q, pr.pins[0])] });
+    }
+  });
+  const sim = new Simulator(sheet, defsMap, {});
+  sim.settle();
+  return {
+    set(name: string, v: number) { sim.setInput(`S_${name}`, v); sim.settle(); },
+    setMany(vals: Record<string, number>) { for (const [k, v] of Object.entries(vals)) sim.setInput(`S_${k}`, v); sim.settle(); },
+    get(name: string) { return sim.getPinValue(`P_${name}`, 'IN'); },
+    pulse(clk: string) { this.set(clk, 1); this.set(clk, 0); },
+    word(prefix: string, n: number) { let v = 0; for (let i = 0; i < n; i++) { const b = sim.getPinValue(`P_${prefix}${i}`, 'IN'); if (b !== 0 && b !== 1) return NaN; v |= b << i; } return v; },
+  };
+}
+let tests = 0;
+function expect(label: string, got: unknown, exp: unknown) {
+  tests++;
+  if (got !== exp && !(typeof got === 'number' && Number.isNaN(got) && Number.isNaN(exp as number))) { failed++; console.log('FAIL', label, 'expected', exp, 'got', got); }
+}
+
+{ // D flip-flop
+  const r = rig('D Flip Flop');
+  r.setMany({ 'S/': 1, 'R/': 1, D: 1 }); r.pulse('CLK');
+  expect('dff load 1', r.get('Q'), 1); expect('dff Q/ inverted', r.get('Q/'), 0);
+  r.set('D', 0); expect('dff holds without clock', r.get('Q'), 1);
+  r.pulse('CLK'); expect('dff load 0', r.get('Q'), 0);
+  r.set('S/', 0); expect('dff async set', r.get('Q'), 1);
+  r.set('S/', 1); r.set('R/', 0); expect('dff async reset', r.get('Q'), 0);
+}
+{ // JK
+  const r = rig('JK Flip Flop');
+  r.setMany({ 'S/': 1, 'R/': 1, J: 1, K: 0 }); r.pulse('CLK'); expect('jk set', r.get('Q'), 1);
+  r.setMany({ J: 0, K: 1 }); r.pulse('CLK'); expect('jk reset', r.get('Q'), 0);
+  r.setMany({ J: 1, K: 1 }); r.pulse('CLK'); expect('jk toggle 1', r.get('Q'), 1); r.pulse('CLK'); expect('jk toggle 0', r.get('Q'), 0);
+}
+{ // T
+  const r = rig('T Flip Flop');
+  r.setMany({ 'R/': 1, T: 1 }); r.pulse('CLK'); expect('t toggle 1', r.get('Q'), 1); r.pulse('CLK'); expect('t toggle 0', r.get('Q'), 0);
+  r.set('T', 0); r.pulse('CLK'); expect('t hold', r.get('Q'), 0);
+}
+{ // latch
+  const r = rig('D Latch');
+  r.setMany({ EN: 1, D: 1 }); expect('latch transparent', r.get('Q'), 1);
+  r.set('EN', 0); r.set('D', 0); expect('latch holds', r.get('Q'), 1);
+  r.set('EN', 1); expect('latch follows', r.get('Q'), 0);
+}
+{ // register
+  const r = rig('Reg-4');
+  r.setMany({ CLR: 1, D0: 0, D1: 1, D2: 0, D3: 1 }); r.pulse('CLK'); expect('reg load', r.word('Q', 4), 10);
+  r.set('D0', 1); expect('reg holds', r.word('Q', 4), 10);
+  r.set('CLR', 0); expect('reg clear', r.word('Q', 4), 0);
+}
+{ // counter
+  const r = rig('Counter-4');
+  r.setMany({ CLR: 1, EN: 1, UP: 1, 'LD/': 1, D0: 0, D1: 0, D2: 0, D3: 0 });
+  for (let i = 1; i <= 5; i++) { r.pulse('CLK'); expect(`counter up ${i}`, r.word('Q', 4), i); }
+  r.set('UP', 0); r.pulse('CLK'); expect('counter down', r.word('Q', 4), 4);
+  r.setMany({ D0: 1, D1: 1, D2: 0, D3: 1, 'LD/': 0 }); r.pulse('CLK'); expect('counter load', r.word('Q', 4), 11);
+  r.setMany({ 'LD/': 1, UP: 1 });
+  for (let i = 0; i < 5; i++) r.pulse('CLK'); expect('counter wraps', r.word('Q', 4), 0);
+  r.set('EN', 0); r.pulse('CLK'); expect('counter disabled', r.word('Q', 4), 0);
+  r.set('EN', 1); r.pulse('CLK'); r.set('CLR', 0); expect('counter clear', r.word('Q', 4), 0);
+}
+{ // mux
+  const r = rig('Mux-4');
+  r.setMany({ D0: 0, D1: 1, D2: 1, D3: 0 });
+  for (let s = 0; s < 4; s++) { r.setMany({ S0: s & 1, S1: s >> 1 }); expect(`mux-4 sel ${s}`, r.get('Y'), [0, 1, 1, 0][s]); }
+}
+{ // decoder (active-low outputs)
+  const r = rig('Decoder-4');
+  for (let s = 0; s < 4; s++) { r.setMany({ S0: s & 1, S1: s >> 1 }); for (let q = 0; q < 4; q++) expect(`decoder sel ${s} out ${q}`, r.get(`Q${q}`), q === s ? 0 : 1); }
+}
+{ // adder
+  const r = rig('Adder-4');
+  const cases: [number, number, number][] = [[3, 4, 0], [9, 8, 0], [15, 1, 1], [7, 7, 1], [0, 0, 0]];
+  for (const [a, b, ci] of cases) {
+    r.setMany({ A0: a & 1, A1: (a >> 1) & 1, A2: (a >> 2) & 1, A3: (a >> 3) & 1, B0: b & 1, B1: (b >> 1) & 1, B2: (b >> 2) & 1, B3: (b >> 3) & 1, CI: ci });
+    const sum = a + b + ci;
+    expect(`adder ${a}+${b}+${ci}`, r.word('S', 4) + 16 * (r.get('CO') as number), sum);
+  }
+}
+{ // comparator
+  const r = rig('Comparator-4');
+  for (const [a, b] of [[3, 3], [5, 2], [1, 9]] as const) {
+    r.setMany({ A0: a & 1, A1: (a >> 1) & 1, A2: (a >> 2) & 1, A3: (a >> 3) & 1, B0: b & 1, B1: (b >> 1) & 1, B2: (b >> 2) & 1, B3: (b >> 3) & 1 });
+    expect(`cmp ${a},${b} EQ`, r.get('EQ'), a === b ? 1 : 0); expect(`cmp ${a},${b} GT`, r.get('GT'), a > b ? 1 : 0); expect(`cmp ${a},${b} LT`, r.get('LT'), a < b ? 1 : 0);
+  }
+}
+{ // tri-state
+  const r = rig('Buffer-1 T.S.');
+  r.setMany({ D: 1, 'EN/': 0 }); expect('tristate enabled', r.get('Q'), 1);
+  r.set('EN/', 1); expect('tristate Z', r.get('Q'), 3);
+}
+console.log(`sequential/combinational checks: ${tests} run, ${failed} failures total`);
+
+// ---- 74xx ICs ----
+function quad(id: string, groups: [string[], string][], fn: (b: number[]) => number) {
+  const r = rig(id);
+  for (const [ins, out] of groups) {
+    for (let m = 0; m < 1 << ins.length; m++) {
+      const bits = ins.map((_, i) => (m >> i) & 1);
+      const vals: Record<string, number> = {};
+      ins.forEach((n, i) => (vals[n] = bits[i]));
+      r.setMany(vals);
+      expect(`${id} ${out} inputs ${bits.join('')}`, r.get(out), fn(bits));
+    }
+  }
+}
+const q4 = (a: string, b: string, x: string): [string[], string][] => [1, 2, 3, 4].map((i) => [[`${a}${i}`, `${b}${i}`], `${x}${i}`]);
+quad('74_00', q4('A', 'B', 'X'), (b) => 1 - (b[0] & b[1]));
+quad('74_02', q4('A', 'B', 'X'), (b) => 1 - (b[0] | b[1]));
+quad('74_08', q4('A', 'B', 'X'), (b) => b[0] & b[1]);
+quad('74_32', q4('A', 'B', 'X'), (b) => b[0] | b[1]);
+quad('74_86', q4('A', 'B', 'X'), (b) => b[0] ^ b[1]);
+quad('74_04', [1, 2, 3, 4, 5, 6].map((i) => [[`A${i}`], `X${i}`] as [string[], string]), (b) => 1 - b[0]);
+quad('74_10', [1, 2, 3].map((i) => [[`A${i}`, `B${i}`, `C${i}`], `X${i}`] as [string[], string]), (b) => 1 - (b[0] & b[1] & b[2]));
+quad('74_20', [1, 2].map((i) => [[`A${i}`, `B${i}`, `C${i}`, `D${i}`], `X${i}`] as [string[], string]), (b) => 1 - (b[0] & b[1] & b[2] & b[3]));
+quad('74_30', [[['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], 'Y']], (b) => 1 - b.reduce((a, c) => a & c, 1));
+{ // 74_74 (active-low PRE / CLR)
+  const r = rig('74_74');
+  r.setMany({ CLR1: 1, PRE1: 1, D1: 1 }); r.pulse('CK1'); expect('74_74 load 1', r.get('Q1'), 1); expect('74_74 Q/', r.get('Q1/'), 0);
+  r.set('CLR1', 0); expect('74_74 async clear (active low)', r.get('Q1'), 0);
+  r.set('CLR1', 1); r.set('PRE1', 0); expect('74_74 async preset (active low)', r.get('Q1'), 1);
+}
+{ // 74_138 decoder
+  const r = rig('74_138');
+  r.setMany({ G1: 1, 'G2A/': 0, 'G2B/': 0 });
+  for (let s = 0; s < 8; s++) { r.setMany({ A: s & 1, B: (s >> 1) & 1, C: (s >> 2) & 1 }); for (let q = 0; q < 8; q++) expect(`74_138 sel ${s} Y${q}`, r.get(`Y${q}/`), q === s ? 0 : 1); }
+  r.set('G1', 0); expect('74_138 disabled', r.get('Y0/'), 1);
+}
+{ // 74_151 mux
+  const r = rig('74_151');
+  const data = [1, 0, 0, 1, 1, 0, 1, 0];
+  r.setMany({ 'E/': 0, ...Object.fromEntries(data.map((v, i) => [`D${i}`, v])) });
+  for (let s = 0; s < 8; s++) { r.setMany({ S0: s & 1, S1: (s >> 1) & 1, S2: (s >> 2) & 1 }); expect(`74_151 sel ${s}`, r.get('Y'), data[s]); expect(`74_151 Y/ ${s}`, r.get('Y/'), 1 - data[s]); }
+}
+{ // 74_161 sync counter
+  const r = rig('74_161');
+  r.setMany({ 'CLR/': 1, 'LD/': 1, ENP: 1, ENT: 1, A: 0, B: 0, C: 0, D: 0 });
+  const w = () => (r.get('QA') as number) | ((r.get('QB') as number) << 1) | ((r.get('QC') as number) << 2) | ((r.get('QD') as number) << 3);
+  for (let i = 1; i <= 17; i++) { r.pulse('CLK'); expect(`74_161 count ${i}`, w(), i & 15); }
+  r.setMany({ A: 1, B: 0, C: 1, D: 0, 'LD/': 0 }); r.pulse('CLK'); expect('74_161 load 5', w(), 5);
+  r.setMany({ 'LD/': 1, 'CLR/': 0 }); r.pulse('CLK'); expect('74_161 clear', w(), 0);
+}
+{ // 74_283 adder
+  const r = rig('74_283');
+  for (const [a, b, ci] of [[3, 4, 0], [15, 15, 1], [8, 8, 0], [0, 0, 1]] as const) {
+    r.setMany({ A0: a & 1, A1: (a >> 1) & 1, A2: (a >> 2) & 1, A3: (a >> 3) & 1, B0: b & 1, B1: (b >> 1) & 1, B2: (b >> 2) & 1, B3: (b >> 3) & 1, CI: ci });
+    expect(`74_283 ${a}+${b}+${ci}`, r.word('S', 4) + 16 * (r.get('CO') as number), a + b + ci);
+  }
+}
+{ // shift register
+  const r = rig('Shift Reg-4');
+  r.setMany({ CLR: 1, 'SH/LD': 1, SI: 1 });
+  r.pulse('CLK'); expect('shift 1', r.word('Q', 4), 1);
+  r.set('SI', 0); r.pulse('CLK'); expect('shift 2', r.word('Q', 4), 2);
+  r.pulse('CLK'); expect('shift 3', r.word('Q', 4), 4);
+}
+console.log(`total: ${tests} checks, ${failed} failures`);

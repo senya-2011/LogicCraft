@@ -15,16 +15,20 @@ export function gatePath(body: Extract<BodyDef, { kind: 'gate' }>): string {
   const h = bottom - top;
   const cy = (top + bottom) / 2;
   if (body.shape === 'and') {
-    const r = h / 2;
-    return `M ${left} ${top} L ${right - r} ${top} A ${r} ${r} 0 0 1 ${right - r} ${bottom} L ${left} ${bottom} Z`;
+    // very tall gates (NAND-16) get an elliptical nose instead of a semicircle wider than the body
+    const rx = Math.min(h / 2, (right - left) * 0.5);
+    const ry = h / 2;
+    return `M ${left} ${top} L ${right - rx} ${top} A ${rx} ${ry} 0 0 1 ${right - rx} ${bottom} L ${left} ${bottom} Z`;
   }
   if (body.shape === 'or' || body.shape === 'xor') {
     const dx = body.shape === 'xor' ? 12 : 0;
+    const w = right - left;
+    const k = (f: number) => Math.min(h, w * 1.3) * f; // horizontal offsets must not scale with very tall gates
     return [
       `M ${left + dx} ${top}`,
-      `C ${left + h * 0.55} ${top} ${right - h * 0.28} ${top + h * 0.18} ${right} ${cy}`,
-      `C ${right - h * 0.28} ${bottom - h * 0.18} ${left + h * 0.55} ${bottom} ${left + dx} ${bottom}`,
-      `C ${left + h * 0.3} ${bottom - h * 0.2} ${left + h * 0.3} ${top + h * 0.2} ${left + dx} ${top}`,
+      `C ${left + k(0.55)} ${top} ${right - k(0.28)} ${top + h * 0.18} ${right} ${cy}`,
+      `C ${right - k(0.28)} ${bottom - h * 0.18} ${left + k(0.55)} ${bottom} ${left + dx} ${bottom}`,
+      `C ${left + k(0.3)} ${bottom - h * 0.2} ${left + k(0.3)} ${top + h * 0.2} ${left + dx} ${top}`,
       'Z',
     ].join(' ');
   }

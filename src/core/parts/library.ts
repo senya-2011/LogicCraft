@@ -164,19 +164,21 @@ const gateDefs: PartDef[] = [
   notDef('Buffer-1', 'Buffer-1', false),
 ];
 
-// Inverted-input gate variants (useful and present in the original libraries).
-for (const base of ['AND-2', 'AND-3', 'OR-2', 'NAND-2', 'NAND-3', 'NOR-2', 'XOR-2', 'XNOR-2']) {
-  const def = gateDefs.find((d) => d.id === base);
-  if (!def) continue;
+// Inverted-input gate variants "<gate> (k-Inv)": the LAST k inputs carry bubbles, as in the original
+// libraries (verified against the symbols in Simulation Gates.clf).
+for (const def of [...gateDefs]) {
+  if (def.behavior.kind !== 'gate') continue;
   const n = def.behavior.inputs ?? 2;
+  if (n < 2 || n > 4) continue;
   for (let k = 1; k <= n; k++) {
-    const inv = Array.from({ length: k }, (_, i) => i);
-    const id = `${base} (${k}-Inv)`;
-    const g = gate(id, id, def.behavior.op ?? 'and', n, {
-      invertedOutput: def.behavior.invertedOutput,
-      invertedInputs: inv,
-    });
-    gateDefs.push(g);
+    const inv = Array.from({ length: k }, (_, i) => n - 1 - i);
+    const id = `${def.id} (${k}-Inv)`;
+    gateDefs.push(
+      gate(id, id, def.behavior.op ?? 'and', n, {
+        invertedOutput: def.behavior.invertedOutput,
+        invertedInputs: inv,
+      }),
+    );
   }
 }
 
@@ -990,7 +992,9 @@ export function defsByCategory(project: Project): { category: string; defs: Part
 
 /** Find a LogicCraft part by its library name, including variant suffixes. */
 export function findDefByName(project: Project, rawName: string): PartDef | undefined {
-  const name = rawName.replace(/\)+$/, '').trim();
+  // library names sometimes lose or keep a stray ')'; only strip when it is unbalanced
+  let name = rawName.trim();
+  while (name.endsWith(')') && (name.match(/\)/g)?.length ?? 0) > (name.match(/\(/g)?.length ?? 0)) name = name.slice(0, -1).trim();
   const norm = (s: string) =>
     s
       .toLowerCase()
@@ -1020,7 +1024,8 @@ export function findDefByName(project: Project, rawName: string): PartDef | unde
     if (g) {
       const n = g.behavior.inputs ?? 2;
       const k = Math.min(Number(m[2]), n);
-      const inv = Array.from({ length: k }, (_, i) => i);
+      // (k-Inv): the LAST k inputs are inverted (checked against the .clf symbols)
+      const inv = Array.from({ length: k }, (_, i) => n - 1 - i);
       return {
         ...g,
         id: `${g.id} (${k}-Inv)`,
