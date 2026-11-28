@@ -62,15 +62,24 @@ npm run dev              # только фронтенд в браузере (ht
 npm run check
 ```
 
-## Сборка релиза
+## Версия и релиз
+
+**Где хранится номер версии** (всё должно совпадать): `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`. Руками их менять не нужно:
 
 ```bash
-npm run release            # build/release/vX.Y.Z/: macOS (.zip), веб (.zip), заметки, контрольные суммы
-bash scripts/release.sh --dmg   # плюс .dmg (в обычном Terminal)
-git tag vX.Y.Z && git push origin vX.Y.Z   # GitHub Actions соберёт macOS и Windows и приложит установщики к черновику релиза
+npm run bump 0.2.0      # проставит номер во всех файлах и добавит раздел «## 0.2.0» в CHANGELOG.md
 ```
 
-Windows (`.msi`/`.exe`) на Mac не собирается, его собирает GitHub Actions (`.github/workflows/release.yml`) или Windows-машина (`npm ci && npx tauri build`).
+**Релиз через GitHub (Windows + macOS, без ручной загрузки файлов).** После `git push origin main` откройте на GitHub Actions → Release → Run workflow и введите номер версии. Action сам выполнит `bump`, закоммитит изменение в `main`, соберёт macOS (Apple Silicon и Intel) и Windows (`.msi`, `.exe`) и создаст **черновик релиза** `vX.Y.Z` со всеми установщиками. Остаётся открыть Releases и нажать Publish release (тег создастся при публикации). Перед запуском допишите изменения в раздел версии в `CHANGELOG.md`. Если репозиторий защищён правилами ветки `main`, которые запрещают пуш из Actions, поднимайте версию локально (`npm run bump`), пушьте и запускайте workflow с тем же номером.
+
+**Локальная сборка (Mac и веб):**
+
+```bash
+npm run release                 # build/release/vX.Y.Z/: macOS (.zip), веб (.zip), RELEASE_NOTES.md, SHA256SUMS.txt
+bash scripts/release.sh --dmg   # плюс .dmg (в обычном Terminal)
+```
+
+Windows (`.msi`/`.exe`) на Mac не собирается: его собирает Actions или Windows-машина (`npm ci && npx tauri build`). Веб-версию (`LogicCraft-web-vX.Y.Z.zip`) соберите локально и добавьте к релизу вручную.
 
 ## Библиотеки LIBS
 
@@ -84,7 +93,7 @@ src/core/             модель схемы, геометрия, связи, �
 src/ui/               интерфейс: Canvas, меню, тулбары, Timing, палитра, диалоги
 src/i18n.ts           словарь EN/RU
 tools/                скрипты проверки логики деталей и экспорта .cct
-scripts/              release.sh (релизные сборки), screenshots.mjs (скриншоты для README)
+scripts/              release.sh (релизные сборки), bump-version.mjs (номер версии), screenshots.mjs (скриншоты для README)
 docs/                 TASKS.md (задачи), PARITY.md (анализ), ORIGINAL_UI.md (меню оригинала), cct-format.md
 public/               каталог LIBS и символы для веб-режима
 ```
