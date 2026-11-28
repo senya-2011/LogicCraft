@@ -55,6 +55,7 @@ const RU: Record<string, string> = {
   'OK': 'ОК', 'Cancel': 'Отмена', 'Apply': 'Применить', 'Close': 'Закрыть',
   'About LogicCraft': 'О программе LogicCraft', 'Add Text': 'Добавить текст', 'Description': 'Описание', 'Design Attributes': 'Атрибуты проекта', 'Designer': 'Разработчик',
   'Appearance': 'Вид', 'Size, %': 'Размер, %', 'Fill': 'Заливка', 'Outline': 'Контур', 'Display color': 'Цвет индикации', 'Default': 'По умолч.', 'Defaults are used in exported .cct files': 'В экспортируемом .cct используются стандартные размер и цвета', 'Recent Files': 'Недавние файлы',
+  'Version': 'Версия', 'New version available': 'Доступна новая версия', 'Download': 'Скачать', 'You have the latest version': 'У вас последняя версия', 'Right-click: remove from recent': 'ПКМ: убрать из недавних', 'Remove from recent': 'Убрать из недавних', 'Clear recent files': 'Очистить список недавних',
   'Frequency Hz': 'Частота, Гц', 'Keyboard Shortcuts': 'Горячие клавиши', 'Library Folder': 'Папка библиотек', 'Name': 'Имя', 'Orientation': 'Ориентация', 'Part Info': 'Свойства детали',
   'Reference': 'Обозначение', 'Signal Name': 'Имя сигнала', 'Type': 'Тип', 'Value': 'Значение', 'Value / label': 'Значение / метка',
   'Import LogicCraft': 'Импорт LogicCraft', 'Print Setup': 'Параметры печати', 'Page': 'Страница', 'Get Info': 'Свойства', 'Options': 'Параметры',

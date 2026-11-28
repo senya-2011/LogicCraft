@@ -228,3 +228,36 @@ export function removeRecent(path: string): RecentFile[] {
   }
   return list;
 }
+
+
+export const REPO_URL = 'https://github.com/senya-2011/LogicCraft';
+
+export async function openRepoUrl(url: string): Promise<void> {
+  if (isTauri) await invoke('open_url', { url });
+  else window.open(url, '_blank', 'noopener');
+}
+
+const verParts = (v: string) => v.replace(/^v/i, '').split(/[.-]/).map((n) => parseInt(n, 10) || 0);
+export function isNewerVersion(latest: string, current: string): boolean {
+  const a = verParts(latest);
+  const b = verParts(current);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
+  }
+  return false;
+}
+
+/** Latest published release on GitHub, or null when offline / nothing is published. */
+export async function fetchLatestRelease(): Promise<{ tag: string; url: string } | null> {
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 6000);
+    const res = await fetch('https://api.github.com/repos/senya-2011/LogicCraft/releases/latest', { signal: ctl.signal, headers: { Accept: 'application/vnd.github+json' } });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const j = await res.json();
+    return typeof j.tag_name === 'string' ? { tag: j.tag_name, url: typeof j.html_url === 'string' ? j.html_url : `${REPO_URL}/releases` } : null;
+  } catch {
+    return null;
+  }
+}

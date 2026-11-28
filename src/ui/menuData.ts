@@ -56,7 +56,7 @@ export function buildMenus(recent: RecentItem[] = [], docs: DocItem[] = []): Men
         stub('T-013', 'P&rint Setup...'),
         sep,
         ...(recent.length
-          ? recent.map((r, i) => item(`file.recent.${i}`, `${i + 1}  ${r.name}`))
+          ? [...recent.map((r, i) => item(`file.recent.${i}`, `${i + 1}  ${r.name}`)), item('file.recentClear', 'Clear recent files')]
           : [{ id: 'file.recent.none', label: 'Recent Files', disabled: true } as MenuAction]),
         sep,
         item('file.exit', 'E&xit', 'Alt+F4'),

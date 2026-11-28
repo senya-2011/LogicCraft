@@ -92,6 +92,22 @@ fn app_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
 
+/// Open a project link in the default browser. Only LogicCraft's own GitHub pages are allowed.
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    const BASE: &str = "https://github.com/senya-2011/LogicCraft";
+    if !(url == BASE || url.starts_with(&format!("{BASE}/"))) || url.chars().any(|c| c.is_whitespace() || c == '"') {
+        return Err("url not allowed".into());
+    }
+    #[cfg(target_os = "macos")]
+    let r = std::process::Command::new("open").arg(&url).spawn();
+    #[cfg(target_os = "windows")]
+    let r = std::process::Command::new("rundll32").arg("url.dll,FileProtocolHandler").arg(&url).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let r = std::process::Command::new("xdg-open").arg(&url).spawn();
+    r.map(|_| ()).map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -103,7 +119,8 @@ pub fn run() {
             write_text_file,
             write_binary_file,
             file_info,
-            app_version
+            app_version,
+            open_url
         ])
         .run(tauri::generate_context!())
         .expect("error while running LogicCraft");

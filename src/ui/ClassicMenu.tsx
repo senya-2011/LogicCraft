@@ -19,7 +19,7 @@ function splitShortcut(text: string): { label: string; shortcut?: string } {
   return { label: a, shortcut: b };
 }
 
-export function ClassicMenu({ menus, onAction, canUndo, canRedo, checks = {}, disabledIds }: { menus: MenuDef[]; onAction: (id: string) => void; canUndo: boolean; canRedo: boolean; checks?: Record<string, boolean>; disabledIds?: Set<string> }) {
+export function ClassicMenu({ menus, onAction, canUndo, canRedo, checks = {}, disabledIds, onItemContext }: { onItemContext?: (id: string) => void; menus: MenuDef[]; onAction: (id: string) => void; canUndo: boolean; canRedo: boolean; checks?: Record<string, boolean>; disabledIds?: Set<string> }) {
   useLang();
   const [open, setOpen] = useState<number | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -54,6 +54,8 @@ export function ClassicMenu({ menus, onAction, canUndo, canRedo, checks = {}, di
                   <button
                     key={(e as { id: string }).id}
                     className="menu-item"
+                    onContextMenu={(ev) => { ev.preventDefault(); if (onItemContext && (e as { id: string }).id.startsWith('file.recent.')) { setOpen(null); onItemContext((e as { id: string }).id); } }}
+                    title={(e as { id: string }).id.startsWith('file.recent.') && !(e as { id: string }).id.endsWith('none') ? t('Right-click: remove from recent') : undefined}
                     disabled={disabled((e as { id: string }).id) || !!(e as { disabled?: boolean }).disabled}
                     onClick={() => {
                       setOpen(null);

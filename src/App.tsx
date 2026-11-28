@@ -45,6 +45,10 @@ import {
   loadLwSymbolDb,
   saveBytesAs,
   openManyFiles,
+  REPO_URL,
+  openRepoUrl,
+  isNewerVersion,
+  fetchLatestRelease,
   readFileAt,
   getRecent,
   addRecent,
@@ -120,8 +124,16 @@ export default function App() {
   const projectPathRef = useRef<string | null>(null);
   projectPathRef.current = projectPath;
   const [clipboard, setClipboard] = useState<Clipboard | null>(null);
+  const [latest, setLatest] = useState<{ tag: string; url: string } | null>(null);
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
   const autoSignals = useRef(false);
+  useEffect(() => {
+    if (dialog?.kind !== 'about') return;
+    setLatest(null);
+    let live = true;
+    void fetchLatestRelease().then((r) => { if (live) setLatest(r); });
+    return () => { live = false; };
+  }, [dialog?.kind]);
 
   const defs = useMemo(() => new Map([...BUILTIN_DEFS, ...project.customDefs].map((d) => [d.id, d])), [project.customDefs]);
   const netlist = useMemo(() => buildNetlist(sheet, defs), [sheet, defs]);
@@ -766,7 +778,8 @@ export default function App() {
         case 'sim.slower': sim.setSpeed(Math.max(0.25, sim.speed / 2)); break;
         case 'sim.runStop': if (sim.status === 'running') sim.halt(); else sim.start(); break;
         default:
-          if (id.startsWith('file.recent.')) void openRecent(Number(id.slice('file.recent.'.length)));
+          if (id === 'file.recentClear') { recent.forEach((r) => removeRecent(r.path)); setRecent([]); }
+          else if (id.startsWith('file.recent.')) void openRecent(Number(id.slice('file.recent.'.length)));
           else if (id.startsWith('window.doc.')) switchDoc(id.slice('window.doc.'.length));
           else if (id.startsWith('stub:')) {
             const [, task, label] = id.split(':');
@@ -774,7 +787,7 @@ export default function App() {
           } else notify(`Not implemented: ${id}`);
       }
     },
-    [newProject, openFile, importFile, save, saveAs, exportSvg, exportPng, exportCctFile, notify, doc, project, sheet, defs, copySelection, deleteSelection, pasteClipboard, duplicateSelection, selectAll, fitContent, updateProject, sim, closeDoc, openRecent, switchDoc],
+    [newProject, openFile, importFile, save, saveAs, exportSvg, exportPng, exportCctFile, notify, doc, project, sheet, defs, copySelection, deleteSelection, pasteClipboard, duplicateSelection, selectAll, fitContent, updateProject, sim, closeDoc, openRecent, switchDoc, recent],
   );
 
   const onTool = useCallback((t: Tool) => {
@@ -834,7 +847,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <ClassicMenu menus={menus} onAction={handleAction} canUndo={menuStates.canUndo} canRedo={menuStates.canRedo} disabledIds={new Set([...(sim.status === 'running' ? ['sim.step'] : []), ...menuDisabled])} checks={{ 'options.lang.en': getLang() === 'en', 'options.lang.ru': getLang() === 'ru', 'options.grid': project.settings.showGrid, 'options.pinNames': project.settings.showPinNames, 'options.levelColors': levelColors, 'view.drawToolbar': showDrawBar, 'view.simToolbar': showSimBar, 'view.statusbar': showStatus, 'window.timing': timingOpen, 'window.library': showLibrary, 'sim.runStop': sim.status === 'running', 'sim.addAuto': autoAdd, [`window.doc.${activeDocRef.current}`]: true }} />
+      <ClassicMenu menus={menus} onAction={handleAction} onItemContext={(id) => { const r = recent[Number(id.slice('file.recent.'.length))]; if (r) setRecent(removeRecent(r.path)); }} canUndo={menuStates.canUndo} canRedo={menuStates.canRedo} disabledIds={new Set([...(sim.status === 'running' ? ['sim.step'] : []), ...menuDisabled])} checks={{ 'options.lang.en': getLang() === 'en', 'options.lang.ru': getLang() === 'ru', 'options.grid': project.settings.showGrid, 'options.pinNames': project.settings.showPinNames, 'options.levelColors': levelColors, 'view.drawToolbar': showDrawBar, 'view.simToolbar': showSimBar, 'view.statusbar': showStatus, 'window.timing': timingOpen, 'window.library': showLibrary, 'sim.runStop': sim.status === 'running', 'sim.addAuto': autoAdd, [`window.doc.${activeDocRef.current}`]: true }} />
       <Toolbars tool={tool} onTool={onTool} onAction={handleAction} timeNs={sim.time} running={sim.status === 'running'} paused={sim.status === 'paused'} speed={sim.speed} onSpeed={sim.setSpeed} autoAdd={autoAdd} showDraw={showDrawBar} showSim={showSimBar} />
       <div className="main">
         <div className="workspace-col">
@@ -937,10 +950,17 @@ export default function App() {
       {showStatus && <StatusBar message={statusMsg} cursor={cursor} zoom={view.zoom} time={sim.time} status={sim.status} sheetName={sheet.name} unstable={sim.unstable} />}
 
       {dialog?.kind === 'about' && (
-        <ClassicDialog title={t("About LogicCraft")} onClose={() => setDialog(null)} buttons={<button className="win-btn" onClick={() => setDialog(null)}>{t('OK')}</button>}>
+        <ClassicDialog title={t("About LogicCraft")} onClose={() => setDialog(null)} buttons={<button className="win-btn default" onClick={() => setDialog(null)}>{t('OK')}</button>}>
           <p><b>LogicCraft</b> — native schematic editor and simulator.</p>
           <p>Native project: Rust + Tauri + React. Libraries are loaded from the <b>LIBS</b> folder (LogicCraft .clf).</p>
-          <p>Version 0.1.0</p>
+          <p>{t('Version')} {__APP_VERSION__}</p>
+          <p><a href={REPO_URL} onClick={(e) => { e.preventDefault(); void openRepoUrl(REPO_URL); }} style={{ color: '#0000c0' }}>{REPO_URL}</a></p>
+          {latest && isNewerVersion(latest.tag, __APP_VERSION__) && (
+            <p><b>{t('New version available')}: {latest.tag}</b>{' '}
+              <a href={latest.url} onClick={(e) => { e.preventDefault(); void openRepoUrl(`${REPO_URL}/releases/latest`); }} style={{ color: '#0000c0' }}>{t('Download')}</a>
+            </p>
+          )}
+          {latest && !isNewerVersion(latest.tag, __APP_VERSION__) && <p style={{ opacity: 0.7 }}>{t('You have the latest version')}</p>}
         </ClassicDialog>
       )}
       {dialog?.kind === 'shortcuts' && (
