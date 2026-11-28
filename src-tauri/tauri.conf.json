@@ -35,6 +35,9 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "resources": ["resources/LIBS"]
+    "resources": ["resources/LIBS"],
+    "macOS": {
+      "signingIdentity": "-"
+    }
   }
 }
