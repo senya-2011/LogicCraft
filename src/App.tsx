@@ -532,7 +532,7 @@ export default function App() {
     setDocsTick((n) => n + 1);
   }, [doc]);
 
-  /** open one file (.cct is imported, .lwlab/.json are native projects) */
+  /** open one file (.cct is imported, .lcraft/.lwlab/.json are native projects) */
   const openLoadedFile = useCallback(
     (f: OpenedFile, announce: boolean) => {
       if (f.name.toLowerCase().endsWith('.cct')) {
@@ -591,7 +591,7 @@ export default function App() {
 
   const saveAs = useCallback(async () => {
     try {
-      const name = safeFileName(project.name, '.lwlab');
+      const name = safeFileName(project.name, '.lcraft');
       const path = await saveTextAs(name, serializeProject(project));
       if (path) {
         setProjectPath(path);
@@ -604,7 +604,7 @@ export default function App() {
   }, [project, doc, notify]);
 
   const save = useCallback(async () => {
-    if (isTauri && projectPath && projectPath.toLowerCase().endsWith('.lwlab')) {
+    if (isTauri && projectPath && /\.(lcraft|lwlab)$/i.test(projectPath)) {
       try {
         const { invoke } = await import('@tauri-apps/api/core');
         await invoke('write_text_file', { path: projectPath, contents: serializeProject(project) });

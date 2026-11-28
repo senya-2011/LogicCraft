@@ -37,8 +37,8 @@ export interface OpenedFile {
 }
 
 const EXT_CCT = ['cct'];
-const EXT_PROJECT = ['lwlab', 'json'];
-const EXT_ALL = ['cct', 'lwlab', 'json'];
+const EXT_PROJECT = ['lcraft', 'lwlab', 'json'];
+const EXT_ALL = ['cct', 'lcraft', 'lwlab', 'json'];
 
 function fileFromInput(accept: string): Promise<File | null> {
   return new Promise((resolve) => {
@@ -61,7 +61,7 @@ export async function openAnyFile(): Promise<OpenedFile | null> {
     const bytes = await invoke<number[]>('read_binary_file', { path: selected });
     return { path: selected, name: selected.split(/[\\/]/).pop() ?? 'file', bytes: new Uint8Array(bytes) };
   }
-  const f = await fileFromInput('.cct,.lwlab,.json');
+  const f = await fileFromInput('.cct,.lcraft,.lwlab,.json');
   if (!f) return null;
   return { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) };
 }
@@ -84,7 +84,7 @@ export async function openImportCct(): Promise<OpenedFile | null> {
 
 export async function saveTextAs(defaultName: string, contents: string): Promise<string | null> {
   if (isTauri) {
-    const ext = defaultName.split('.').pop() || 'lwlab';
+    const ext = defaultName.split('.').pop() || 'lcraft';
     const path = await saveDialog({
       defaultPath: defaultName,
       filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
@@ -179,7 +179,7 @@ export async function openManyFiles(): Promise<OpenedFile[]> {
     const input = document.createElement('input');
     input.type = 'file';
     input.multiple = true;
-    input.accept = '.cct,.lwlab,.json';
+    input.accept = '.cct,.lcraft,.lwlab,.json';
     input.onchange = async () => {
       const files = Array.from(input.files ?? []);
       resolve(await Promise.all(files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))));
