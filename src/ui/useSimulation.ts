@@ -23,6 +23,7 @@ export interface SimApi {
   pause: () => void;
   restart: () => void;
   stop: () => void;
+  halt: () => void;
   step: () => void;
   setSpeed: (s: number) => void;
   setInput: (partId: string, value: string | number) => void;
@@ -148,6 +149,14 @@ export function useSimulation(sheet: Sheet, defs: Map<string, PartDef>): SimApi 
     setStatusBoth('idle');
   }, [build, cancelLoop, publish, setStatusBoth]);
 
+  /** Stop running but keep time and traces (the Run button un-presses). */
+  const halt = useCallback(() => {
+    cancelLoop();
+    setStatusBoth('idle');
+    const sim = simRef.current;
+    if (sim) publish(sim);
+  }, [cancelLoop, publish, setStatusBoth]);
+
   const step = useCallback(() => {
     let sim = simRef.current;
     if (!sim) sim = build();
@@ -200,6 +209,7 @@ export function useSimulation(sheet: Sheet, defs: Map<string, PartDef>): SimApi 
     pause,
     restart,
     stop,
+    halt,
     step,
     setSpeed,
     setInput,

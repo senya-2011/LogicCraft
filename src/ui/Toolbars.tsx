@@ -9,11 +9,12 @@ interface Props {
   onAction: (id: string) => void;
   timeNs: number;
   running: boolean;
+  paused?: boolean;
   speed: number;
   onSpeed: (v: number) => void;
 }
 
-type Btn = { icon: number; title: string; action?: string; tool?: Tool; disabled?: boolean; gap?: boolean };
+type Btn = { icon: number; title: string; action?: string; tool?: Tool; disabled?: boolean; gap?: boolean; toggle?: 'run' | 'pause' };
 
 // Icon order follows the original LogicWorks toolbar (sprite index == position).
 const MAIN: Btn[] = [
@@ -46,24 +47,24 @@ const SIM: Btn[] = [
   { icon: 1, title: 'Fix-up', disabled: true },
   { icon: 2, title: 'Probe', disabled: true },
   { icon: 3, title: 'Unknown values', disabled: true },
-  { icon: 4, title: 'Run / stop simulation', action: 'sim.runStop' },
+  { icon: 4, title: 'Run / stop simulation', action: 'sim.runStop', toggle: 'run' },
   { icon: 5, title: 'Reset simulation', action: 'sim.reset' },
   { icon: 6, title: 'Delete', action: 'edit.delete' },
   { icon: 7, title: 'Junction', disabled: true, gap: true },
   { icon: 8, title: 'No connect', disabled: true },
   { icon: 9, title: 'Equal', disabled: true },
   { icon: 10, title: 'Single step', action: 'sim.step', gap: true },
-  { icon: 11, title: 'Pause', action: 'sim.stop' },
+  { icon: 11, title: 'Pause', action: 'sim.stop', toggle: 'pause' },
 ];
 
-function Bar({ buttons, sprite, tool, onTool, onAction }: { buttons: Btn[]; sprite: string; tool: Tool; onTool: (t: Tool) => void; onAction: (id: string) => void }) {
+function Bar({ buttons, sprite, tool, onTool, onAction, running, paused }: { buttons: Btn[]; sprite: string; tool: Tool; onTool: (t: Tool) => void; onAction: (id: string) => void; running?: boolean; paused?: boolean }) {
   return (
     <div className="toolbar-row">
       {buttons.map((b, i) => (
         <React.Fragment key={i}>
         {b.gap && <div className="toolbar-sep" />}
         <button
-          className={`tb-btn ${b.tool && tool === b.tool ? 'active' : ''}`}
+          className={`tb-btn ${(b.tool && tool === b.tool) || (b.toggle === 'run' && running) || (b.toggle === 'pause' && paused) ? 'active' : ''}`}
           title={t(b.title)}
           disabled={b.disabled}
           onClick={() => (b.tool ? onTool(b.tool) : b.action ? onAction(b.action) : undefined)}
@@ -76,7 +77,7 @@ function Bar({ buttons, sprite, tool, onTool, onAction }: { buttons: Btn[]; spri
   );
 }
 
-export function Toolbars({ tool, onTool, onAction, timeNs, running, speed, onSpeed }: Props) {
+export function Toolbars({ tool, onTool, onAction, timeNs, running, paused, speed, onSpeed }: Props) {
   return (
     <div className="toolbars">
       <div className="toolbar-line">
@@ -84,7 +85,7 @@ export function Toolbars({ tool, onTool, onAction, timeNs, running, speed, onSpe
         <div className="toolbar-gap" />
       </div>
       <div className="toolbar-line second">
-        <Bar buttons={SIM} sprite={new URL('../assets/toolbar-sim.png', import.meta.url).href} tool={tool} onTool={onTool} onAction={onAction} />
+        <Bar buttons={SIM} sprite={new URL('../assets/toolbar-sim.png', import.meta.url).href} tool={tool} onTool={onTool} onAction={onAction} running={running} paused={paused} />
         <div className="toolbar-gap" />
         <input className="speed-slider" type="range" min={0.25} max={4} step={0.25} value={speed} onChange={(e) => onSpeed(Number(e.target.value))} title={t("Simulation speed")} />
         <input className="time-display" value={formatTime(timeNs)} readOnly tabIndex={-1} />

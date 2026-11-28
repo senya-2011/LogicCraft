@@ -27,19 +27,22 @@ const WINDOWS = [
 
 const COLORS: Record<number, string> = { 0: '#2563eb', 1: '#dc2626', 2: '#b45309', 3: '#94a3b8' };
 
-function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
+function useWidth(open: boolean): [React.RefObject<HTMLDivElement | null>, number] {
   const ref = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(600);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ro = new ResizeObserver((entries) => {
-      const width = entries[0]?.contentRect.width ?? 600;
-      setW(Math.max(200, width));
-    });
+    const measure = () => setW(Math.max(200, Math.floor(el.getBoundingClientRect().width)));
+    measure();
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+    window.addEventListener('resize', measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [open]);
   return [ref, w];
 }
 
@@ -51,7 +54,8 @@ function yFor(v: Bit, row: number): number {
 
 export function TimingPanel(props: Props) {
   const [winNs, setWinNs] = useState(2e9);
-  const [wrapRef, width] = useWidth();
+  const zoomTime = (f: number) => setWinNs((w) => Math.min(3600e9, Math.max(1e3, w * f)));
+  const [wrapRef, width] = useWidth(props.open);
   const listRef = useRef<HTMLDivElement>(null);
 
   const signals = useMemo(() => {
@@ -74,12 +78,12 @@ export function TimingPanel(props: Props) {
   const rowH = 28;
 
   const tickStep = useMemo(() => {
-    const raw = (end - start) / 6;
+    const raw = (end - start) / Math.max(2, Math.floor(plotW / 90));
     const pow = Math.pow(10, Math.floor(Math.log10(Math.max(1, raw))));
     const m = raw / pow;
     const mult = m >= 5 ? 5 : m >= 2 ? 2 : 1;
     return pow * mult;
-  }, [start, end]);
+  }, [start, end, plotW]);
 
   if (!props.open) {
     return (
@@ -195,6 +199,8 @@ export function TimingPanel(props: Props) {
             </g>
           </svg>
           <div className="timing-strip">
+            <button className="chip" onClick={() => zoomTime(0.5)} title={t('Zoom in')}>+</button>
+            <button className="chip" onClick={() => zoomTime(2)} title={t('Zoom out')}>−</button>
             {WINDOWS.map((w) => (
               <button key={w.label} className={`chip ${winNs === w.ns ? 'active' : ''}`} onClick={() => setWinNs(w.ns)}>{w.label}</button>
             ))}

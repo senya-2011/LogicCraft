@@ -592,12 +592,13 @@ export default function App() {
         case 'help.libraries': setDialog({ kind: 'libraries' }); break;
         case 'sim.mode': setStatusMsg('Simulation tools'); break;
         case 'sim.run': sim.start(); break;
-        case 'sim.stop': sim.pause(); break;
+        case 'sim.halt': sim.halt(); break;
+        case 'sim.stop': if (sim.status === 'running') sim.pause(); else if (sim.status === 'paused') sim.start(); break;
         case 'sim.step': sim.step(); break;
         case 'sim.reset': sim.restart(); setSignalIds(new Set()); break;
         case 'sim.faster': sim.setSpeed(Math.min(4, sim.speed * 2)); break;
         case 'sim.slower': sim.setSpeed(Math.max(0.25, sim.speed / 2)); break;
-        case 'sim.runStop': if (sim.status === 'running') sim.pause(); else sim.start(); break;
+        case 'sim.runStop': if (sim.status === 'running') sim.halt(); else sim.start(); break;
         default: notify(`Not implemented: ${id}`);
       }
     },
@@ -647,7 +648,7 @@ export default function App() {
       else if (e.key === 'r' || e.key === 'R') rotateSelection();
       else if (e.key === 'm' || e.key === 'M') mirrorSelection();
       else if (e.key === 'f' || e.key === 'F') fitContent();
-      else if (e.key === ' ') { e.preventDefault(); if (sim.status === 'running') sim.pause(); else sim.start(); }
+      else if (e.key === ' ') { e.preventDefault(); if (sim.status === 'running') sim.halt(); else sim.start(); }
       else if (e.key === 's' || e.key === 'S') { if (e.shiftKey) { sim.restart(); setSignalIds(new Set()); } else sim.step(); }
     };
     window.addEventListener('keydown', k);
@@ -662,7 +663,7 @@ export default function App() {
   return (
     <div className="app">
       <ClassicMenu menus={menus} onAction={handleAction} canUndo={menuStates.canUndo} canRedo={menuStates.canRedo} checks={{ 'options.lang.en': getLang() === 'en', 'options.lang.ru': getLang() === 'ru', 'options.grid': project.settings.showGrid, 'options.pinNames': project.settings.showPinNames }} />
-      <Toolbars tool={tool} onTool={onTool} onAction={handleAction} timeNs={sim.time} running={sim.status === 'running'} speed={sim.speed} onSpeed={sim.setSpeed} />
+      <Toolbars tool={tool} onTool={onTool} onAction={handleAction} timeNs={sim.time} running={sim.status === 'running'} paused={sim.status === 'paused'} speed={sim.speed} onSpeed={sim.setSpeed} />
       <div className="main">
         <div className="workspace-col">
           <div className="canvas-frame">

@@ -241,3 +241,5 @@ button { cursor: default; }
 .context-menu .color-swatch:hover { outline: 2px solid var(--navy); }
 .context-menu .color-swatch.auto { background: var(--face); color: #000; font-size: 9px; line-height: 12px; text-align: center; }
 .canvas svg, .canvas-wrap svg { user-select: none; -webkit-user-select: none; }
+.timing-panel, .timing-panel * { user-select: none; -webkit-user-select: none; }
+.wave-svg text { pointer-events: none; }
