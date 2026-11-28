@@ -104,6 +104,12 @@ function pinLineAndBubble(def: PartDef, pin: PinDef, color: string, zoom = 1) {
   );
 }
 
+/** Largest font size (<= max) at which `text` fits inside `width` with a small margin. */
+function fitFont(text: string, width: number, max: number): number {
+  const chars = Math.max(1, text.length);
+  return Math.max(24, Math.min(max, (width * 0.88) / (chars * 0.58)));
+}
+
 export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPointerDown, onDoubleClick, zoom = 1 }: PartSymbolProps) {
   const bbox = partBBox(part, def);
   const isRect = def.body.kind === 'rect';
@@ -291,12 +297,12 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
           <>
             <rect x={body.x ?? 0} y={body.y ?? 0} width={body.width} height={body.height} rx={body.rounded ? 12 : 2} fill="#fffdf7" stroke={INK} strokeWidth={2.4} />
             {body.label && (
-              <text x={(body.x ?? 0) + body.width / 2} y={(body.y ?? 0) + 55} textAnchor="middle" fontSize={90} fontWeight={600} fill="#334155">
+              <text x={(body.x ?? 0) + body.width / 2} y={(body.y ?? 0) + 55} textAnchor="middle" fontSize={fitFont(body.label, body.width, 90)} fontWeight={600} fill="#334155">
                 {body.label}
               </text>
             )}
             {body.sublabel && (
-              <text x={(body.x ?? 0) + body.width / 2} y={(body.y ?? 0) + body.height - 35} textAnchor="middle" fontSize={80} fill="#64748b">
+              <text x={(body.x ?? 0) + body.width / 2} y={(body.y ?? 0) + body.height - 35} textAnchor="middle" fontSize={fitFont(body.sublabel ?? '', body.width, 80)} fill="#64748b">
                 {body.sublabel}
               </text>
             )}
@@ -397,15 +403,10 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
       </g>
 
       {/* reference / value labels, always upright */}
-      <text x={bbox.x1} y={bbox.y1 - 45} fontSize={100} fontFamily="ui-sans-serif, system-ui" fontWeight={600} fill="#475569">
+      <text x={bbox.x1} y={bbox.y1 - 26} fontSize={64} fontFamily="ui-sans-serif, system-ui" fontWeight={600} fill="#475569">
         {part.ref}
         {part.label ? ` · ${part.label}` : ''}
       </text>
-      {live && def.behavior.kind === 'probe' && (
-        <text x={bbox.x2 + 12} y={bbox.y1 + 40} fontSize={110} fontFamily="ui-monospace, monospace" fontWeight={700} fill={valueColor(pinVal(pinValues, part.id, 'IN'))}>
-          {bitName(pinVal(pinValues, part.id, 'IN') ?? 3)}
-        </text>
-      )}
     </g>
   );
 }

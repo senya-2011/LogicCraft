@@ -81,7 +81,7 @@ export default function App() {
   const [pending, setPending] = useState<PendingPart | null>(null);
   const [pendingRot, setPendingRot] = useState<0 | 90 | 180 | 270>(0);
   const [pendingMirror, setPendingMirror] = useState(false);
-  const [view, setView] = useState<View>({ x: 0, y: 0, zoom: 0.1 });
+  const [view, setView] = useState<View>({ x: 0, y: 0, zoom: 0.35 });
   const [fitRequest, setFitRequest] = useState(0);
   const [fitBox, setFitBox] = useState<BBox | null>(null);
   const [cursor, setCursor] = useState<Point | null>(null);
@@ -121,10 +121,8 @@ export default function App() {
     setFitBox(box);
     setFitRequest((n) => n + 1);
   }, []);
-  const fitPage = useCallback(
-    () => requestFit({ x1: PAGE.x, y1: PAGE.y, x2: PAGE.x + PAGE.w, y2: PAGE.y + PAGE.h }),
-    [requestFit],
-  );
+  // Start at a comfortable working size around the middle of the sheet instead of the whole page.
+  const fitPage = useCallback(() => requestFit({ x1: -900, y1: -500, x2: 900, y2: 500 }), [requestFit]);
   const fitContent = useCallback(() => requestFit(null), [requestFit]);
 
   useEffect(() => {
@@ -522,7 +520,7 @@ export default function App() {
         case 'view.statusbar': break;
         case 'view.library': case 'window.library': setShowLibrary((v) => !v); break;
         case 'view.browser': setDialog({ kind: 'libraries' }); break;
-        case 'view.normal': setView((v) => ({ ...v, zoom: 0.12 })); break;
+        case 'view.normal': setView((v) => ({ ...v, zoom: 0.35 })); break;
         case 'view.fit': fitContent(); break;
         case 'view.zoomIn': setView((v) => ({ ...v, zoom: Math.min(4, v.zoom * 1.25) })); break;
         case 'view.zoomOut': setView((v) => ({ ...v, zoom: Math.max(0.02, v.zoom / 1.25) })); break;
