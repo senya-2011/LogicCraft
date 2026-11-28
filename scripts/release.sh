@@ -6,7 +6,7 @@
 #   bash scripts/release.sh web        # только веб-версия
 #   bash scripts/release.sh mac        # только macOS
 #
-# Windows (.msi/.exe) на Mac не собирается: его собирает GitHub Actions по тегу (docs/RELEASING.md).
+# Windows (.msi/.exe) на Mac не собирается: его собирает GitHub Actions по тегу (.github/workflows/release.yml).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -80,4 +80,4 @@ awk -v v="## $VERSION" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md > "$OUT/RELE
 (cd "$OUT" && shasum -a 256 *.zip *.dmg 2>/dev/null > SHA256SUMS.txt || true)
 
 echo; echo "Готово: $OUT"; ls -lh "$OUT"
-echo; echo "Windows (.msi/.exe) собирает GitHub Actions: git tag v$VERSION && git push origin v$VERSION (docs/RELEASING.md)."
+echo; echo "Windows (.msi/.exe) собирает GitHub Actions: git tag v$VERSION && git push origin v$VERSION."

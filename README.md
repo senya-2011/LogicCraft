@@ -64,8 +64,6 @@ npm run check
 
 ## Сборка релиза
 
-Подробная инструкция: [docs/RELEASING.md](docs/RELEASING.md). Коротко:
-
 ```bash
 npm run release            # build/release/vX.Y.Z/: macOS (.zip), веб (.zip), заметки, контрольные суммы
 bash scripts/release.sh --dmg   # плюс .dmg (в обычном Terminal)
