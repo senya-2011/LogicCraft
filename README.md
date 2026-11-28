@@ -97,3 +97,28 @@ public/catalog.json каталог LIBS для веб-сборки
 ![Схема и симуляция](docs/screenshot-circuit.png)
 
 ![Импорт реального .cct](docs/screenshot-import.png)
+
+
+## Известные заглушки и открытые задачи
+
+Цель — полный паритет с LogicWorks 4. Всё, что ещё не сделано, получило номер в [docs/TASKS.md](docs/TASKS.md). В интерфейсе такие пункты открывают диалог «Not implemented yet» с номером задачи. Структура меню оригинала снята с живого окна: [docs/ORIGINAL_UI.md](docs/ORIGINAL_UI.md); полный анализ различий: [docs/PARITY.md](docs/PARITY.md).
+
+| Где в программе | Задача |
+|---|---|
+| Edit → Draw Bus, Schematic → New Breakout (шины) | T-001 |
+| Schematic → Push Into / Pop Up / Attach / Detach / Discard Sub-circuit (серые) | T-002 |
+| Window → Cascade, Tile (несколько документов) | T-003 |
+| Schematic → Sheet Size (рамка листа, листы) | T-004 |
+| Simulation → Simulation Params | T-005 |
+| Simulation → Clear Unknowns | T-006 |
+| Simulation → Stick Signals | T-007 |
+| Simulation → Import / Export / Print Timing, Timing Print Setup | T-008 |
+| Simulation → PROM/RAM/PLA Wizard | T-009 |
+| Edit → Zap | T-010 |
+| View → Magnify | T-011 |
+| Help → LogicWorks Online, Technical Support | T-012 |
+| File → Print Setup | T-013 |
+| Simulation → Add as Group | T-014 |
+| Серые кнопки второго тулбара (Fix-up, Wizard, Probe, Unknown) | T-015 |
+| File → Export LogicWorks .cct (экспорт частично отличается от оригинала) | T-016 |
+| Модель симуляции, детали 7400DEVS/SPICE/DISCRETE, детекторы, тестовые векторы | T-017…T-020 |

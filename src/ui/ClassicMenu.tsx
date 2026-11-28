@@ -19,7 +19,7 @@ function splitShortcut(text: string): { label: string; shortcut?: string } {
   return { label: a, shortcut: b };
 }
 
-export function ClassicMenu({ menus, onAction, canUndo, canRedo, checks = {} }: { menus: MenuDef[]; onAction: (id: string) => void; canUndo: boolean; canRedo: boolean; checks?: Record<string, boolean> }) {
+export function ClassicMenu({ menus, onAction, canUndo, canRedo, checks = {}, disabledIds }: { menus: MenuDef[]; onAction: (id: string) => void; canUndo: boolean; canRedo: boolean; checks?: Record<string, boolean>; disabledIds?: Set<string> }) {
   useLang();
   const [open, setOpen] = useState<number | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -32,7 +32,7 @@ export function ClassicMenu({ menus, onAction, canUndo, canRedo, checks = {} }: 
     return () => window.removeEventListener('pointerdown', close);
   }, [open]);
 
-  const disabled = (id: string) => (id === 'edit.undo' && !canUndo) || (id === 'edit.redo' && !canRedo);
+  const disabled = (id: string) => (id === 'edit.undo' && !canUndo) || (id === 'edit.redo' && !canRedo) || !!disabledIds?.has(id) || id.startsWith('stub:T-002');
 
   return (
     <div className="menubar" ref={ref}>

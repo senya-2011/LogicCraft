@@ -22,6 +22,7 @@ import { useDocument } from './ui/useDocument';
 import { useSimulation } from './ui/useSimulation';
 import { getLang, setLang, t, useLang } from './i18n';
 import { deleteBranch, setWireColor } from './core/wireEdit';
+import { partBBox } from './core/model';
 import { Canvas } from './ui/Canvas';
 import { ClassicMenu } from './ui/ClassicMenu';
 import { buildMenus } from './ui/menuData';
@@ -50,6 +51,7 @@ type DialogState =
   | { kind: 'shortcuts' }
   | { kind: 'message'; title: string; lines: string[] }
   | { kind: 'renameWire'; id: string; value: string }
+  | { kind: 'orientation' }
   | { kind: 'textLabel'; x: number; y: number }
   | { kind: 'attributes' }
   | { kind: 'libraries' }
@@ -98,6 +100,10 @@ export default function App() {
   const [timingWin, setTimingWin] = useState(2e9);
   const zoomTiming = useCallback((f: number) => setTimingWin((w) => Math.min(3600e9, Math.max(1e3, w * f))), []);
   const [levelColors, setLevelColors] = useState(false);
+  const [showDrawBar, setShowDrawBar] = useState(true);
+  const [showSimBar, setShowSimBar] = useState(true);
+  const [showStatus, setShowStatus] = useState(true);
+  const [autoAdd, setAutoAdd] = useState(true);
   const [showLibrary, setShowLibrary] = useState(true);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [statusMsg, setStatusMsg] = useState('Ready');
@@ -184,7 +190,7 @@ export default function App() {
       autoSignals.current = false;
       return;
     }
-    if (autoSignals.current) return;
+    if (autoSignals.current || !autoAdd) return;
     autoSignals.current = true;
     const ids = new Set<number>();
     for (const part of sheet.parts) {
@@ -204,7 +210,7 @@ export default function App() {
       if (id != null) ids.add(id);
     }
     setSignalIds(new Set([...ids].slice(0, 8)));
-  }, [sim.status, sheet, defs, netlist]);
+  }, [sim.status, sheet, defs, netlist, autoAdd]);
 
   // Editing is locked while the simulation is running (as in LogicWorks).
   const lastLockNote = useRef(0);
@@ -570,6 +576,32 @@ export default function App() {
         case 'edit.selectAll': selectAll(); break;
         case 'edit.text': setTool('text'); break;
         case 'edit.signal': setTool('wire'); break;
+        case 'view.drawToolbar': setShowDrawBar((v) => !v); break;
+        case 'view.simToolbar': setShowSimBar((v) => !v); break;
+        case 'view.statusbar': setShowStatus((v) => !v); break;
+        case 'sim.addAuto': setAutoAdd((v) => !v); break;
+        case 'window.current': break;
+        case 'schematic.orientation': setDialog({ kind: 'orientation' }); break;
+        case 'schematic.goto': {
+          const picked = sheet.parts.filter((p) => selection.has(p.id));
+          if (!picked.length) { notify('Select something first', true); break; }
+          let b: BBox | null = null;
+          for (const p of picked) {
+            const d = defs.get(p.defId);
+            if (!d) continue;
+            const pb = partBBox(p, d);
+            b = b ? { x1: Math.min(b.x1, pb.x1), y1: Math.min(b.y1, pb.y1), x2: Math.max(b.x2, pb.x2), y2: Math.max(b.y2, pb.y2) } : pb;
+          }
+          if (b) requestFit({ x1: b.x1 - 400, y1: b.y1 - 300, x2: b.x2 + 400, y2: b.y2 + 300 });
+          break;
+        }
+        case 'sim.addToTiming': {
+          const w = sheet.wires.find((x) => selection.has(x.id));
+          const nid = w ? netlist.pointToNet.get(pointKey(w.points[0])) : undefined;
+          if (nid != null) addSignal(nid);
+          else notify('Select a wire first', true);
+          break;
+        }
         case 'options.levelColors': setLevelColors((v) => !v); break;
         case 'options.lang.en': setLang('en'); break;
         case 'options.lang.ru': setLang('ru'); break;
@@ -618,7 +650,11 @@ export default function App() {
         case 'sim.faster': sim.setSpeed(Math.min(4, sim.speed * 2)); break;
         case 'sim.slower': sim.setSpeed(Math.max(0.25, sim.speed / 2)); break;
         case 'sim.runStop': if (sim.status === 'running') sim.halt(); else sim.start(); break;
-        default: notify(`Not implemented: ${id}`);
+        default:
+          if (id.startsWith('stub:')) {
+            const [, task, label] = id.split(':');
+            setDialog({ kind: 'message', title: label || 'Not implemented', lines: ['Not implemented yet (see docs/TASKS.md).', `Task ${task}`] });
+          } else notify(`Not implemented: ${id}`);
       }
     },
     [newProject, openFile, importFile, save, saveAs, exportSvg, exportPng, exportCctFile, notify, doc, project, sheet, defs, copySelection, deleteSelection, pasteClipboard, duplicateSelection, selectAll, fitContent, updateProject, sim],
@@ -641,13 +677,12 @@ export default function App() {
         const key = e.key.toLowerCase();
         const combo = `Ctrl+${e.shiftKey ? 'Shift+' : ''}${e.key.toUpperCase()}`;
         const menuId = shortcutMap.get(combo);
-        const builtin = ['n', 'o', 's', 'z', 'y', 'c', 'v', 'x', 'd', 'a'];
+        const builtin = ['n', 'o', 's', 'z', 'c', 'v', 'x', 'd', 'a'];
         if (menuId && !(builtin.includes(key) && !e.shiftKey)) { e.preventDefault(); handleAction(menuId); return; }
         if (key === 'n') { e.preventDefault(); void newProject(); }
         else if (key === 'o') { e.preventDefault(); void openFile(); }
         else if (key === 's') { e.preventDefault(); void save(); }
         else if (key === 'z') { e.preventDefault(); if (!editBlocked()) { e.shiftKey ? doc.redo() : doc.undo(); } }
-        else if (key === 'y') { e.preventDefault(); if (!editBlocked()) doc.redo(); }
         else if (key === 'c') { e.preventDefault(); copySelection(); }
         else if (key === 'v') { e.preventDefault(); pasteClipboard(); }
         else if (key === 'x') { e.preventDefault(); copySelection(); deleteSelection(); }
@@ -667,7 +702,7 @@ export default function App() {
       else if (e.key === 'r' || e.key === 'R') rotateSelection();
       else if (e.key === 'm' || e.key === 'M') mirrorSelection();
       else if (e.key === 'f' || e.key === 'F') fitContent();
-      else if (e.key === ' ') { e.preventDefault(); if (sim.status === 'running') sim.halt(); else sim.start(); }
+      else if (e.key === ' ') { e.preventDefault(); setTool('select'); setPending(null); }
       else if (e.key === 's' || e.key === 'S') { if (e.shiftKey) { sim.restart(); setSignalIds(new Set()); } else sim.step(); }
     };
     window.addEventListener('keydown', k);
@@ -677,12 +712,13 @@ export default function App() {
   const selectedPart = sheet.parts.find((p) => selection.size === 1 && selection.has(p.id));
   const selectedDef = selectedPart ? defs.get(selectedPart.defId) : undefined;
 
+  const menuDisabled: string[] = [];
   const menuStates = { canUndo: doc.past.length > 0, canRedo: doc.future.length > 0 };
 
   return (
     <div className="app">
-      <ClassicMenu menus={menus} onAction={handleAction} canUndo={menuStates.canUndo} canRedo={menuStates.canRedo} checks={{ 'options.lang.en': getLang() === 'en', 'options.lang.ru': getLang() === 'ru', 'options.grid': project.settings.showGrid, 'options.pinNames': project.settings.showPinNames, 'options.levelColors': levelColors }} />
-      <Toolbars tool={tool} onTool={onTool} onAction={handleAction} timeNs={sim.time} running={sim.status === 'running'} paused={sim.status === 'paused'} speed={sim.speed} onSpeed={sim.setSpeed} />
+      <ClassicMenu menus={menus} onAction={handleAction} canUndo={menuStates.canUndo} canRedo={menuStates.canRedo} disabledIds={new Set([...(sim.status === 'running' ? ['sim.step'] : []), ...menuDisabled])} checks={{ 'options.lang.en': getLang() === 'en', 'options.lang.ru': getLang() === 'ru', 'options.grid': project.settings.showGrid, 'options.pinNames': project.settings.showPinNames, 'options.levelColors': levelColors, 'view.drawToolbar': showDrawBar, 'view.simToolbar': showSimBar, 'view.statusbar': showStatus, 'window.timing': timingOpen, 'window.library': showLibrary, 'sim.runStop': sim.status === 'running', 'sim.addAuto': autoAdd, 'window.current': true }} />
+      <Toolbars tool={tool} onTool={onTool} onAction={handleAction} timeNs={sim.time} running={sim.status === 'running'} paused={sim.status === 'paused'} speed={sim.speed} onSpeed={sim.setSpeed} showDraw={showDrawBar} showSim={showSimBar} />
       <div className="main">
         <div className="workspace-col">
           <div className="canvas-frame">
@@ -775,7 +811,7 @@ export default function App() {
           />
         )}
       </div>
-      <StatusBar message={statusMsg} cursor={cursor} zoom={view.zoom} time={sim.time} status={sim.status} sheetName={sheet.name} />
+      {showStatus && <StatusBar message={statusMsg} cursor={cursor} zoom={view.zoom} time={sim.time} status={sim.status} sheetName={sheet.name} />}
 
       {dialog?.kind === 'about' && (
         <ClassicDialog title={t("About LogicCraft")} onClose={() => setDialog(null)} buttons={<button className="win-btn" onClick={() => setDialog(null)}>{t('OK')}</button>}>
@@ -830,6 +866,12 @@ export default function App() {
       {dialog?.kind === 'textLabel' && (
         <ClassicDialog title={t("Add Text")} onClose={() => setDialog(null)} buttons={<><button className="win-btn" onClick={() => setDialog(null)}>{t('Cancel')}</button><button className="win-btn default" onClick={(e) => { const v = (document.getElementById('text-label-input') as HTMLInputElement)?.value ?? 'Text'; if (v.trim()) updateSheet((d) => void newLabel(d, dialog.x, dialog.y, v, 'text')); setDialog(null); }}>{t('OK')}</button></>}>
           <div className="form-row"><label>{t('Text')}</label><input id="text-label-input" className="classic-input" defaultValue="Text" autoFocus /></div>
+        </ClassicDialog>
+      )}
+      {dialog?.kind === 'orientation' && (
+        <ClassicDialog title={t('Orientation')} onClose={() => setDialog(null)} buttons={<button className="win-btn" onClick={() => setDialog(null)}>{t('Close')}</button>}>
+          <div className="form-row"><button className="win-btn" onClick={() => rotateSelection()}>{t('Rotate 90°')}</button><button className="win-btn" onClick={() => mirrorSelection()}>{t('Mirror')}</button></div>
+          <p className="muted">{t('Applies to the selected parts.')}</p>
         </ClassicDialog>
       )}
       {dialog?.kind === 'renameWire' && (

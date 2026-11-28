@@ -10,6 +10,8 @@ interface Props {
   timeNs: number;
   running: boolean;
   paused?: boolean;
+  showDraw?: boolean;
+  showSim?: boolean;
   speed: number;
   onSpeed: (v: number) => void;
 }
@@ -77,19 +79,19 @@ function Bar({ buttons, sprite, tool, onTool, onAction, running, paused }: { but
   );
 }
 
-export function Toolbars({ tool, onTool, onAction, timeNs, running, paused, speed, onSpeed }: Props) {
+export function Toolbars({ tool, onTool, onAction, timeNs, running, paused, speed, onSpeed, showDraw = true, showSim = true }: Props) {
   return (
     <div className="toolbars">
-      <div className="toolbar-line">
+      {showDraw && <div className="toolbar-line">
         <Bar buttons={MAIN} sprite={new URL('../assets/toolbar-main.png', import.meta.url).href} tool={tool} onTool={onTool} onAction={onAction} />
         <div className="toolbar-gap" />
-      </div>
-      <div className="toolbar-line second">
+      </div>}
+      {showSim && <div className="toolbar-line second">
         <Bar buttons={SIM} sprite={new URL('../assets/toolbar-sim.png', import.meta.url).href} tool={tool} onTool={onTool} onAction={onAction} running={running} paused={paused} />
         <div className="toolbar-gap" />
         <input className="speed-slider" type="range" min={0.25} max={4} step={0.25} value={speed} onChange={(e) => onSpeed(Number(e.target.value))} title={t("Simulation speed")} />
         <input className="time-display" value={formatTime(timeNs)} readOnly tabIndex={-1} />
-      </div>
+      </div>}
     </div>
   );
 }
