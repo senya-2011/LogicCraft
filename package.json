@@ -11,7 +11,12 @@
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
-    "web:build": "tsc --noEmit && vite build"
+    "web:build": "tsc --noEmit && vite build",
+    "release": "bash scripts/release.sh",
+    "release:web": "bash scripts/release.sh web",
+    "release:mac": "bash scripts/release.sh mac",
+    "screenshots": "npm run build && node scripts/screenshots.mjs",
+    "check": "tsc --noEmit && esbuild tools/check-parts.ts --bundle --platform=node --format=esm --outfile=build/check.mjs --log-level=error && node build/check.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.9.0",

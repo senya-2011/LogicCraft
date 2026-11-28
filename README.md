@@ -1,13 +1,22 @@
 # LogicCraft
 
+![Схема NAND с симуляцией и диаграммой Timing](docs/screenshots/nand-simulation.png)
+
 Нативный редактор схем и симулятор цифровой логики (Rust + Tauri + React/TypeScript) с интерфейсом классического LogicWorks 4. Версия **0.1.0**: macOS (Windows собирается из того же кода через GitHub Actions). Цель проекта — полный паритет с LogicWorks 4, а затем веб-версия и остальные платформы. Приложение учебное.
 
 ## Что уже есть в 0.1.0
 
+Главное окно и меню Simulation (скриншоты обновляются командой `npm run screenshots`):
+
+![Главное окно](docs/screenshots/main.png)
+
+![Меню Simulation](docs/screenshots/menu-simulation.png)
+
+
 - Интерфейс как у оригинала: меню File, Edit, View, Schematic, Simulation, Window, Help; два тулбара с оригинальными иконками; палитра библиотек справа; окно Timing снизу. EN и RU (Help → English / Русский).
 - Схема: детали из библиотек `.clf` (10 библиотек, 523 детали), ортогональные провода, T-соединения, имена цепей, поворот и отражение, копирование (вставка по курсору), Zap, пробник сигнала.
 - Провода: перетаскивание сегментов и вершин, «ступеньки» (Alt), начало провода из узла, пина или с провода, удаление участка до узла, цвет провода или всей цепи (правый клик).
-- Симуляция: переключатели, кнопки, hex-клавиатура и пробы работают без запуска; Run, Pause, Step, Reset; триггеры, регистры, счётчики стартуют в неизвестном состоянии (X), Clear Unknowns; индикатор неустойчивости.
+- Симуляция: переключатели, кнопки, hex-клавиатура и пробы работают без запуска; Run, Pause, Step, Reset; триггеры и защёлки стартуют в неизвестном состоянии (X), Clear Unknowns; индикатор неустойчивости.
 - Timing: диаграмма, масштаб, автодобавление сигналов.
 - Файлы: свой формат `.lwlab` (хранит цвета проводов), импорт `.cct`, **экспорт `.cct` для LogicWorks 4**, экспорт SVG и PNG (с цветами и названиями цепей).
 - Логика деталей проверена скриптом `tools/check-parts.ts` (581 проверка: вентили, триггеры, счётчики, мультиплексоры, сумматоры, часть микросхем 74xx).
@@ -47,38 +56,23 @@ npm run tauri dev        # нативное окно
 npm run dev              # только фронтенд в браузере (http://127.0.0.1:5173)
 ```
 
-Проверки:
+Проверки типов и логики деталей:
 
 ```bash
-npx tsc --noEmit
-npx esbuild tools/check-parts.ts --bundle --platform=node --format=esm --outfile=/tmp/cp.mjs && node /tmp/cp.mjs
+npm run check
 ```
 
-## Сборка релиза (macOS и Windows)
+## Сборка релиза
 
-**macOS** (на Mac):
+Подробная инструкция: [docs/RELEASING.md](docs/RELEASING.md). Коротко:
 
 ```bash
-npm ci
-npx tauri build --bundles app,dmg     # без DMG: --bundles app
-# результат: src-tauri/target/release/bundle/macos/LogicCraft.app и .../dmg/LogicCraft_0.1.0_aarch64.dmg
+npm run release            # build/release/vX.Y.Z/: macOS (.zip), веб (.zip), заметки, контрольные суммы
+bash scripts/release.sh --dmg   # плюс .dmg (в обычном Terminal)
+git tag vX.Y.Z && git push origin vX.Y.Z   # GitHub Actions соберёт macOS и Windows и приложит установщики к черновику релиза
 ```
 
-Сборка идёт под архитектуру вашего Mac (Apple Silicon = aarch64). Для Intel: `rustup target add x86_64-apple-darwin` и `npx tauri build --target x86_64-apple-darwin`. Приложение не подписано: при первом запуске ПКМ → «Открыть».
-
-**Windows**: собирается на Windows (кросс-компиляция с Mac не поддерживается). Два способа:
-
-1. *Автоматически через GitHub Actions* (рекомендуется): файл `.github/workflows/release.yml` собирает macOS (aarch64 и x86_64) и Windows и кладёт установщики (`.dmg`, `.msi`, `.exe`) в черновик релиза.
-
-   ```bash
-   git push origin main
-   git tag v0.1.0            # тег уже создан локально
-   git push origin v0.1.0
-   ```
-   Затем на GitHub: Releases → черновик `LogicCraft v0.1.0` → проверить файлы → Publish.
-2. *Вручную на Windows*: установить Node.js 20+, Rust (MSVC toolchain), Visual Studio Build Tools (C++), затем `npm ci` и `npx tauri build`. Результат: `src-tauri\target\release\bundle\msi\*.msi` и `...\nsis\*.exe`. WebView2 в Windows 11 уже есть.
-
-Перед публикацией релиза посмотрите лицензию библиотек `.clf` из оригинального LogicWorks (`src-tauri/resources/LIBS`): они упаковываются в приложение.
+Windows (`.msi`/`.exe`) на Mac не собирается, его собирает GitHub Actions (`.github/workflows/release.yml`) или Windows-машина (`npm ci && npx tauri build`).
 
 ## Библиотеки LIBS
 
@@ -92,7 +86,8 @@ src/core/             модель схемы, геометрия, связи, �
 src/ui/               интерфейс: Canvas, меню, тулбары, Timing, палитра, диалоги
 src/i18n.ts           словарь EN/RU
 tools/                скрипты проверки логики деталей и экспорта .cct
-docs/                 TASKS.md (задачи), PARITY.md (анализ), ORIGINAL_UI.md (меню оригинала), cct-format.md, ROADMAP.md
+scripts/              release.sh (релизные сборки), screenshots.mjs (скриншоты для README)
+docs/                 TASKS.md (задачи), PARITY.md (анализ), ORIGINAL_UI.md (меню оригинала), cct-format.md, RELEASING.md, ROADMAP.md
 public/               каталог LIBS и символы для веб-режима
 ```
 
