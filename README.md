@@ -122,3 +122,4 @@ public/catalog.json каталог LIBS для веб-сборки
 | Серые кнопки второго тулбара (Fix-up, Wizard, Probe, Unknown) | T-015 |
 | File → Export LogicWorks .cct (экспорт частично отличается от оригинала) | T-016 |
 | Модель симуляции, детали 7400DEVS/SPICE/DISCRETE, детекторы, тестовые векторы | T-017…T-020 |
+| Диалоги оригинала (info-диалоги, Orientation, Preferences, Sheet/Border/Hierarchy Wizards, атрибуты, Export Wizard, Delay/Clock Parameters, Timing Options, PLA wizards, Librarian, редактор символов), контекстные меню, точные подсказки тулбаров | T-027…T-040 |
