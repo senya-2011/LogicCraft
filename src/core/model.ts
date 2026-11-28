@@ -253,8 +253,15 @@ export function rotatePoint(p: Point, rotation: Rotation): Point {
   }
 }
 
+/** user-chosen size multiplier of a part (props.scale); 1 = original size */
+export function partScale(inst: PartInstance): number {
+  const k = Number(inst.props?.scale);
+  return Number.isFinite(k) && k > 0 ? Math.min(6, Math.max(0.2, k)) : 1;
+}
+
 export function localToWorld(inst: PartInstance, p: Point): Point {
-  let pt = p;
+  const k = partScale(inst);
+  let pt = k === 1 ? p : { x: p.x * k, y: p.y * k };
   if (inst.mirror) pt = { x: -pt.x, y: pt.y };
   pt = rotatePoint(pt, inst.rotation);
   return { x: inst.x + pt.x, y: inst.y + pt.y };
@@ -264,7 +271,8 @@ export function worldToLocal(inst: PartInstance, p: Point): Point {
   const q = { x: p.x - inst.x, y: p.y - inst.y };
   let pt = rotatePoint(q, ((360 - inst.rotation) % 360) as Rotation);
   if (inst.mirror) pt = { x: -pt.x, y: pt.y };
-  return pt;
+  const k = partScale(inst);
+  return k === 1 ? pt : { x: pt.x / k, y: pt.y / k };
 }
 
 export function pinWorld(inst: PartInstance, pin: PinDef): Point {

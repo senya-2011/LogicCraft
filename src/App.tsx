@@ -17,7 +17,7 @@ import { BUILTIN_DEFS, defsByCategory } from './core/parts/library';
 import { importCct } from './core/io/cct';
 import { exportCct } from './core/io/cctExport';
 import { parseProject, safeFileName, serializeProject } from './core/io/project';
-import { cloneItemsFromProject, deleteItems, mirrorPart, newLabel, pasteItems, rotatePart } from './core/edit';
+import { normalizeForExport, patchPart, cloneItemsFromProject, deleteItems, mirrorPart, newLabel, pasteItems, rotatePart } from './core/edit';
 import { svgStringForSheet, printSheet } from './core/io/export';
 import { useDocument } from './ui/useDocument';
 import { useSimulation } from './ui/useSimulation';
@@ -639,7 +639,7 @@ export default function App() {
   const exportCctFile = useCallback(async () => {
     try {
       const db = await loadLwSymbolDb();
-      const r = exportCct(project, sheet, db);
+      const r = exportCct(project, { ...sheet, ...normalizeForExport(sheet, defs) }, db);
       const path = await saveBytesAs(safeFileName(project.name, '.cct'), r.bytes);
       if (!path) return;
       const lines = [`${path.split(/[\\/]/).pop()}: ${r.stats.parts} parts, ${r.stats.nets} nets.`, ...r.warnings];
@@ -1007,7 +1007,7 @@ export default function App() {
           part={selectedPart}
           def={selectedDef}
           onClose={() => setDialog(null)}
-          onApply={(patch) => updateSheet((d) => { const p = d.parts.find((x) => x.id === selectedPart.id); if (p) Object.assign(p, patch); })}
+          onApply={(patch) => updateSheet((d) => patchPart(d, defs, selectedPart.id, patch))}
         />
       )}
       {toast && <div className={`toast ${toast.error ? 'error' : ''}`}>{toast.text}</div>}

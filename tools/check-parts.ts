@@ -11,6 +11,7 @@ for (const n of ['AND-2', 'AND-2 (1-Inv)', 'AND-2 (2-Inv)', 'NAND-3 (2-Inv)', 'N
 
 // ---- gate truth tables through the real simulator ----
 import { pinWorld, uid, type PartInstance, type Wire } from '../src/core/model';
+import { patchPart, normalizeForExport } from '../src/core/edit';
 import { Simulator } from '../src/core/sim/engine';
 import { BUILTIN_DEFS } from '../src/core/parts/library';
 
@@ -238,5 +239,22 @@ quad('74_30', [[['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], 'Y']], (b) => 1 - b.re
   r.pulse('CLK'); expect('shift 1', r.word('Q', 4), 1);
   r.set('SI', 0); r.pulse('CLK'); expect('shift 2', r.word('Q', 4), 2);
   r.pulse('CLK'); expect('shift 3', r.word('Q', 4), 4);
+}
+{ // size/colour: scaled parts keep their wires, export drops appearance and restores default pin positions
+  const sheet = createEmptyProject('x').sheets[0];
+  const notDef = defsMap.get('NOT')!;
+  const part: PartInstance = { id: 'N', defId: 'NOT', x: 500, y: 300, rotation: 0, mirror: false, ref: 'NOT1', props: {} };
+  sheet.parts.push(part);
+  const pa = pinWorld(part, notDef.pins[0]);
+  sheet.wires.push({ id: 'w1', points: [{ x: pa.x - 300, y: pa.y }, pa] });
+  patchPart(sheet, defsMap, 'N', { props: { scale: '2', fill: '#ff0000' } });
+  const scaledPin = pinWorld(sheet.parts[0], notDef.pins[0]);
+  const w = sheet.wires[0].points;
+  expect('scaled wire end follows pin', Math.abs(w[w.length - 1].x - scaledPin.x) + Math.abs(w[w.length - 1].y - scaledPin.y), 0);
+  const norm = normalizeForExport(sheet, defsMap);
+  const plainPin = pinWorld({ ...part, props: {} }, notDef.pins[0]);
+  const e = norm.wires[0].points;
+  expect('export wire ends on default pin', Math.abs(e[e.length - 1].x - plainPin.x) + Math.abs(e[e.length - 1].y - plainPin.y), 0);
+  expect('export drops appearance props', Object.keys(norm.parts[0].props).length, 0);
 }
 console.log(`total: ${tests} checks, ${failed} failures`);
