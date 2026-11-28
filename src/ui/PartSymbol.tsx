@@ -403,7 +403,7 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
       </g>
 
       {/* reference / value labels, always upright */}
-      <text x={bbox.x1} y={bbox.y1 - 26} fontSize={64} fontFamily="ui-sans-serif, system-ui" fontWeight={600} fill="#475569">
+      <text x={bbox.x1} y={bbox.y1 - 26} fontSize={64} fontFamily="ui-sans-serif, system-ui" fontWeight={600} fill="#475569" stroke="#fff" strokeWidth={8} paintOrder="stroke">
         {part.ref}
         {part.label ? ` · ${part.label}` : ''}
       </text>

@@ -822,9 +822,31 @@ export function Canvas(props: CanvasProps) {
           {sheet.wires.map((w) => {
             if (!w.netName) return null;
             if (view.zoom < 0.28) return null;
-            const mid = w.points[Math.floor(w.points.length / 2)];
+            // put the name on the longest segment, centred, with a white halo for legibility
+            let bi = 0;
+            let bl = -1;
+            for (let i = 0; i + 1 < w.points.length; i++) {
+              const l = Math.hypot(w.points[i + 1].x - w.points[i].x, w.points[i + 1].y - w.points[i].y);
+              if (l > bl) { bl = l; bi = i; }
+            }
+            const a = w.points[bi];
+            const b = w.points[bi + 1] ?? a;
+            const horizontal = Math.abs(a.y - b.y) < 0.01;
+            const mx = (a.x + b.x) / 2;
+            const my = (a.y + b.y) / 2;
             return (
-              <text key={`n${w.id}`} x={mid.x + 8} y={mid.y - 8} fontSize={70} fill="#000080" fontFamily="'MS Sans Serif', Tahoma, sans-serif">
+              <text
+                key={`n${w.id}`}
+                x={horizontal ? mx : mx + 14}
+                y={horizontal ? my - 14 : my}
+                textAnchor={horizontal ? 'middle' : 'start'}
+                fontSize={Math.min(60, Math.max(30, bl / (w.netName.length * 0.75)))}
+                fill="#000080"
+                stroke="#fff"
+                strokeWidth={8}
+                paintOrder="stroke"
+                fontFamily="'MS Sans Serif', Tahoma, sans-serif"
+              >
                 {w.netName}
               </text>
             );
