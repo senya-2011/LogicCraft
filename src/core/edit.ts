@@ -1,5 +1,6 @@
 import {
   nextRef,
+  refPrefix,
   partBBox,
   pinWorld,
   uid,
@@ -141,7 +142,7 @@ export function pasteItems(
     copy.x += dx;
     copy.y += dy;
     const def = defs.get(copy.defId);
-    copy.ref = def ? nextRef(sheet, def.prefix) : `${copy.ref}_copy`;
+    copy.ref = def ? nextRef(sheet, refPrefix(def)) : `${copy.ref}_copy`;
     idMap.set(part.id, copy.id);
     sheet.parts.push(copy);
     selection.add(copy.id);

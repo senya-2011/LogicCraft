@@ -382,6 +382,13 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
           let tx = edge.x;
           let ty = edge.y;
           let anchor: 'start' | 'middle' | 'end' = 'start';
+          if (body.kind === 'gate') {
+            // gates: names sit inside the body with a gap from the edge / bubble
+            const gap = pin.inverted ? 26 : 16;
+            const outSide = pin.dir === 'out' || pin.x >= gateBounds(body).right;
+            tx = outSide ? edge.x - gap : edge.x + gap;
+            anchor = outSide ? 'end' : 'start';
+          }
           if (body.kind === 'rect' || body.kind === 'shape') {
             const bx = body.kind === 'rect' ? body.x ?? 0 : 0;
             const by = body.kind === 'rect' ? body.y ?? 0 : 0;
@@ -409,7 +416,7 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
                   x={tx}
                   y={ty + (pin.y < 0 || pin.y > (body.height ?? 0) ? 0 : 6)}
                   textAnchor={anchor}
-                  fontSize={80}
+                  fontSize={body.kind === 'gate' ? 56 : 80}
                   fontFamily="ui-sans-serif, system-ui"
                   fill={live && v === 1 ? '#b91c1c' : '#334155'}
                 >
@@ -434,7 +441,7 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
       </g>
 
       {/* reference / value labels, always upright */}
-      <text x={bbox.x1} y={bbox.y1 - 34} fontSize={60} fontFamily="ui-sans-serif, system-ui" fontWeight={600} fill="#475569" stroke="#fff" strokeWidth={8} paintOrder="stroke">
+      <text x={bbox.x1} y={bbox.y1 - 46} fontSize={60} fontFamily="ui-sans-serif, system-ui" fontWeight={600} fill="#475569" stroke="#fff" strokeWidth={8} paintOrder="stroke">
         {part.ref}
         {part.label ? ` · ${part.label}` : ''}
       </text>

@@ -5,8 +5,18 @@ export function gateBounds(body: Extract<BodyDef, { kind: 'gate' }>) {
   const h = body.height;
   const left = body.left ?? 70;
   const right = body.right ?? w - 100;
-  const top = body.top ?? 10;
-  const bottom = body.bottom ?? h - 10;
+  let top = body.top ?? 10;
+  let bottom = body.bottom ?? h - 10;
+  if (body.shape === 'not' || body.shape === 'buffer') {
+    // inverter / buffer: equilateral triangle centred between the pins (also for imported symbols)
+    const cy = (top + bottom) / 2;
+    const side = Math.min(bottom - top, 200);
+    const len = side * 0.866;
+    top = cy - side / 2;
+    bottom = cy + side / 2;
+    const l = Math.max(0, (w - len) / 2);
+    return { left: l, right: l + len, top, bottom, bubbleX: l + len, bubbleY: cy, bubbleR: 10 };
+  }
   return { left, right, top, bottom, bubbleX: right, bubbleY: top + (bottom - top) / 2, bubbleR: 10 };
 }
 

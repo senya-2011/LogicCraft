@@ -14,6 +14,7 @@ import {
   createEmptyProject,
   localToWorld,
   nextRef,
+  refPrefix,
   uid,
   type BodyDef,
   type PartDef,
@@ -497,7 +498,7 @@ export function importCct(data: ArrayBuffer | Uint8Array | string, fileName = 'Ð
       y: py,
       rotation: orient.rotation,
       mirror: orient.mirror,
-      ref: nextRef(sheet, def.prefix),
+      ref: nextRef(sheet, refPrefix(def)),
       props: { ...(def.defaults ?? {}) },
     };
     if (def.behavior.kind === 'switch' || def.behavior.kind === 'pushbutton') part.props.value = '0';

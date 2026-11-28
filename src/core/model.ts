@@ -339,6 +339,16 @@ export function listRefPrefixes(sheet: Sheet): Record<string, number> {
   return result;
 }
 
+/** Reference prefix for a part: gates are named after their type (NAND1, NOT2), the rest use def.prefix. */
+export function refPrefix(def: PartDef): string {
+  const k = def.behavior.kind;
+  if (def.prefix === 'U' && (k === 'gate' || k === 'not' || k === 'buffer')) {
+    const m = /^([A-Za-z]+)/.exec(def.name.trim());
+    if (m) return m[1].toUpperCase().replace(/^BUFFER$/, 'BUF');
+  }
+  return def.prefix;
+}
+
 export function nextRef(sheet: Sheet, prefix: string): string {
   const used = listRefPrefixes(sheet);
   let n = (used[prefix] ?? 0) + 1;

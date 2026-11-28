@@ -3,6 +3,7 @@ import {
   PAGE,
   createEmptyProject,
   nextRef,
+  refPrefix,
   type BBox,
   type PartDef,
   type PartInstance,
@@ -355,7 +356,7 @@ export default function App() {
           y,
           rotation: pendingRot,
           mirror: pendingMirror,
-          ref: nextRef(s, def.prefix),
+          ref: nextRef(s, refPrefix(def)),
           props: { ...(def.defaults ?? {}) },
         });
       });
