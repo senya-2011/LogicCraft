@@ -299,6 +299,7 @@ export function removeRecent(path: string): RecentFile[] {
 }
 
 export const REPO_URL = 'https://github.com/senya-2011/LogicCraft';
+export const SITE_URL = 'https://senya-2011.github.io/LogicCraft/';
 
 export async function openRepoUrl(url: string): Promise<void> {
   if (isTauri) await invoke('open_url', { url });

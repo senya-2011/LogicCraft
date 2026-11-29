@@ -172,8 +172,9 @@ function buildMenusRaw(recent: RecentItem[], docs: DocItem[]): MenuDef[] {
       label: '&Help',
       entries: [
         item('help.about', '&About LogicCraft...'),
-        stub('T-012', 'LogicWorks &Online'),
-        stub('T-012', 'Technical &Support'),
+        item('help.website', 'LogicCraft &Website'),
+        item('help.github', '&GitHub Repository'),
+        item('help.issues', 'Report an &Issue...'),
         sep,
         item('help.shortcuts', 'Keyboard Shortcuts...'),
         item('help.libraries', 'Library Folder...'),

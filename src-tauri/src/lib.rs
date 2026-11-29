@@ -92,11 +92,13 @@ fn app_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
 
-/// Open a project link in the default browser. Only LogicCraft's own GitHub pages are allowed.
+/// Open a project link in the default browser. Only LogicCraft's own GitHub pages and website are allowed.
 #[tauri::command]
 fn open_url(url: String) -> Result<(), String> {
     const BASE: &str = "https://github.com/senya-2011/LogicCraft";
-    if !(url == BASE || url.starts_with(&format!("{BASE}/"))) || url.chars().any(|c| c.is_whitespace() || c == '"') {
+    const SITE: &str = "https://senya-2011.github.io/LogicCraft";
+    let allowed = |base: &str| url == base || url.starts_with(&format!("{base}/"));
+    if !(allowed(BASE) || allowed(SITE)) || url.chars().any(|c| c.is_whitespace() || c == '"') {
         return Err("url not allowed".into());
     }
     #[cfg(target_os = "macos")]

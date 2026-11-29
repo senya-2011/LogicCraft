@@ -135,7 +135,6 @@ Everything not done yet has a `T-NNN` number in [docs/TASKS.md](docs/TASKS.md) (
 | Simulation → Import / Export / Print Timing, Timing Print Setup | T-008 |
 | Simulation → PROM/RAM/PLA Wizard | T-009 |
 | View → Magnify | T-011 |
-| Help → LogicWorks Online, Technical Support | T-012 |
 | File → Print Setup | T-013 |
 | Simulation → Add as Group | T-014 |
 | Icon 11 of the second toolbar and the counter field on the right | T-043 |

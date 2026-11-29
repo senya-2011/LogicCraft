@@ -48,6 +48,7 @@ import {
   saveBytesAs,
   openManyFiles,
   REPO_URL,
+  SITE_URL,
   openRepoUrl,
   isNewerVersion,
   fetchLatestRelease,
@@ -792,6 +793,9 @@ export default function App() {
         case 'window.cascade': case 'window.tile': notify('Window arrangement is not needed for a single document.'); break;
         case 'window.timing': setTimingOpen((v) => !v); break;
         case 'help.about': setDialog({ kind: 'about' }); break;
+        case 'help.website': void openRepoUrl(SITE_URL); break;
+        case 'help.github': void openRepoUrl(REPO_URL); break;
+        case 'help.issues': void openRepoUrl(`${REPO_URL}/issues/new`); break;
         case 'help.shortcuts': setDialog({ kind: 'shortcuts' }); break;
         case 'help.libraries': setDialog({ kind: 'libraries' }); break;
         case 'sim.mode': setStatusMsg('Simulation tools'); break;

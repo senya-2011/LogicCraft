@@ -67,7 +67,7 @@
 | T-036 | PLA/PROM/RAM синтезаторы | L | open |
 | T-037 | Librarian: Parts List, Library Maintenance | L | open |
 | T-038 | Редактор символов (DevEditor) | L | open |
-| T-012 | Справка онлайн, Technical Support (ссылки) | S | open |
+| T-012 | Справка онлайн, Technical Support: Help → LogicCraft Website, GitHub Repository, Report an Issue | S | done |
 
 ## Источник истины для диалогов
 

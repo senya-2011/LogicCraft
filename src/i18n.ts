@@ -17,6 +17,7 @@ const RU: Record<string, string> = {
   'Define Attribute Fields...': 'Поля атрибутов...', 'Push Into': 'Войти внутрь', 'Pop &Up': 'Выйти &наверх', 'Naming and Packaging': 'Имена и корпуса', 'Part Type': 'Тип детали',
   'Sub-circuit': 'Подсхема', 'Show Grid': 'Показать сетку', 'Show Pin Names': 'Показать имена выводов',
   '&Window': '&Окно', '&Cascade': '&Каскад', '&Tile': '&Мозаика', '&Timing Window': '&Окно Timing', '&Help': '&Справка', '&About LogicCraft...': '&О программе LogicCraft...',
+  'LogicCraft &Website': 'Сайт &LogicCraft', '&GitHub Repository': 'Репозиторий &GitHub', 'Report an &Issue...': 'Сообщить об &ошибке...',
   'Keyboard Shortcuts...': 'Горячие клавиши...', 'Library Folder...': 'Папка библиотек...',
   // toolbar
   'New circuit': 'Новая схема', 'Open circuit': 'Открыть схему', 'Save circuit': 'Сохранить схему', 'Print': 'Печать', 'Cut': 'Вырезать', 'Copy': 'Копировать', 'Paste': 'Вставить',

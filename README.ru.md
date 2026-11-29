@@ -135,7 +135,6 @@ npm run bump 0.2.0      # проставит номер во всех файла
 | Simulation → Import / Export / Print Timing, Timing Print Setup | T-008 |
 | Simulation → PROM/RAM/PLA Wizard | T-009 |
 | View → Magnify | T-011 |
-| Help → LogicWorks Online, Technical Support | T-012 |
 | File → Print Setup | T-013 |
 | Simulation → Add as Group | T-014 |
 | Иконка 11 второго тулбара и поле счётчика справа | T-043 |
