@@ -1,4 +1,16 @@
-import { clone, createEmptyProject, uid, type LibRef, type PartDef, type Project } from '../model';
+import {
+  clone,
+  createEmptyProject,
+  uid,
+  type LabelItem,
+  type LibRef,
+  type PartDef,
+  type PartInstance,
+  type PinLink,
+  type Project,
+  type Sheet,
+  type Wire,
+} from '../model';
 import { contentHash, type PartLibrary } from '../libraries';
 
 export const PROJECT_EXT = '.lcraft';
@@ -52,24 +64,32 @@ export function parseProject(text: string): Project {
     throw new Error('Неизвестный формат проекта. Ожидается файл «.lcraft» (LogicCraft).');
   }
   if (!Array.isArray(p.sheets) || !p.sheets.length) throw new Error('В проекте нет листов.');
+  const objects = <T>(value: unknown): T[] =>
+    Array.isArray(value) ? value.filter((x): x is T => !!x && typeof x === 'object') : [];
+  const sheets: Sheet[] = p.sheets.map((raw) => {
+    if (!raw || typeof raw !== 'object') throw new Error('Некорректный лист проекта.');
+    const s = raw as Partial<Sheet>;
+    return {
+      id: typeof s.id === 'string' && s.id ? s.id : uid('sheet'),
+      name: typeof s.name === 'string' && s.name ? s.name : 'Лист',
+      parts: objects<PartInstance>(s.parts),
+      wires: objects<Wire>(s.wires),
+      labels: objects<LabelItem>(s.labels),
+      ...(Array.isArray(s.links) ? { links: objects<PinLink>(s.links) } : {}),
+    };
+  });
   const project: Project = {
-    ...createEmptyProject(p.name ?? 'Проект'),
+    ...createEmptyProject(typeof p.name === 'string' && p.name ? p.name : 'Проект'),
     ...p,
-    customDefs: Array.isArray(p.customDefs) ? p.customDefs : [],
+    customDefs: objects<PartDef>(p.customDefs),
     settings: {
-      grid: p.settings?.grid ?? 10,
+      grid: Number.isFinite(p.settings?.grid) ? Number(p.settings?.grid) : 10,
       showGrid: p.settings?.showGrid ?? true,
       snap: p.settings?.snap ?? true,
       showPinNames: p.settings?.showPinNames ?? true,
       embedLibs: p.settings?.embedLibs,
     },
-    sheets: p.sheets.map((s) => ({
-      id: s.id ?? uid('sheet'),
-      name: s.name ?? 'Лист',
-      parts: Array.isArray(s.parts) ? s.parts : [],
-      wires: Array.isArray(s.wires) ? s.wires : [],
-      labels: Array.isArray(s.labels) ? s.labels : [],
-    })),
+    sheets,
   };
   return project;
 }

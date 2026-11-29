@@ -122,8 +122,8 @@ export function useSimulation(sheet: Sheet, defs: Map<string, PartDef>): SimApi 
 
   const start = useCallback(() => {
     if (statusRef.current === 'running') return;
-    let sim = simRef.current;
-    if (!sim) sim = build();
+    const sim = simRef.current ?? build();
+    simRef.current = sim;
     setStatusBoth('running');
     lastTs.current = 0;
     cancelLoop();

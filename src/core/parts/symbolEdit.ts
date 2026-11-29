@@ -223,8 +223,8 @@ export function flattenPath(d: string): [number, number][] {
       cx = end[0];
       cy = end[1];
     } else if (up === 'A') {
-      let rx = Math.abs(num());
-      let ry = Math.abs(num());
+      const rx = Math.abs(num());
+      const ry = Math.abs(num());
       num();
       const large = num();
       const sweep = num();
@@ -233,7 +233,6 @@ export function flattenPath(d: string): [number, number][] {
       const ex = rel ? cx + x : x;
       const ey = rel ? cy + y : y;
       for (const q of arcPoints(cx, cy, ex, ey, rx, ry, large === 1, sweep === 1)) pts.push(q);
-      rx = ry = 0;
       cx = ex;
       cy = ey;
     } else {

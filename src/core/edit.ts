@@ -175,7 +175,7 @@ export function pasteItems(
 export function remapWireEnds(sheet: Sheet, moves: { from: Point; to: Point }[]): void {
   if (!moves.length) return;
   for (const w of sheet.wires) {
-    let pts = w.points.map((p) => ({ x: p.x, y: p.y }));
+    const pts = w.points.map((p) => ({ x: p.x, y: p.y }));
     let changed = false;
     for (const end of ['first', 'last'] as const) {
       const i = end === 'first' ? 0 : pts.length - 1;

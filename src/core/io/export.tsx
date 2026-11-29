@@ -195,7 +195,7 @@ export function printSheet(project: Project, sheet: Sheet, defs: Map<string, Par
     html, body { margin: 0; padding: 0; background: #fff; }
     svg { width: 100%; height: auto; max-height: 95vh; }
   </style></head><body>${svg}
-  <script>window.addEventListener('load', function(){ setTimeout(function(){ window.print(); }, 250); });<\/script>
+  <script>window.addEventListener('load', function(){ setTimeout(function(){ window.print(); }, 250); });</script>
   </body></html>`);
   win.document.close();
 }
