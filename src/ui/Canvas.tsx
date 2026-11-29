@@ -11,8 +11,9 @@ import {
 } from '../core/model';
 import { buildNetlist, pointKey, type Netlist } from '../core/connectivity';
 import { bboxContains, bboxIntersects, distToSegment, orthoPath, pathLength, pointOnSegment, samePoint, simplifyPath, snapPoint } from '../core/geometry';
-import { attachedWireVertices, sheetBBox, translateItems } from '../core/edit';
-import { PAGE, worldToLocal } from '../core/model';
+import { attachedWireVertices, patchPart, sheetBBox, translateItems } from '../core/edit';
+import { PAGE, partScale, worldToLocal } from '../core/model';
+import { labelOffset, refLabelBox } from '../core/labels';
 import { PartSymbol, hexKeyAt } from './PartSymbol';
 import type { Bit } from '../core/values';
 import { t } from '../i18n';
@@ -91,7 +92,29 @@ interface WireDrag {
   moved: boolean;
 }
 
+interface LabelDrag {
+  kind: 'label';
+  partId: string;
+  start: Point;
+  dx0: number;
+  dy0: number;
+  snapshot: Project;
+  moved: boolean;
+}
+
+interface ResizeDrag {
+  kind: 'resize';
+  partId: string;
+  origin: Point;
+  d0: number;
+  s0: number;
+  snapshot: Project;
+  moved: boolean;
+}
+
 type Drag =
+  | ResizeDrag
+  | LabelDrag
   | WireDrag
   | { kind: 'pan'; sx: number; sy: number; view: View }
   | { kind: 'marquee'; start: Point; current: Point; additive: boolean }
@@ -234,6 +257,15 @@ export function Canvas(props: CanvasProps) {
     return { x: (clientX - r.left - view.x) / view.zoom, y: (clientY - r.top - view.y) / view.zoom };
   };
 
+  const selectedForResize = useMemo(() => {
+    if (selection.size !== 1) return null;
+    const part = sheet.parts.find((p) => selection.has(p.id));
+    const def = part ? defs.get(part.defId) : undefined;
+    if (!part || !def) return null;
+    const b = partBBox(part, def);
+    return { part, corner: { x: b.x2 + 14, y: b.y2 + 14 } };
+  }, [selection, sheet.parts, defs]);
+
   const partHits = useMemo(() => {
     return sheet.parts
       .map((p) => ({ part: p, def: defs.get(p.defId) }))
@@ -329,6 +361,10 @@ export function Canvas(props: CanvasProps) {
     if (id == null) return [w.id];
     const net = netlist.nets.find((n) => n.id === id);
     return net && net.wires.includes(w.id) ? [...net.wires] : [w.id];
+  }
+
+  function pointInBox(p: Point, b: { x1: number; y1: number; x2: number; y2: number }): boolean {
+    return p.x >= b.x1 && p.x <= b.x2 && p.y >= b.y1 && p.y <= b.y2;
   }
 
   function itemIdsOf(hit: Hit): string[] {
@@ -459,6 +495,34 @@ export function Canvas(props: CanvasProps) {
       return;
     }
 
+    // corner handle of the selected part: drag to change its size
+    if (tool === 'select' && !wireDraftRef.current && e.button === 0 && selectedForResize) {
+      const c = selectedForResize.corner;
+      if (Math.hypot(world.x - c.x, world.y - c.y) <= 10 / zoom + 8) {
+        const o = { x: selectedForResize.part.x, y: selectedForResize.part.y };
+        const d0 = Math.hypot(c.x - o.x, c.y - o.y);
+        if (d0 > 1) {
+          const d: ResizeDrag = { kind: 'resize', partId: selectedForResize.part.id, origin: o, d0, s0: partScale(selectedForResize.part), snapshot: onBeginDrag(), moved: false };
+          setDrag(d);
+          dragRef.current = d;
+          (e.target as Element).setPointerCapture?.(e.pointerId);
+          return;
+        }
+      }
+    }
+    // drag a part's name label (also onto the part itself)
+    if (tool === 'select' && !wireDraftRef.current && e.button === 0) {
+      for (const { part, def } of partHits) {
+        if (!pointInBox(world, refLabelBox(part, def))) continue;
+        const o = labelOffset(part);
+        onSelection(new Set([part.id]));
+        const d: LabelDrag = { kind: 'label', partId: part.id, start: world, dx0: o.x, dy0: o.y, snapshot: onBeginDrag(), moved: false };
+        setDrag(d);
+        dragRef.current = d;
+        (e.target as Element).setPointerCapture?.(e.pointerId);
+        return;
+      }
+    }
     if (tool === 'wire' || wireDraftRef.current) {
       const pin = pinUnder(world);
       const target = pin ? pin.point : snapToWire(world) ?? snapped;
@@ -555,6 +619,34 @@ export function Canvas(props: CanvasProps) {
       applyMove(world);
       return;
     }
+    if (d?.kind === 'resize') {
+      if (!d.moved && !pastSlop(e)) return;
+      d.moved = true;
+      let k = Math.round(((d.s0 * Math.hypot(world.x - d.origin.x, world.y - d.origin.y)) / d.d0) / 0.05) * 0.05;
+      k = Math.min(6, Math.max(0.2, k));
+      if (Math.abs(k - 1) < 0.04) k = 1;
+      onUpdateSheet((draft) => {
+        const p = draft.parts.find((x) => x.id === d.partId);
+        if (!p) return;
+        const props = { ...p.props };
+        if (k === 1) delete props.scale;
+        else props.scale = String(Math.round(k * 100) / 100);
+        patchPart(draft, defs, d.partId, { props });
+      }, false);
+      return;
+    }
+    if (d?.kind === 'label') {
+      if (!d.moved && !pastSlop(e)) return;
+      d.moved = true;
+      const dx = Math.round(d.dx0 + (world.x - d.start.x));
+      const dy = Math.round(d.dy0 + (world.y - d.start.y));
+      onUpdateSheet((draft) => {
+        const p = draft.parts.find((x) => x.id === d.partId);
+        if (!p) return;
+        p.props = { ...p.props, labelDx: String(dx), labelDy: String(dy) };
+      }, false);
+      return;
+    }
     if (d?.kind === 'wire') {
       if (!d.moved && !pastSlop(e)) return;
       const g = project.settings.snap ? grid : 1;
@@ -616,6 +708,14 @@ export function Canvas(props: CanvasProps) {
     dragRef.current = null;
     if (!d) return;
     if (d.kind === 'pan') return;
+    if (d.kind === 'resize') {
+      if (d.moved) onEndDrag(d.snapshot);
+      return;
+    }
+    if (d.kind === 'label') {
+      if (d.moved) onEndDrag(d.snapshot);
+      return;
+    }
     if (d.kind === 'wire') {
       if (d.moved) onEndDrag(d.snapshot);
       return;
@@ -990,6 +1090,20 @@ export function Canvas(props: CanvasProps) {
             if (!def) return null;
             return <PartSymbol key={part.id} part={part} def={def} pinValues={sim.pinValues} showPinNames={project.settings.showPinNames} selected={selection.has(part.id)} zoom={zoom} />;
           })}
+          {tool === 'select' && selectedForResize && (
+            <rect
+              x={selectedForResize.corner.x - 6 / zoom}
+              y={selectedForResize.corner.y - 6 / zoom}
+              width={12 / zoom}
+              height={12 / zoom}
+              fill="#fff"
+              stroke="#d97706"
+              strokeWidth={1.6 / zoom}
+              style={{ cursor: 'nwse-resize' }}
+            >
+              <title>{t('Drag to resize')}</title>
+            </rect>
+          )}
           {sheet.labels.map((l) => {
             const selected = selection.has(l.id);
             return (

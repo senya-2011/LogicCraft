@@ -218,7 +218,7 @@ export function normalizeForExport(sheet: Sheet, defs: Map<string, PartDef>): Sh
       const plain = { ...part, props: { ...part.props, scale: '1' } };
       for (const p of def.pins) moves.push({ from: pinWorld(part, p), to: pinWorld(plain, p) });
     }
-    for (const k of ['scale', 'fill', 'stroke', 'color']) delete part.props[k];
+    for (const k of ['scale', 'fill', 'stroke', 'color', 'labelDx', 'labelDy']) delete part.props[k];
   }
   remapWireEnds(out, moves);
   return out;

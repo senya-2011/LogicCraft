@@ -1,4 +1,5 @@
 import React from 'react';
+import { LABEL_FONT, refLabelPos, refLabelText } from '../core/labels';
 import { bodyBox, bodyEdge, gateBounds, gatePath } from '../core/parts/render';
 import { findPin, localToWorld, partBBox, partScale, type PartDef, type PartInstance, type PinDef } from '../core/model';
 import type { Bit } from '../core/values';
@@ -122,6 +123,7 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
   const ink = part.props.stroke || INK;
   const fillC = part.props.fill || '#fffdf7';
   const bbox = partBBox(part, def);
+  const labelPos = refLabelPos(part, def);
   const isRect = def.body.kind === 'rect';
   const displayPart = ['probe', 'led', 'hexdisplay', 'sevenseg', 'ascii', 'keyboard', 'clock', 'switch', 'pushbutton', 'const'].includes(def.behavior.kind);
   const showNames = showPinNames && (isRect || def.pins.length > 4) && !displayPart;
@@ -459,9 +461,8 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
         </text>
       )}
       {/* reference / value labels, always upright */}
-      <text x={bbox.x1} y={bbox.y1 - 46} fontSize={60} fontFamily="ui-sans-serif, system-ui" fontWeight={600} fill="#475569" stroke="#fff" strokeWidth={8} paintOrder="stroke">
-        {part.ref}
-        {part.label ? ` · ${part.label}` : ''}
+      <text x={labelPos.x} y={labelPos.y} fontSize={LABEL_FONT} fontFamily="ui-sans-serif, system-ui" fontWeight={600} fill="#475569" stroke="#fff" strokeWidth={8} paintOrder="stroke">
+        {refLabelText(part)}
       </text>
     </g>
   );

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Part name labels can be dragged with the mouse (also onto the part itself); the position is saved in the `.lcraft` file.
+- A selected part shows a handle at its bottom-right corner: drag it to resize the part, attached wires follow.
+- Top-right corner: a GitHub button (app and web), an "Update available" notice with a link to the latest release when a newer version exists, and a single Download menu in the web version (your platform is listed first).
+- Help menu: LogicCraft Website, GitHub Repository and Report an Issue replace the unimplemented LogicWorks Online / Technical Support items.
+
 - `.cct` import keeps the instance names from LogicWorks (switches, probes, flip-flops are labelled `S`, `CLK`, `Q3` instead of `SW1`...), and export writes them back.
 - Fix: "n.i." (non-inverting) flip-flops of the original libraries have active-HIGH Set/Reset and no bubbles on them; imported circuits such as `24-D.cct` now give the same 0/1 values as in LogicWorks instead of X and inverted bits.
 - Box parts (flip-flops, counters, registers) are readable: tight bodies like in the original, names of top/bottom pins outside the body, inversion shown by a bubble and an overline, a chevron clock wedge pointing into the body, the part type written under the part.

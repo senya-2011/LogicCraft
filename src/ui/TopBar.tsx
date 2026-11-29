@@ -56,7 +56,6 @@ export function TopBar() {
     { key: 'linux', label: 'Linux (.deb)', href: find(a, /\.deb$/i)?.url ?? latestUrl },
   ];
   const mine = items.find((i) => i.key === os);
-  const osName = os === 'mac' ? 'macOS' : os === 'win' ? 'Windows' : os === 'linux' ? 'Linux' : '';
 
   return (
     <div className="topright" ref={boxRef}>
@@ -72,13 +71,13 @@ export function TopBar() {
       {!isTauri && (
         <div className="top-drop">
           <button type="button" className="top-btn primary" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-            ⤓ {osName ? `${t('Download for')} ${osName}` : t('Download')} ▾
+            ⤓ {t('Download')} ▾
           </button>
           {open && (
             <div className="top-menu">
               {mine && (
                 <a href={mine.href} target="_blank" rel="noopener noreferrer" className="rec" onClick={() => setOpen(false)}>
-                  {mine.label}
+                  ★ {mine.label}
                   {rel ? ` · ${rel.tag}` : ''}
                 </a>
               )}
