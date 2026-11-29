@@ -17,7 +17,9 @@ import { gateBounds } from '../src/core/parts/render';
 import { buildAdder, buildCounter, buildNestedAdderCircuit } from './demos';
 import { newLibrary, serializeLib, parseLibFile, importLibFile, contentHash } from '../src/core/libraries';
 import { buildXorPart, buildHalfAdderPart } from './demos';
-import { expandAll, expandPart, updateSubcircuitDef } from '../src/core/parts/subcircuit';
+import { colorFromName } from '../src/core/parts/colors';
+import { Builder } from './demos';
+import { convertIOToPorts, makeSubcircuitDef, expandAll, expandPart, updateSubcircuitDef } from '../src/core/parts/subcircuit';
 import { parseProject, resolveLibRefs, serializeProject } from '../src/core/io/project';
 import { flattenSheet } from '../src/core/sim/flatten';
 import { buildNetlist } from '../src/core/connectivity';
@@ -30,6 +32,9 @@ import { BUILTIN_DEFS } from '../src/core/parts/library';
 
 const defsMap = new Map(BUILTIN_DEFS.map((d) => [d.id, d]));
 let failed = 0;
+function P2(x: number, y: number) {
+  return { x, y };
+}
 function checkGate(id: string) {
   const def = defsMap.get(id)!;
   const n = def.behavior.inputs ?? def.pins.filter((p) => p.dir === 'in').length;
@@ -434,5 +439,39 @@ quad('74_30', [[['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], 'Y']], (b) => 1 - b.re
   expect('nothing skipped on export', out.stats.skippedParts, 0);
   const back = importCct(out.bytes, 'n.cct');
   expect('exported circuit re-imports with the same number of parts', back.stats.parts, sh.parts.length - sh.parts.filter((p) => p.defId === 'Port In').length);
+}
+{ // a circuit drawn with switches and probes becomes a part without drawing ports by hand
+  const proj = buildAdder(1, 0, 1);
+  const dm = new Map([...BUILTIN_DEFS, ...proj.customDefs].map((d) => [d.id, d]));
+  const sh = proj.sheets[0];
+  const n = convertIOToPorts(sh, dm);
+  expect('3 switches + 2 probes became ports', n, 5);
+  const made = makeSubcircuitDef(sh, dm, { name: 'FA' });
+  expect('part can be made from the converted circuit', typeof made === 'string' ? made : 'ok', 'ok');
+  if (typeof made !== 'string') {
+    expect('pins are named after the wires', made.pins.map((p) => p.name).sort().join(','), 'A,B,Cin,Cout,Sum');
+    // use it: switches and probes around the new part
+    const d = new Builder('t');
+    d.project.customDefs.push(made);
+    const sw = ['A', 'B', 'Cin'].map((nm, i) => d.part('Binary Switch', -1400, i * 300, nm, { value: '0' }, `s${nm}`));
+    const u = d.part(made.id, 0, 0, 'U', {}, 'u');
+    const ps = d.part('Binary Probe', 1200, 0, 'S', {}, 'pS');
+    const pc = d.part('Binary Probe', 1200, 300, 'C', {}, 'pC');
+    sw.forEach((s2, i) => d.wire([d.pin(s2, 'OUT'), P2(-600 + i * 60, d.pin(s2, 'OUT').y), P2(-600 + i * 60, d.pin(u, ['A', 'B', 'Cin'][i]).y), d.pin(u, ['A', 'B', 'Cin'][i])]));
+    d.wire([d.pin(u, 'Sum'), d.pin(ps, 'IN')]);
+    d.wire([d.pin(u, 'Cout'), d.pin(pc, 'IN')]);
+    const dm2 = new Map([...BUILTIN_DEFS, ...d.project.customDefs].map((x) => [x.id, x]));
+    const flat = flattenSheet(d.project.sheets[0], dm2);
+    const sim = new Simulator(flat.sheet, flat.defs, {});
+    let bad = 0;
+    for (let v = 0; v < 8; v++) {
+      const a = v & 1, b = (v >> 1) & 1, c = (v >> 2) & 1;
+      sim.setInput('sA', a); sim.setInput('sB', b); sim.setInput('sCin', c); sim.settle();
+      if (sim.getPinValue('pS', 'IN') !== ((a + b + c) & 1) || sim.getPinValue('pC', 'IN') !== ((a + b + c) >> 1)) bad++;
+    }
+    expect('part made from switches/probes adds correctly', bad, 0);
+  }
+  expect('LED colour from the library name', colorFromName('LED - Green'), '#22c55e');
+  expect('7-seg colour from the library name', colorFromName('7-Seg Disp Inv - Red'), '#ef4444');
 }
 console.log(`total: ${tests} checks, ${failed} failures`);

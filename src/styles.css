@@ -288,3 +288,9 @@ button { cursor: default; }
 .libmgr-part-fields { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .libmgr-part-btns { display: flex; flex-direction: column; gap: 3px; }
 .libmgr-btns { display: flex; gap: 6px; }
+
+.libmgr-new { display: flex; gap: 4px; align-items: center; }
+.libmgr-new .classic-input { min-width: 0; }
+.libmgr-confirm { align-self: center; font-size: 11px; max-width: 260px; }
+.makepart-help { background: #fffbe6; border: 1px solid #d6c870; padding: 4px 8px; margin-bottom: 6px; }
+.makepart-help p { margin: 4px 0; }

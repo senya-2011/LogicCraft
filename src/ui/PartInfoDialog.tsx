@@ -7,6 +7,7 @@ export function PartInfoDialog({ part, def, onClose, onApply, onPushInto, onExpa
   const [refName, setRef] = useState(part.ref);
   const [label, setLabel] = useState(part.label ?? '');
   const [value, setValue] = useState(part.props.value ?? '');
+  const [portName, setPortName] = useState(part.props.name ?? '');
   const [freq, setFreq] = useState(part.props.freq ?? '');
   const [fill, setFill] = useState(part.props.fill ?? '');
   const [stroke, setStroke] = useState(part.props.stroke ?? '');
@@ -25,6 +26,7 @@ export function PartInfoDialog({ part, def, onClose, onApply, onPushInto, onExpa
           <button className="win-btn" onClick={onClose}>{t('Cancel')}</button>
           <button className="win-btn default" onClick={() => { 
             const props: Record<string, string> = { ...part.props, value, freq };
+            if (def?.behavior.kind === 'port') props.name = portName.trim();
             const put = (k: string, v: string) => { if (v) props[k] = v; else delete props[k]; };
             put('fill', fill); put('stroke', stroke); put('color', color);
             const pct = Math.min(600, Math.max(20, Number(scale) || 100));
@@ -45,6 +47,9 @@ export function PartInfoDialog({ part, def, onClose, onApply, onPushInto, onExpa
             <button type="button" className="win-btn" onClick={() => { onClose(); onPushInto?.(); }}>{t('Open inside')}</button>
             <button type="button" className="win-btn" onClick={() => { onClose(); onExpand?.(); }}>{t('Expand into circuit')}</button>
           </div>
+        )}
+        {def?.behavior.kind === 'port' && (
+          <div className="form-row"><label>{t('Port name')}</label><input className="classic-input" autoFocus value={portName} onChange={(e) => setPortName(e.target.value)} /></div>
         )}
         <div className="form-row"><label>{t('Reference')}</label><input className="classic-input" value={refName} onChange={(e) => setRef(e.target.value)} /></div>
         <div className="form-row"><label>{t('Value / label')}</label><input className="classic-input" value={label} onChange={(e) => setLabel(e.target.value)} /></div>

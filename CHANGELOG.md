@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fix: LEDs and 7-segment displays imported from `.cct`, or placed from the palette ("LED - Green"…), get the colour named in their library name instead of always red.
+- Making a part is easier: "New Part from Circuit" explains what ports are and can create them from the switches, probes and LEDs of the drawing in one click; port parts have a name field in Part Info and get unique default names; a "Ports" library with Port In / Out / InOut is always in the palette.
+- Libraries dialog works in the app window (no browser prompt/confirm): create a library inline, delete asks inline.
+
 - **Custom parts and libraries.** Port In/Out parts, Schematic → New Part from Circuit… (automatic symbol), parts inside parts, libraries (Schematic → Libraries…), `.lclib` files that carry their dependencies (an already installed library with the same content is not imported twice, different content becomes a separate version).
 - **Push Into / Pop Up** (look inside a part in its own tab, choose to update everywhere, copy for this instance or discard), **Expand into circuit** (collision-free), **Detach Sub-circuit**.
 - Projects can be saved with embedded libraries (default) or with references only (File → Include Libraries in Saved Files); opening a project without its library asks to import it.

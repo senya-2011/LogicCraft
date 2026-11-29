@@ -55,7 +55,7 @@ The menus follow the original (File, Edit, View, Schematic, Simulation, Window, 
 
 Draw a circuit, turn it into a part, keep parts in libraries and share them as files.
 
-1. Draw the circuit as usual and add **Port In** / **Port Out** parts (palette category "Ports") for its inputs and outputs. Double-click a port → give it a name (the `name` field): these names become the pins of the new part.
+1. Draw the circuit as usual and add **Port In** / **Port Out** parts (palette library "Ports") for its inputs and outputs. Double-click a port → give it a name (the `name` field): these names become the pins of the new part.
 2. **Schematic → New Part from Circuit…** asks for a name, a description and a library (an existing one or a new one). The part gets an automatic symbol (a box with the inputs on the left and the outputs on the right) and appears in the palette under "★ library name".
 3. Place it like any other part. The simulator runs the circuit inside it (parts can contain other parts: a full adder from half adders from XOR gates).
 4. **Look inside:** right-click a part → **Push Into** (or Schematic → Push Into, Ctrl+Shift+I; double-click stays Part Info, which also has an "Open inside" button). The inner circuit opens in its own tab, live. **Pop Up** (Ctrl+Shift+U) goes back; if you changed something you choose: update the part everywhere (all copies and the library), keep the change only for this instance as a separate copy, or discard.

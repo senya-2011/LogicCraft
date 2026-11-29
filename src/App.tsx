@@ -35,10 +35,11 @@ import { StatusBar } from './ui/StatusBar';
 import { ClassicDialog } from './ui/ClassicDialog';
 import { useWithBusy } from './ui/BusyOverlay';
 import { TopBar } from './ui/TopBar';
+import { colorFromName } from './core/parts/colors';
 import { LibrariesDialog } from './ui/LibrariesDialog';
 import { MakePartDialog } from './ui/MakePartDialog';
 import { importLibFile, loadLibraries, newLibrary, parseLibFile, saveLibraries, serializeLib, upsertPart, type PartLibrary } from './core/libraries';
-import { expandAll, expandPart, listPorts, makeSubcircuitDef, updateSubcircuitDef } from './core/parts/subcircuit';
+import { convertIOToPorts, expandAll, expandPart, listPorts, makeSubcircuitDef, updateSubcircuitDef } from './core/parts/subcircuit';
 import { PartInfoDialog } from './ui/PartInfoDialog';
 import type { Tool, View } from './ui/types';
 import {
@@ -83,6 +84,15 @@ type DialogState =
   | { kind: 'missingLibs'; refs: { libId: string; name: string }[] }
   | { kind: 'partInfo'; id: string }
   | null;
+
+/** unique default name for a new port: IN1, IN2… / OUT1, OUT2… */
+function nextPortName(sheet: Sheet, defId: string): string {
+  const base = defId === 'Port In' ? 'IN' : defId === 'Port Out' ? 'OUT' : 'IO';
+  const used = new Set(sheet.parts.map((p) => p.props?.name));
+  let n = 1;
+  while (used.has(`${base}${n}`)) n++;
+  return `${base}${n}`;
+}
 
 /** a document that shows the circuit inside a user-made part (Push Into) */
 interface InnerMeta {
@@ -152,6 +162,14 @@ export default function App() {
       ...catalog,
       libraries: [
         ...catalog.libraries,
+        // the inputs and outputs of custom parts live in their own small library
+        {
+          name: 'Ports',
+          path: 'builtin:ports',
+          user: true,
+          defs: ['Port In', 'Port Out', 'Port InOut'].map((id) => BUILTIN_DEFS.find((d) => d.id === id)!),
+          parts: ['Port In', 'Port Out', 'Port InOut'].map((n) => ({ name: n, pins: ['P'] })),
+        },
         ...userLibs.map((l) => ({
           name: `★ ${l.name}`,
           path: l.id,
@@ -448,7 +466,7 @@ export default function App() {
           rotation: pendingRot,
           mirror: pendingMirror,
           ref: nextRef(s, refPrefix(def)),
-          props: { ...(def.defaults ?? {}) },
+          props: { ...(def.defaults ?? {}), ...(def.behavior.kind === 'port' ? { name: nextPortName(s, def.id) } : {}), ...(['led', 'sevenseg'].includes(def.behavior.kind) && colorFromName(pending.part.name) ? { color: colorFromName(pending.part.name)! } : {}) },
         });
       });
       setSelection(new Set([partId]));
@@ -1344,7 +1362,21 @@ export default function App() {
         />
       )}
       {dialog?.kind === 'makePart' && (
-        <MakePartDialog ports={listPorts(sheet, defs)} libs={userLibs} error={dialog.error} onCreate={createPart} onClose={() => setDialog(null)} />
+        <MakePartDialog
+          ports={listPorts(sheet, defs)}
+          libs={userLibs}
+          error={dialog.error}
+          ioCount={sheet.parts.filter((p) => ['switch', 'pushbutton', 'clock', 'probe', 'led'].includes(defs.get(p.defId)?.behavior.kind ?? '')).length}
+          onConvert={() => {
+            let n = 0;
+            updateProject((d) => {
+              n = convertIOToPorts(d.sheets[Math.min(sheetIdx, d.sheets.length - 1)], defs);
+            });
+            notify(`${n} ports created`);
+          }}
+          onCreate={createPart}
+          onClose={() => setDialog(null)}
+        />
       )}
       {dialog?.kind === 'about' && (
         <ClassicDialog title={t("About LogicCraft")} onClose={() => setDialog(null)} buttons={<button className="win-btn default" onClick={() => setDialog(null)}>{t('OK')}</button>}>

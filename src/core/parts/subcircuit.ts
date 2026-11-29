@@ -1,6 +1,7 @@
 import { clone, partBBox, pinWorld, uid, type BBox, type PartDef, type PinDef, type Point, type Project, type Sheet } from '../model';
 import { pointOnSegment, simplifyPath } from '../geometry';
 import { routeAvoiding } from '../route';
+import { buildNetlist } from '../connectivity';
 import { BUILTIN_MAP } from './library';
 import { portName } from '../sim/flatten';
 
@@ -293,4 +294,47 @@ function contentBoxes(sheet: Sheet, defs: Map<string, PartDef>, skipId: string):
     }
   }
   return out;
+}
+
+/**
+ * For circuits that were drawn with test equipment (switches, probes, LEDs): replace the switches by
+ * Port In and the probes / LEDs by Port Out, keeping the wires attached. Names come from the net name
+ * of the wire, otherwise from the part's label or reference. Returns how many ports were created.
+ */
+export function convertIOToPorts(sheet: Sheet, defs: Map<string, PartDef>): number {
+  const nl = buildNetlist(sheet, defs);
+  const used = new Set<string>();
+  let made = 0;
+  const parts = [...sheet.parts];
+  for (const p of parts) {
+    const d = defs.get(p.defId);
+    if (!d) continue;
+    const isIn = ['switch', 'pushbutton', 'clock'].includes(d.behavior.kind);
+    const isOut = ['probe', 'led'].includes(d.behavior.kind);
+    if (!isIn && !isOut) continue;
+    const pin = d.pins.find((q) => (isIn ? q.dir === 'out' : q.dir === 'in')) ?? d.pins[0];
+    if (!pin) continue;
+    const at = pinWorld(p, pin);
+    const netId = nl.pinToNet.get(`${p.id}.${pin.name}`);
+    const net = netId != null ? nl.nets.find((n) => n.id === netId) : undefined;
+    let base = (net?.named ? net.name : (p.label || p.ref)).trim().replace(/\s+/g, '_') || (isIn ? 'IN' : 'OUT');
+    let name = base;
+    for (let n = 2; used.has(name); n++) name = `${base}${n}`;
+    used.add(name);
+    const portDef = isIn ? 'Port In' : 'Port Out';
+    sheet.parts = sheet.parts.filter((q) => q.id !== p.id);
+    sheet.parts.push({
+      id: uid('part'),
+      defId: portDef,
+      // the port's pin must land exactly on the old pin: Port In has its pin at (280, 50), Port Out at (0, 50)
+      x: isIn ? at.x - 280 : at.x,
+      y: at.y - 50,
+      rotation: 0,
+      mirror: false,
+      ref: name,
+      props: { name },
+    });
+    made++;
+  }
+  return made;
 }
