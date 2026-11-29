@@ -54,7 +54,7 @@
 | T-033 | Export Wizard и Export Text Reports (netlist, BOM) | L | open |
 | T-011 | Magnify | S | open |
 | T-013 | Print Setup | S | open |
-| T-026 | Web-версия (фронт уже работает в браузере), затем Windows/Linux/планшеты | L | open |
+| T-026 | Web-версия на GitHub Pages и ссылки на скачивание сделаны; Linux-сборка добавлена в CI (не проверена); планшеты и мобильный интерфейс не сделаны | L | partial |
 | T-043 | Иконка 11 второго тулбара и поле счётчика справа | S | open |
 
 ## Позже (P3)

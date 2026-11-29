@@ -1,8 +1,10 @@
+<p align="center"><img src="branding/png/logo-256.png" alt="LogicCraft" width="160" /></p>
+
 # LogicCraft
 
 ![Схема NAND с симуляцией и диаграммой Timing](docs/screenshots/nand-simulation.png)
 
-Нативный редактор схем и симулятор цифровой логики (Rust + Tauri + React/TypeScript) с интерфейсом классического LogicWorks 4. Текущая версия указана в [CHANGELOG.md](CHANGELOG.md) и в Help → About: macOS (Windows собирается из того же кода через GitHub Actions). Цель проекта — полный паритет с LogicWorks 4, а затем веб-версия и остальные платформы. Приложение учебное.
+Редактор схем и симулятор цифровой логики (Rust + Tauri + React/TypeScript) с интерфейсом классического LogicWorks 4. Работает как приложение для **macOS, Windows и Linux** (всё собирается GitHub Actions) и как **веб-версия** в браузере. Текущая версия указана в [CHANGELOG.md](CHANGELOG.md) и в Help → About. Цель проекта — полный паритет с LogicWorks 4, а затем веб-версия и остальные платформы. Приложение учебное.
 
 ## Что уже есть
 
@@ -73,7 +75,7 @@
 
 ## Установка готовых сборок
 
-Скачайте файл со страницы Releases: macOS Apple Silicon (M1 и новее) — `...aarch64.dmg`, Mac на Intel — `...x64.dmg`, Windows — `.msi` или `.exe`.
+Скачайте файл со страницы Releases (или по ссылкам «Download app» в правом верхнем углу веб-версии): macOS Apple Silicon (M1 и новее) — `...aarch64.dmg`, Mac на Intel — `...x64.dmg`, Windows — `.msi` или `.exe`, Linux — `.AppImage` (сделайте исполняемым: `chmod +x`) или `.deb`.
 
 **macOS.** Приложение подписано без сертификата разработчика (ad-hoc), поэтому при первом запуске macOS спросит подтверждение: перетащите LogicCraft в «Программы», затем правый клик по приложению → «Открыть» → «Открыть» (или Настройки → Конфиденциальность и безопасность → «Всё равно открыть»). Если вместо этого пишет, что файл «повреждён», снимите карантин, который ставит браузер:
 
@@ -81,7 +83,15 @@
 xattr -cr /Applications/LogicCraft.app
 ```
 
+**Linux.** AppImage: `chmod +x LogicCraft-*.AppImage && ./LogicCraft-*.AppImage`; нужен WebKitGTK 4.1 (в современных дистрибутивах есть). Или `sudo apt install ./LogicCraft-*.deb`. Сборка под Linux добавлена в релизный workflow недавно и ещё не проверена на реальных дистрибутивах.
+
 **Windows.** SmartScreen может показать «Неопознанный издатель»: «Подробнее» → «Выполнить в любом случае».
+
+## Веб-версия
+
+Тот же интерфейс работает в браузере без установки, бэкенд не нужен. Отличия от приложения: нет пункта Exit; файлы открываются через диалог браузера и сохраняются скачиванием; «Недавние файлы» хранят копию в браузере (IndexedDB, до 8 МБ на файл), а не пути на диске. Работают открытие нескольких файлов, импорт и экспорт `.cct`, экспорт SVG и PNG. В правом верхнем углу показаны ссылки «Download app» на последний релиз для macOS, Windows и Linux (берутся из GitHub Releases).
+
+Публикация на GitHub Pages делается автоматически (`.github/workflows/pages.yml`) при каждом пуше в `main`. Один раз включите в репозитории **Settings → Pages → Build and deployment → Source: GitHub Actions**; адрес будет `https://senya-2011.github.io/LogicCraft/`. Локально: `npm run dev` (разработка) или `npm run web:build && npm run preview` (как на хостинге).
 
 ## Запуск из исходников
 
@@ -113,7 +123,7 @@ npm run check
 npm run bump 0.2.0      # проставит номер во всех файлах и добавит раздел «## 0.2.0» в CHANGELOG.md
 ```
 
-**Релиз через GitHub (Windows + macOS, без ручной загрузки файлов).** После `git push origin main` откройте на GitHub Actions → Release → Run workflow и введите номер версии. Action сам выполнит `bump`, закоммитит изменение в `main`, соберёт macOS (Apple Silicon и Intel) и Windows (`.msi`, `.exe`) и создаст **черновик релиза** `vX.Y.Z` со всеми установщиками. Остаётся открыть Releases и нажать Publish release (тег создастся при публикации). Перед запуском допишите изменения в раздел версии в `CHANGELOG.md`. Если репозиторий защищён правилами ветки `main`, которые запрещают пуш из Actions, поднимайте версию локально (`npm run bump`), пушьте и запускайте workflow с тем же номером.
+**Релиз через GitHub (macOS, Windows, Linux, без ручной загрузки файлов).** После `git push origin main` откройте на GitHub Actions → Release → Run workflow и введите номер версии. Action сам выполнит `bump`, закоммитит изменение в `main`, соберёт macOS (Apple Silicon и Intel), Windows (`.msi`, `.exe`) и Linux (`.deb`, `.AppImage`) и создаст **черновик релиза** `vX.Y.Z` со всеми установщиками. Остаётся открыть Releases и нажать Publish release (тег создастся при публикации). Перед запуском допишите изменения в раздел версии в `CHANGELOG.md`. Если репозиторий защищён правилами ветки `main`, которые запрещают пуш из Actions, поднимайте версию локально (`npm run bump`), пушьте и запускайте workflow с тем же номером.
 
 **Локальная сборка (Mac и веб):**
 
@@ -122,7 +132,7 @@ npm run release                 # build/release/vX.Y.Z/: macOS (.zip), веб (.
 bash scripts/release.sh --dmg   # плюс .dmg (в обычном Terminal)
 ```
 
-Windows (`.msi`/`.exe`) на Mac не собирается: его собирает Actions или Windows-машина (`npm ci && npx tauri build`). Веб-версию (`LogicCraft-web-vX.Y.Z.zip`) соберите локально и добавьте к релизу вручную.
+Windows (`.msi`/`.exe`) и Linux на Mac не собираются: их собирает Actions (или соответствующая машина: `npm ci && npx tauri build`). Веб-версия публикуется на GitHub Pages автоматически; архив `LogicCraft-web-vX.Y.Z.zip` из `npm run release` нужен только для размещения на своём сервере.
 
 ## Библиотеки LIBS
 
@@ -137,6 +147,7 @@ src/ui/               интерфейс: Canvas, меню, тулбары, Timi
 src/i18n.ts           словарь EN/RU
 tools/                скрипты проверки логики деталей и экспорта .cct
 branding/             логотип и иконки всех размеров (favicon, .ico, .icns, png 16–1024), см. branding/README.md
+`.github/workflows/`  release.yml (сборки macOS/Windows/Linux и черновик релиза), pages.yml (веб-версия на GitHub Pages)
 scripts/              release.sh (релизные сборки), bump-version.mjs (номер версии), screenshots.mjs (скриншоты для README)
 docs/                 TASKS.md (задачи), PARITY.md (анализ), ORIGINAL_UI.md (меню оригинала), cct-format.md
 public/               каталог LIBS и символы для веб-режима
