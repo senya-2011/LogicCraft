@@ -1,5 +1,6 @@
 import { clone, partBBox, pinWorld, uid, type BBox, type PartDef, type PinDef, type Point, type Project, type Sheet } from '../model';
 import { pointOnSegment, simplifyPath } from '../geometry';
+import { routeAvoiding } from '../route';
 import { BUILTIN_MAP } from './library';
 import { portName } from '../sim/flatten';
 
@@ -137,10 +138,25 @@ export function expandPart(project: Project, sheet: Sheet, defs: Map<string, Par
     ? { x1: Math.min(...boxes.map((b) => b.x1)), y1: Math.min(...boxes.map((b) => b.y1)), x2: Math.max(...boxes.map((b) => b.x2)), y2: Math.max(...boxes.map((b) => b.y2)) }
     : { x1: 0, y1: 0, x2: 0, y2: 0 };
   const pb = partBBox(part, def);
-  const dx = Math.round((pb.x1 + pb.x2) / 2 - (innerBox.x1 + innerBox.x2) / 2 / 1);
-  const dy = Math.round((pb.y1 + pb.y2) / 2 - (innerBox.y1 + innerBox.y2) / 2);
-  const gx = Math.round(dx / 10) * 10;
-  const gy = Math.round(dy / 10) * 10;
+  const w = innerBox.x2 - innerBox.x1;
+  const h = innerBox.y2 - innerBox.y1;
+  // 1) in place: the centre of the circuit goes to the centre of the part, if there is room for it
+  let gx = Math.round(((pb.x1 + pb.x2) / 2 - (innerBox.x1 + innerBox.x2) / 2) / 10) * 10;
+  let gy = Math.round(((pb.y1 + pb.y2) / 2 - (innerBox.y1 + innerBox.y2) / 2) / 10) * 10;
+  const others = contentBoxes(sheet, defs, partId);
+  const target: BBox = { x1: innerBox.x1 + gx - 80, y1: innerBox.y1 + gy - 80, x2: innerBox.x2 + gx + 80, y2: innerBox.y2 + gy + 80 };
+  let placedBelow = false;
+  if (others.some((o) => boxesOverlap(o, target))) {
+    // 2) otherwise just below everything on the sheet, so nothing can touch by accident
+    const all = others.length
+      ? { x1: Math.min(...others.map((o) => o.x1)), y2: Math.max(...others.map((o) => o.y2)) }
+      : { x1: pb.x1, y2: pb.y2 };
+    gx = Math.round((all.x1 - innerBox.x1) / 10) * 10;
+    gy = Math.round((all.y2 + 400 - innerBox.y1) / 10) * 10;
+    placedBelow = true;
+  }
+  void w;
+  void h;
   const move = (p: Point): Point => ({ x: p.x + gx, y: p.y + gy });
 
   const ns = uid('x');
@@ -174,7 +190,7 @@ export function expandPart(project: Project, sheet: Sheet, defs: Map<string, Par
     const pin = def.pins.find((q) => q.name === sp.name);
     if (!pin) return;
     const a = pinWorld(part, pin);
-    const route = findCleanRoute(a, sp.point, sp.left, sheet, obstaclePins);
+    const route = routeAvoiding(a, sp.point, sheet, obstaclePins) ?? findCleanRoute(a, sp.point, sp.left, sheet, obstaclePins);
     if (!route) bad.push(sp.name);
     const pts = route ?? simplifyPath([a, { x: sp.point.x, y: a.y }, sp.point]);
     if (pts.length >= 2) {
@@ -184,6 +200,7 @@ export function expandPart(project: Project, sheet: Sheet, defs: Map<string, Par
     }
   });
   if (bad.length) created.push(`warn:${bad.join(',')}`);
+  if (placedBelow) created.push('note:below');
   for (const d of inner.defs) if (!project.customDefs.some((c) => c.id === d.id) && !BUILTIN_MAP.has(d.id)) project.customDefs.push(d);
   return created;
 }
@@ -234,4 +251,46 @@ function findCleanRoute(a: Point, b: Point, left: boolean, sheet: Sheet, pins: P
     if (routeIsClean(route, a, b, sheet, pins)) return route;
   }
   return null;
+}
+
+/** expand every user-made part on the sheet (and the ones inside them) until only primitives are left */
+export function expandAll(project: Project, sheet: Sheet, maxRounds = 12): string[] {
+  const warnings: string[] = [];
+  for (let round = 0; round < maxRounds; round++) {
+    const defs = new Map<string, PartDef>([...BUILTIN_MAP, ...project.customDefs.map((d): [string, PartDef] => [d.id, d])]);
+    const next = sheet.parts.find((p) => defs.get(p.defId)?.inner);
+    if (!next) return warnings;
+    const r = expandPart(project, sheet, defs, next.id);
+    if (typeof r === 'string') {
+      warnings.push(r);
+      return warnings;
+    }
+    const w = r.find((c) => c.startsWith('warn:'));
+    if (w) warnings.push(`${next.ref}: ${w.slice(5)}`);
+  }
+  warnings.push('Слишком глубокая вложенность деталей');
+  return warnings;
+}
+
+
+function boxesOverlap(a: BBox, b: BBox): boolean {
+  return a.x1 <= b.x2 && a.x2 >= b.x1 && a.y1 <= b.y2 && a.y2 >= b.y1;
+}
+
+/** bounding boxes of everything on the sheet except one part (parts, wire segments) */
+function contentBoxes(sheet: Sheet, defs: Map<string, PartDef>, skipId: string): BBox[] {
+  const out: BBox[] = [];
+  for (const p of sheet.parts) {
+    if (p.id === skipId) continue;
+    const d = defs.get(p.defId);
+    if (d) out.push(partBBox(p, d));
+  }
+  for (const w of sheet.wires) {
+    for (let i = 0; i + 1 < w.points.length; i++) {
+      const a = w.points[i];
+      const b = w.points[i + 1];
+      out.push({ x1: Math.min(a.x, b.x), y1: Math.min(a.y, b.y), x2: Math.max(a.x, b.x), y2: Math.max(a.y, b.y) });
+    }
+  }
+  return out;
 }

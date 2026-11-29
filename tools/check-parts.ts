@@ -17,7 +17,7 @@ import { gateBounds } from '../src/core/parts/render';
 import { buildAdder, buildCounter, buildNestedAdderCircuit } from './demos';
 import { newLibrary, serializeLib, parseLibFile, importLibFile, contentHash } from '../src/core/libraries';
 import { buildXorPart, buildHalfAdderPart } from './demos';
-import { expandPart, updateSubcircuitDef } from '../src/core/parts/subcircuit';
+import { expandAll, expandPart, updateSubcircuitDef } from '../src/core/parts/subcircuit';
 import { parseProject, resolveLibRefs, serializeProject } from '../src/core/io/project';
 import { flattenSheet } from '../src/core/sim/flatten';
 import { buildNetlist } from '../src/core/connectivity';
@@ -410,5 +410,29 @@ quad('74_30', [[['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], 'Y']], (b) => 1 - b.re
   const miss = resolveLibRefs(back, []);
   expect('library missing is reported by name', miss.missing.map((m) => m.name).join(','), 'Arith');
   expect('embedded file opens anywhere', parseProject(full).customDefs[0].inner ? 1 : 0, 1);
+}
+{ // .cct export writes user-made parts as the circuits inside them
+  const proj = buildNestedAdderCircuit();
+  const work = JSON.parse(JSON.stringify(proj)) as typeof proj;
+  const sh = work.sheets[0];
+  const w = expandAll(work, sh);
+  expect('expandAll finished without warnings', w.length, 0);
+  {
+    const dmx = new Map([...BUILTIN_DEFS, ...work.customDefs].map((d) => [d.id, d]));
+    const simx = new Simulator(sh, dmx, {});
+    let bad = 0;
+    for (let v = 0; v < 8; v++) {
+      const a = v & 1, b = (v >> 1) & 1, c = (v >> 2) & 1;
+      simx.setInput('swA', a); simx.setInput('swB', b); simx.setInput('swC', c); simx.settle();
+      if (simx.getPinValue('pSum', 'IN') !== ((a + b + c) & 1) || simx.getPinValue('pCout', 'IN') !== ((a + b + c) >> 1)) bad++;
+    }
+    expect('fully expanded adder still adds correctly', bad, 0);
+  }
+  expect('only primitives are left', sh.parts.some((p) => work.customDefs.some((d) => d.id === p.defId && d.inner)) ? 1 : 0, 0);
+  const db = JSON.parse(readFileSync('public/lwsymbols.json', 'utf8')) as LwSymbolDb;
+  const out = exportCct(work, sh, db);
+  expect('nothing skipped on export', out.stats.skippedParts, 0);
+  const back = importCct(out.bytes, 'n.cct');
+  expect('exported circuit re-imports with the same number of parts', back.stats.parts, sh.parts.length - sh.parts.filter((p) => p.defId === 'Port In').length);
 }
 console.log(`total: ${tests} checks, ${failed} failures`);

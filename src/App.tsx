@@ -38,7 +38,7 @@ import { TopBar } from './ui/TopBar';
 import { LibrariesDialog } from './ui/LibrariesDialog';
 import { MakePartDialog } from './ui/MakePartDialog';
 import { importLibFile, loadLibraries, newLibrary, parseLibFile, saveLibraries, serializeLib, upsertPart, type PartLibrary } from './core/libraries';
-import { expandPart, listPorts, makeSubcircuitDef, updateSubcircuitDef } from './core/parts/subcircuit';
+import { expandAll, expandPart, listPorts, makeSubcircuitDef, updateSubcircuitDef } from './core/parts/subcircuit';
 import { PartInfoDialog } from './ui/PartInfoDialog';
 import type { Tool, View } from './ui/types';
 import {
@@ -724,7 +724,13 @@ export default function App() {
   const exportCctFile = useCallback(async () => {
     try {
       const db = await loadLwSymbolDb();
-      const r = exportCct(project, { ...sheet, ...normalizeForExport(sheet, defs) }, db);
+      // user-made parts are written as the circuits inside them (the original LogicWorks does not know them)
+      const work = clone(project);
+      const wsheet = work.sheets[Math.min(sheetIdx, work.sheets.length - 1)];
+      const expandWarnings = expandAll(work, wsheet);
+      const wdefs = new Map([...BUILTIN_DEFS, ...work.customDefs].map((d) => [d.id, d] as [string, PartDef]));
+      const r = exportCct(work, { ...wsheet, ...normalizeForExport(wsheet, wdefs) }, db);
+      r.warnings.push(...expandWarnings);
       const path = await saveBytesAs(safeFileName(project.name, '.cct'), r.bytes);
       if (!path) return;
       const lines = [`${path.split(/[\\/]/).pop()}: ${r.stats.parts} parts, ${r.stats.nets} nets.`, ...r.warnings];
@@ -859,8 +865,16 @@ export default function App() {
         return;
       }
       const warn = created.find((c) => c.startsWith('warn:'));
-      setSelection(new Set(created.filter((c) => !c.startsWith('warn:'))));
-      notify(warn ? `Expanded, but the ports ${warn.slice(5)} could not be joined cleanly: check the wires` : `“${def.name}” expanded into its circuit`, !!warn);
+      setSelection(new Set(created.filter((c) => !c.startsWith('warn:') && !c.startsWith('note:'))));
+      const below = created.includes('note:below');
+      notify(
+        warn
+          ? `Expanded, but the ports ${warn.slice(5)} could not be joined cleanly: check the wires`
+          : below
+            ? `“${def.name}” expanded below the drawing (there was no room in place); the new items are selected, move them where you like`
+            : `“${def.name}” expanded into its circuit`,
+        !!warn,
+      );
     },
     [selection, sheet, defs, sheetIdx, updateProject, notify, editBlocked],
   );
