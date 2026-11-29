@@ -69,8 +69,7 @@ const RU: Record<string, string> = {
 let lang: Lang = 'en';
 try {
   const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('lc.lang') : null;
-  if (saved === 'ru' || saved === 'en') lang = saved;
-  else if (typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('ru')) lang = 'ru';
+  if (saved === 'ru' || saved === 'en') lang = saved; // otherwise English (no guessing from the browser language)
 } catch { /* storage unavailable */ }
 
 const listeners = new Set<() => void>();

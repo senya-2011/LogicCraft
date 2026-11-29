@@ -27,6 +27,6 @@ patch('package-lock.json', (s) => {
 patch('src-tauri/tauri.conf.json', (s) => s.replace(/("version":\s*")[^"]+(")/, `$1${v}$2`));
 patch('src-tauri/Cargo.toml', (s) => s.replace(/^(version\s*=\s*")[^"]+(")/m, `$1${v}$2`));
 patch('src-tauri/Cargo.lock', (s) => s.replace(/(name = "logiccraft"\nversion = ")[^"]+(")/, `$1${v}$2`));
-patch('CHANGELOG.md', (s) => (s.includes(`\n## ${v}\n`) ? s : s.replace('# Changelog\n\n', `# Changelog\n\n## ${v}\n\n- (опишите изменения)\n\n`)));
+patch('CHANGELOG.md', (s) => (s.includes(`\n## ${v}\n`) ? s : s.replace('# Changelog\n\n', `# Changelog\n\n## ${v}\n\n- (describe the changes)\n\n`)));
 
-console.log(`\nВерсия ${v}. Допишите раздел «## ${v}» в CHANGELOG.md и закоммитьте.`);
+console.log(`\nVersion ${v}. Fill in the "## ${v}" section of CHANGELOG.md and commit.`);

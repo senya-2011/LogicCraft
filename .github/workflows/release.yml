@@ -106,7 +106,21 @@ jobs:
         with:
           tagName: v${{ needs.prepare.outputs.version }}
           releaseName: 'LogicCraft v${{ needs.prepare.outputs.version }}'
-          releaseBody: 'См. CHANGELOG.md. macOS: приложение не подписано, при первом запуске ПКМ -> Открыть. Windows: SmartScreen может показать предупреждение (Подробнее -> Выполнить в любом случае). Linux: .AppImage сделайте исполняемым (chmod +x) или поставьте .deb.'
+          # тег создаётся на коммите с поднятой версией (а не на том, с которого запущен workflow)
+          releaseCommitish: ${{ needs.prepare.outputs.ref }}
+          releaseBody: |
+            LogicCraft v${{ needs.prepare.outputs.version }}. See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/v${{ needs.prepare.outputs.version }}/CHANGELOG.md) for what changed.
+
+            **Downloads**
+            - macOS: `darwin-aarch64` (Apple Silicon, M1 and newer) or `darwin-x64` (Intel) `.dmg`.
+            - Windows: `.exe` installer or `.msi`.
+            - Linux: `.AppImage` (run `chmod +x` first) or `.deb`.
+
+            **First launch**
+            - macOS: the app is ad-hoc signed without an Apple Developer certificate. Drag it to Applications, then right-click → Open (or System Settings → Privacy & Security → Open Anyway). If macOS says the file is damaged, run `xattr -cr /Applications/LogicCraft.app`.
+            - Windows: SmartScreen may show "Unknown publisher": More info → Run anyway.
+
+            Web version: https://${{ github.repository_owner }}.github.io/LogicCraft/
           # понятные имена файлов: LogicCraft-0.2.0-darwin-aarch64.dmg, LogicCraft-0.2.0-windows-x64.msi, LogicCraft-0.2.0-linux-amd64.AppImage ...
           assetNamePattern: 'LogicCraft-[version]-[platform]-[arch][setup][ext]'
           releaseDraft: true

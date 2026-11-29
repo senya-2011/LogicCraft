@@ -1,38 +1,38 @@
 # Changelog
 
-## 0.1.2
-
-- (опишите изменения)
-
 ## Unreleased
 
-- README на английском (`README.md`) и русском (`README.ru.md`), новые компактные скриншоты (полный сумматор, счётчик с Timing), примеры в `examples/`.
-- Анимированный логотип: заставка загрузки и индикатор долгих операций; анимация всегда доигрывается до конца цикла.
-- Новая иконка (инвертор и OR → AND → лампочка), все размеры в `branding/`.
-- Веб-версия: ссылки на скачивание, недавние файлы в браузере, без пункта Exit; публикация на GitHub Pages при выходе релиза; сборка под Linux (`.deb`, `.AppImage`) в релизном workflow.
-- При открытии файла схема вписывается в окно.
+- English is the default interface language (Russian is a menu switch away).
+- Release notes and changelog are in English.
 
-- Собственный формат проекта теперь `.lcraft` (старые `.lwlab` по-прежнему открываются).
-- Детали называются по типу: NAND1, NOT2, AND3 (а не U7); подписи выводов внутри вентилей с отступом.
-- Инвертор и буфер — равносторонний треугольник (в том числе при открытии `.cct`).
-- 7-сегментный индикатор: выводы `0..6` = сегменты a–g и `dot`, как в оригинале; рисует сегменты, цвет сегментов настраивается.
-- Кнопка OK (по умолчанию) в диалогах не выглядит вдавленной.
-- Провод: клик выделяет весь провод (с подсветкой), Ctrl/Cmd-клик или ПКМ — один участок; перекраска целого провода включена по умолчанию.
-- Несколько открытых документов (меню Window), открытие нескольких файлов сразу, список недавних файлов в File.
-- Размер, заливка, контур и цвет индикации у каждой детали (Part Info). В экспортируемом `.cct` остаются стандартные размер и цвета, в `.lcraft` сохраняется всё.
+## 0.1.2
+
+- New logo and app icon (an inverter and an OR gate feed an AND gate that lights a lamp), in all sizes (`branding/`).
+- Animated logo as the loading splash and as a busy indicator for slow operations; the animation always plays to the end of a cycle.
+- README in English (`README.md`) and Russian (`README.ru.md`) with new compact screenshots; ready-made examples in `examples/` (full adder, counter).
+- Web version: download links (macOS / Windows / Linux), recent files kept in the browser, no Exit item; published to GitHub Pages when a release is published.
+- Linux builds (`.deb`, `.AppImage`) in the release workflow.
+- About dialog: version, GitHub link and a new-version check.
+- Parts are named by type (`NAND1`, `NOT2`); inverters and buffers are equilateral triangles; 7-segment display with pins `0..6` (segments a–g) and `dot`.
+- Wires: a click selects the whole wire (with a glow), Ctrl/Cmd-click or right-click picks one piece; a wire that ends on a junction no longer duplicates the existing wire.
+- Part appearance: size, fill, outline and display color per part (Part Info → Appearance); the exported `.cct` keeps the default size and colors.
+- Several open documents (Window menu), multi-file Open, recent files (right-click removes an entry).
+- Native project format is now `.lcraft` (old `.lwlab` files still open).
+- Shortcuts work on any keyboard layout; Space runs and stops the simulation.
+- The schematic is fitted to the window when a file is opened.
 
 ## 0.1.1
 
-- Сборка: macOS-приложение подписывается ad-hoc (macOS предлагает «Всё равно открыть»), понятные имена файлов в релизе, релиз запускается из вкладки Actions.
+- Build: the macOS app is ad-hoc signed (macOS offers "Open Anyway"), clearer release file names, the release is started from the Actions tab.
 
 ## 0.1.0
 
-Первый выпуск. macOS-приложение (Tauri), интерфейс как у LogicWorks 4, EN/RU.
+First release. macOS app (Tauri), LogicWorks 4-style interface, English and Russian.
 
-- Схема: детали из библиотек `.clf`, провода с перетаскиванием сегментов, узлы, цвета проводов, имена цепей, удаление участка до узла, поворот/отражение, копирование (вставка по курсору), Zap, пробник сигнала.
-- Симуляция всегда «живая»: switch, кнопки, hex-клавиатура, пробы работают без запуска; Run/Pause/Step/Reset, неизвестные состояния (X) у триггеров и защёлок, Clear Unknowns, индикатор неустойчивости.
-- Timing: диаграмма, линейка, масштаб, автодобавление сигналов.
-- Меню и тулбары повторяют оригинал (File, Edit, View, Schematic, Simulation, Window, Help).
-- Файлы: `.lwlab` (с цветами), импорт и экспорт `.cct` для LogicWorks 4, экспорт SVG и PNG с цветами и названиями цепей.
-- Проверки логики деталей: `tools/check-parts.ts` (581 проверка).
-- Известные заглушки и план: `docs/TASKS.md`, `README.md`.
+- Schematic: parts from `.clf` libraries, wires with draggable segments, junctions, wire colors, net names, deleting a branch up to a junction, rotate/mirror, copy (paste at the cursor), Zap, signal probe.
+- Always-live simulation: switches, buttons, the hex keyboard and probes work without a run; Run/Pause/Step/Reset, unknown states (X) for flip-flops and latches, Clear Unknowns, an instability indicator.
+- Timing: diagram, ruler, zoom, signals added automatically.
+- Menus and toolbars follow the original (File, Edit, View, Schematic, Simulation, Window, Help).
+- Files: `.lwlab` (with colors), `.cct` import and export for LogicWorks 4, SVG and PNG export with colors and net names.
+- Part-logic checks: `tools/check-parts.ts` (581 checks).
+- Known stubs and the plan: `docs/TASKS.md`, `README.md`.
