@@ -16,6 +16,8 @@ import { trimOverlap } from '../src/core/wireEdit';
 import { gateBounds } from '../src/core/parts/render';
 import { buildAdder, buildCounter } from './demos';
 import { importCct } from '../src/core/io/cct';
+import { exportCct } from '../src/core/io/cctExport';
+import type { LwSymbolDb } from '../src/core/io/lwSymbols';
 import { readFileSync } from 'node:fs';
 import { Simulator } from '../src/core/sim/engine';
 import { BUILTIN_DEFS } from '../src/core/parts/library';
@@ -312,5 +314,10 @@ quad('74_30', [[['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], 'Y']], (b) => 1 - b.re
     sim.setInput(kb, k); sim.settle();
     expect(`keyboard ${k} sets Q3..Q0 to ${k}`, word(), k);
   }
+  // export to .cct and back: instance names survive
+  const db = JSON.parse(readFileSync('public/lwsymbols.json', 'utf8')) as LwSymbolDb;
+  const out = exportCct(r.project, sh, db);
+  const back = importCct(out.bytes, 'rt.cct').project.sheets[0].parts.map((p) => p.ref).sort().join(',');
+  expect('instance names survive export/import', back, refs.slice().sort().join(','));
 }
 console.log(`total: ${tests} checks, ${failed} failures`);

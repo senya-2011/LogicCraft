@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `.cct` import keeps the instance names from LogicWorks (switches, probes, flip-flops are labelled `S`, `CLK`, `Q3` instead of `SW1`...), and export writes them back.
+- Fix: "n.i." (non-inverting) flip-flops of the original libraries have active-HIGH Set/Reset and no bubbles on them; imported circuits such as `24-D.cct` now give the same 0/1 values as in LogicWorks instead of X and inverted bits.
+- Box parts (flip-flops, counters, registers) are readable: tight bodies like in the original, names of top/bottom pins outside the body, inversion shown by a bubble and an overline, a chevron clock wedge pointing into the body, the part type written under the part.
+- `npm run check:vectors` runs the test vectors stored in the original LogicWorks libraries against our part models (D flip-flops, gates and the 4-bit adder agree; the remaining devices are listed as skipped).
+
 ## 0.1.3
 
 - English is the default interface language (Russian is one click away in the Help menu); the page title and description are English too.
