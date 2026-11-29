@@ -1,3 +1,4 @@
+import { arcPath } from '../core/parts/symbolEdit';
 import React from 'react';
 import { LABEL_FONT, refLabelPos, refLabelText } from '../core/labels';
 import { bodyBox, bodyEdge, gateBounds, gatePath } from '../core/parts/render';
@@ -357,28 +358,20 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
         {body.kind === 'shape' && (
           <>
             {body.prims.map((p, i) => {
-              if (p.t === 'line') return <line key={i} x1={p.x1} y1={p.y1} x2={p.x2} y2={p.y2} stroke={ink} strokeWidth={2.2} strokeLinecap="round" />;
-              if (p.t === 'poly')
-                return (
-                  <polygon
-                    key={i}
-                    points={p.pts.map((q) => q.join(',')).join(' ')}
-                    fill={p.fill === 'none' ? 'none' : p.fill === '#fff' || p.fill === undefined ? fillC : p.fill}
-                    stroke={ink}
-                    strokeWidth={2.2}
-                    strokeLinejoin="round"
-                  />
-                );
-              if (p.t === 'rect') return <rect key={i} x={p.x} y={p.y} width={p.w} height={p.h} rx={p.r ?? 0} fill={p.fill ?? fillC} stroke={ink} strokeWidth={2.2} />;
-              if (p.t === 'circle') return <circle key={i} cx={p.cx} cy={p.cy} r={p.r} fill={p.fill ?? fillC} stroke={ink} strokeWidth={2.2} />;
-              if (p.t === 'arc')
-                return <path key={i} d={`M ${p.cx + p.r * Math.cos((p.a1 * Math.PI) / 180)} ${p.cy + p.r * Math.sin((p.a1 * Math.PI) / 180)} A ${p.r} ${p.r} 0 0 1 ${p.cx + p.r * Math.cos((p.a2 * Math.PI) / 180)} ${p.cy + p.r * Math.sin((p.a2 * Math.PI) / 180)}`} fill="none" stroke={ink} strokeWidth={2.2} />;
               if (p.t === 'text')
                 return (
-                  <text key={i} x={p.x} y={p.y} textAnchor={p.anchor ?? 'start'} fontSize={p.size ?? 20} fill="#334155">
+                  <text key={i} x={p.x} y={p.y} textAnchor={p.anchor ?? 'start'} fontSize={p.size ?? 20} fill={p.color ?? '#334155'} fontFamily={p.font} fontWeight={p.bold ? 700 : undefined} fontStyle={p.italic ? 'italic' : undefined}>
                     {p.text}
                   </text>
                 );
+              const st = { stroke: p.stroke ?? ink, strokeWidth: p.sw ?? 2.2 };
+              const fillOf = (f?: string) => (f === 'none' ? 'none' : f === '#fff' || f === undefined ? fillC : f);
+              if (p.t === 'line') return <line key={i} x1={p.x1} y1={p.y1} x2={p.x2} y2={p.y2} {...st} strokeLinecap="round" />;
+              if (p.t === 'poly') return p.close === false ? <polyline key={i} points={p.pts.map((q) => q.join(',')).join(' ')} fill="none" {...st} strokeLinejoin="round" /> : <polygon key={i} points={p.pts.map((q) => q.join(',')).join(' ')} fill={fillOf(p.fill)} {...st} strokeLinejoin="round" />;
+              if (p.t === 'rect') return <rect key={i} x={p.x} y={p.y} width={p.w} height={p.h} rx={p.r ?? 0} fill={fillOf(p.fill)} {...st} />;
+              if (p.t === 'circle') return <circle key={i} cx={p.cx} cy={p.cy} r={p.r} fill={fillOf(p.fill)} {...st} />;
+              if (p.t === 'ellipse') return <ellipse key={i} cx={p.cx} cy={p.cy} rx={p.rx} ry={p.ry} fill={fillOf(p.fill)} {...st} />;
+              if (p.t === 'arc') return <path key={i} d={arcPath(p)} fill="none" {...st} strokeLinecap="round" />;
               return null;
             })}
             {displayNodes}

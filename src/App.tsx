@@ -17,7 +17,7 @@ import { BUILTIN_DEFS, defsByCategory, registerLwDevices } from './core/parts/li
 import { importCct } from './core/io/cct';
 import { exportCct } from './core/io/cctExport';
 import { parseProject, resolveLibRefs, safeFileName, serializeProject } from './core/io/project';
-import { autoConnectPart, normalizeForExport, patchPart, cloneItemsFromProject, deleteItems, mirrorPart, newLabel, pasteItems, rotatePart } from './core/edit';
+import { autoConnectPart, remapSymbolPins, normalizeForExport, patchPart, cloneItemsFromProject, deleteItems, mirrorPart, newLabel, pasteItems, rotatePart } from './core/edit';
 import { svgStringForSheet, printSheet } from './core/io/export';
 import { useDocument } from './ui/useDocument';
 import { useSimulation } from './ui/useSimulation';
@@ -41,6 +41,7 @@ import { MakePartDialog } from './ui/MakePartDialog';
 import { importLibFile, loadLibraries, newLibrary, parseLibFile, saveLibraries, serializeLib, upsertPart, type PartLibrary } from './core/libraries';
 import { convertIOToPorts, expandAll, expandPart, listPorts, makeSubcircuitDef, updateSubcircuitDef } from './core/parts/subcircuit';
 import { PartInfoDialog } from './ui/PartInfoDialog';
+import { SymbolEditor } from './ui/SymbolEditor';
 import type { Tool, View } from './ui/types';
 import {
   confirmDiscard,
@@ -84,6 +85,7 @@ type DialogState =
   | { kind: 'popUp' }
   | { kind: 'missingLibs'; refs: { libId: string; name: string }[] }
   | { kind: 'partInfo'; id: string }
+  | { kind: 'symbolEdit'; id: string }
   | null;
 
 /** unique default name for a new port: IN1, IN2… / OUT1, OUT2… */
@@ -931,6 +933,51 @@ export default function App() {
     notify(`Detached: “${copy.name}” is now independent of the library`);
   }, [selection, sheet, defs, updateProject, notify, editBlocked]);
 
+  /** open the symbol editor for the selected part */
+  const editSymbol = useCallback(() => {
+    const id = [...selection][0];
+    const part = sheet.parts.find((p) => p.id === id);
+    if (!part || !defs.get(part.defId)) {
+      notify('Select a part first', true);
+      return;
+    }
+    if (editBlocked()) return;
+    setDialog({ kind: 'symbolEdit', id });
+  }, [selection, sheet, defs, notify, editBlocked]);
+
+  /**
+   * Store an edited symbol. A user-made part is changed everywhere (and in its library); a standard part is
+   * copied into the project as a new user part and only the chosen instance uses the copy.
+   */
+  const saveSymbol = useCallback(
+    (partId: string, nd: PartDef) => {
+      const part = sheet.parts.find((p) => p.id === partId);
+      const old = part ? defs.get(part.defId) : undefined;
+      if (!part || !old) return;
+      const own = project.customDefs.some((d) => d.id === old.id);
+      if (own) {
+        const next = { ...nd, id: old.id, libId: old.libId };
+        updateProject((d) => {
+          d.customDefs = d.customDefs.map((c) => (c.id === old.id ? next : c));
+          for (const sh of d.sheets) remapSymbolPins(sh, new Set(sh.parts.filter((p) => p.defId === old.id).map((p) => p.id)), old, next);
+        });
+        if (old.libId) setUserLibs((ls) => ls.map((l) => (l.id === old.libId ? { ...l, parts: l.parts.map((q) => (q.id === old.id ? next : q)) } : l)));
+        notify(`Symbol of “${next.name}” saved`);
+      } else {
+        const copy: PartDef = { ...nd, id: `part:${uid('def')}`, source: 'subcircuit', libId: undefined, category: 'Мои детали' };
+        updateProject((d) => {
+          d.customDefs.push(copy);
+          for (const sh of d.sheets) {
+            for (const p of sh.parts) if (p.id === partId) p.defId = copy.id;
+            remapSymbolPins(sh, new Set([partId]), old, copy);
+          }
+        });
+        notify(`“${copy.name}” is now your own part with the edited symbol`);
+      }
+    },
+    [sheet, defs, project, updateProject, notify],
+  );
+
   /** open a part of a library: it is put on a scratch sheet and entered, so edits go back to the library */
   const openLibPartInside = useCallback(
     (lib: PartLibrary, def: PartDef) => {
@@ -1041,6 +1088,7 @@ export default function App() {
         case 'lib.popUp': popUp(); break;
         case 'lib.expand': expandSelected(); break;
         case 'lib.detach': detachSelected(); break;
+        case 'lib.symbol': editSymbol(); break;
         case 'file.close': void closeDoc(); break;
         case 'file.save': void save(); break;
         case 'file.saveAs': void saveAs(); break;
@@ -1163,7 +1211,7 @@ export default function App() {
           } else notify(`Not implemented: ${id}`);
       }
     },
-    [newProject, openFile, importFile, save, saveAs, exportSvg, exportPng, exportCctFile, notify, doc, project, sheet, defs, copySelection, deleteSelection, pasteClipboard, duplicateSelection, selectAll, fitContent, updateProject, sim, closeDoc, openRecent, switchDoc, recent, withBusy, exportSvg, exportPng, exportCctFile, pushInto, popUp, expandSelected, detachSelected],
+    [newProject, openFile, importFile, save, saveAs, exportSvg, exportPng, exportCctFile, notify, doc, project, sheet, defs, copySelection, deleteSelection, pasteClipboard, duplicateSelection, selectAll, fitContent, updateProject, sim, closeDoc, openRecent, switchDoc, recent, withBusy, exportSvg, exportPng, exportCctFile, pushInto, popUp, expandSelected, detachSelected, editSymbol],
   );
 
   const onTool = useCallback((t: Tool) => {
@@ -1479,8 +1527,14 @@ export default function App() {
           onApply={(patch) => updateSheet((d) => patchPart(d, defs, selectedPart.id, patch))}
           onPushInto={() => pushInto(selectedPart.id)}
           onExpand={() => expandSelected(selectedPart.id)}
+          onEditSymbol={() => { setDialog(null); editSymbol(); }}
         />
       )}
+      {dialog?.kind === 'symbolEdit' && (() => {
+        const sp = sheet.parts.find((p) => p.id === dialog.id);
+        const sd = sp ? defs.get(sp.defId) : undefined;
+        return sp && sd ? <SymbolEditor def={sd} onClose={() => setDialog(null)} onSave={(nd) => { saveSymbol(sp.id, nd); setDialog(null); }} /> : null;
+      })()}
       {toast && <div className={`toast ${toast.error ? 'error' : ''}`}>{toast.text}</div>}
     </div>
   );

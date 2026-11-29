@@ -283,3 +283,19 @@ export function autoConnectPart(sheet: Sheet, defs: Map<string, PartDef>, partId
   }
   return added;
 }
+
+/**
+ * After the symbol of a part was edited: the wires attached to the pins of the given instances follow the
+ * pins to their new positions (pins are matched by name; pins that no longer exist leave their wire in place).
+ */
+export function remapSymbolPins(sheet: Sheet, partIds: Set<string>, oldDef: PartDef, newDef: PartDef): void {
+  const moves: { from: Point; to: Point }[] = [];
+  for (const part of sheet.parts) {
+    if (!partIds.has(part.id)) continue;
+    for (const op of oldDef.pins) {
+      const np = newDef.pins.find((p) => p.name === op.name);
+      if (np) moves.push({ from: pinWorld(part, op), to: pinWorld(part, np) });
+    }
+  }
+  remapWireEnds(sheet, moves);
+}

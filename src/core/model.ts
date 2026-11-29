@@ -63,13 +63,23 @@ export type BodyDef =
       prims: DrawPrim[];
     };
 
+/** line style shared by every drawing primitive (all optional: the theme colours are used by default) */
+export interface PrimStyle {
+  /** outline colour, `#rrggbb` */
+  stroke?: string;
+  /** outline width in drawing units (default 2.2) */
+  sw?: number;
+}
+
 export type DrawPrim =
-  | { t: 'line'; x1: number; y1: number; x2: number; y2: number }
-  | { t: 'poly'; pts: [number, number][]; close?: boolean; fill?: string }
-  | { t: 'rect'; x: number; y: number; w: number; h: number; fill?: string; r?: number }
-  | { t: 'circle'; cx: number; cy: number; r: number; fill?: string }
-  | { t: 'arc'; cx: number; cy: number; r: number; a1: number; a2: number }
-  | { t: 'text'; x: number; y: number; text: string; size?: number; anchor?: 'start' | 'middle' | 'end' };
+  | ({ t: 'line'; x1: number; y1: number; x2: number; y2: number } & PrimStyle)
+  | ({ t: 'poly'; pts: [number, number][]; close?: boolean; fill?: string } & PrimStyle)
+  | ({ t: 'rect'; x: number; y: number; w: number; h: number; fill?: string; r?: number } & PrimStyle)
+  | ({ t: 'circle'; cx: number; cy: number; r: number; fill?: string } & PrimStyle)
+  | ({ t: 'ellipse'; cx: number; cy: number; rx: number; ry: number; fill?: string } & PrimStyle)
+  /** circular arc from angle a1 to a2 (degrees, clockwise on the screen, y points down) */
+  | ({ t: 'arc'; cx: number; cy: number; r: number; a1: number; a2: number } & PrimStyle)
+  | { t: 'text'; x: number; y: number; text: string; size?: number; anchor?: 'start' | 'middle' | 'end'; color?: string; font?: string; bold?: boolean; italic?: boolean };
 
 export type DeviceKind =
   | 'gate'

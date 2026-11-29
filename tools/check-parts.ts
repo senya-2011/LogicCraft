@@ -495,4 +495,127 @@ quad('74_30', [[['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], 'Y']], (b) => 1 - b.re
   expect('a part far away is not wired', autoConnectPart(sh, dm, 'far'), 0);
   void sw; void g; void pr; void far;
 }
+{ // ---- symbol editor (stage 3): geometry, conversion, pins, persistence ----
+  const se = await import('../src/core/parts/symbolEdit');
+  const { remapSymbolPins } = await import('../src/core/edit');
+  const near = (a: number, b: number, e = 0.5) => Math.abs(a - b) <= e;
+  // arcs: the large-arc flag follows the real angle
+  expect('arc of 90° is the short way', /A 50 50 0 0 1/.test(se.arcPath({ t: 'arc', cx: 0, cy: 0, r: 50, a1: 0, a2: 90 })), true);
+  expect('arc of 270° is the long way', /A 50 50 0 1 1/.test(se.arcPath({ t: 'arc', cx: 0, cy: 0, r: 50, a1: 0, a2: 270 })), true);
+  expect('arc through 0° (300→60) is 120°, short', /0 0 1/.test(se.arcPath({ t: 'arc', cx: 0, cy: 0, r: 50, a1: 300, a2: 60 })), true);
+  expect('full circle arc does not collapse', se.arcPath({ t: 'arc', cx: 0, cy: 0, r: 50, a1: 0, a2: 360 }).includes('A 50 50 0 1 1'), true);
+  // boxes, moving
+  const rect: import('../src/core/model').DrawPrim = { t: 'rect', x: 10, y: 20, w: 100, h: 40 };
+  const b = se.primBox(rect);
+  expect('rect box', `${b.x1},${b.y1},${b.x2},${b.y2}`, '10,20,110,60');
+  const moved = se.movePrim({ t: 'poly', pts: [[0, 0], [10, 0], [10, 10]], close: true }, 5, 7);
+  expect('poly moves', JSON.stringify((moved as { pts: unknown }).pts), '[[5,7],[15,7],[15,17]]');
+  expect('ellipse box', se.primBox({ t: 'ellipse', cx: 0, cy: 0, rx: 30, ry: 10 }).x2, 30);
+  expect('text box grows with the text', se.primBox({ t: 'text', x: 0, y: 0, text: 'abcd', size: 10 }).x2, 24);
+  expect('snap to the grid', se.snap(14) + se.snap(16) + se.snap(-4), 10 + 20 + 0);
+  // picking
+  const prims: import('../src/core/model').DrawPrim[] = [
+    { t: 'rect', x: 0, y: 0, w: 100, h: 100, fill: '#fff' },
+    { t: 'line', x1: 0, y1: 50, x2: 100, y2: 50 },
+    { t: 'circle', cx: 200, cy: 50, r: 30 },
+    { t: 'arc', cx: 300, cy: 50, r: 30, a1: -90, a2: 90 },
+  ];
+  expect('click on the line picks the line (on top)', se.pickPrim(prims, 50, 52), 1);
+  expect('click inside a filled rect picks it', se.pickPrim(prims, 20, 20), 0);
+  expect('click inside an unfilled circle misses', se.pickPrim(prims, 200, 50), -1);
+  expect('click on the circle outline picks it', se.pickPrim(prims, 230, 50), 2);
+  expect('arc is picked on its drawn half', se.pickPrim(prims, 330, 50), 3);
+  expect('arc is not picked on the missing half', se.pickPrim(prims, 270, 50), -1);
+  expect('empty space picks nothing', se.pickPrim(prims, 500, 500), -1);
+  // gate path flattening gives a real outline
+  const andDef = defsMap.get(findDefByName(project, 'AND-2')!.id)!;
+  const flat = se.flattenPath('M 0 0 L 10 0 Q 20 0 20 10 C 20 20 10 30 0 30 Z');
+  expect('flattened path has line + curve points', flat.length >= 2 + 6 + 6, true);
+  // conversion keeps pins and behaviour
+  const shaped = se.toShapeDef(andDef);
+  expect('converted body is a shape', shaped.body.kind, 'shape');
+  expect('pins are kept', shaped.pins.map((p) => p.name).join(), andDef.pins.map((p) => p.name).join());
+  expect('behaviour is kept', JSON.stringify(shaped.behavior), JSON.stringify(andDef.behavior));
+  const outline = shaped.body.kind === 'shape' ? (shaped.body.prims.find((q) => q.t === 'poly') as { pts: [number, number][] } | undefined) : undefined;
+  expect('AND outline keeps its rounded nose (many points)', (outline?.pts.length ?? 0) >= 12, true);
+  const orShape = se.toShapeDef(defsMap.get(findDefByName(project, 'OR-2')!.id)!);
+  expect('OR outline is curved too', ((orShape.body.kind === 'shape' && (orShape.body.prims[0] as { pts: unknown[] }).pts.length) || 0) >= 15, true);
+  const ap = se.arcPoints(0, 0, 0, 100, 50, 50, false, true);
+  expect('half circle arc ends at the end point', `${ap[ap.length - 1]}`, '0,100');
+  expect('half circle bulges to the right', Math.max(...ap.map((q) => q[0])) > 49, true);
+  expect('gate outline became a polygon', shaped.body.kind === 'shape' && shaped.body.prims.some((q) => q.t === 'poly'), true);
+  expect('original definition is not touched', andDef.body.kind, 'gate');
+  const nandShape = se.toShapeDef(defsMap.get(findDefByName(project, 'D Flip Flop')!.id)!);
+  expect('rect part: box + label', nandShape.body.kind === 'shape' && nandShape.body.prims.some((q) => q.t === 'text') && nandShape.body.prims.some((q) => q.t === 'rect'), true);
+  // a converted AND still works in the simulator
+  {
+    const d = new Builder('se');
+    d.project.customDefs.push({ ...shaped, id: 'part:se-and', source: 'subcircuit' });
+    const sa = d.part('Binary Switch', 0, 0, 'A', { value: '1' }, 'sa');
+    const sb = d.part('Binary Switch', 0, 200, 'B', { value: '1' }, 'sb');
+    const g = d.part('part:se-and', 400, 0, 'G', {}, 'g');
+    const pr = d.part('Binary Probe', 900, 0, 'P', {}, 'pr');
+    const sw = defsMap.get('Binary Switch') ?? findDefByName(project, 'Binary Switch')!;
+    const swOut = sw.pins[0].name;
+    const prIn = (findDefByName(project, 'Binary Probe')!).pins[0].name;
+    const gIn = shaped.pins.filter((p) => p.dir === 'in').map((p) => p.name);
+    const gOut = shaped.pins.find((p) => p.dir === 'out')!.name;
+    const link = (a: { x: number; y: number }, b: { x: number; y: number }) => d.wire([a, { x: (a.x + b.x) / 2, y: a.y }, { x: (a.x + b.x) / 2, y: b.y }, b]);
+    link(d.pin(sa, swOut), d.pin(g, gIn[0]));
+    link(d.pin(sb, swOut), d.pin(g, gIn[1]));
+    link(d.pin(g, gOut), d.pin(pr, prIn));
+    const dm = new Map([...BUILTIN_DEFS, ...d.project.customDefs].map((x) => [x.id, x]));
+    const sim = new Simulator(d.project.sheets[0], dm, {});
+    sim.settle();
+    expect('shape AND 1·1', sim.getPinValue('pr', prIn), 1);
+    sim.setInput('sb', 0); sim.settle();
+    expect('shape AND 1·0', sim.getPinValue('pr', prIn), 0);
+  }
+  // pins
+  expect('free pin name', se.uniquePinName([{ name: 'P', x: 0, y: 0, dir: 'in' }, { name: 'P2', x: 0, y: 0, dir: 'in' }]), 'P3');
+  expect('first pin name', se.uniquePinName([]), 'P');
+  expect('duplicate pin names are refused', se.validatePins([{ name: 'A', x: 0, y: 0, dir: 'in' }, { name: 'A', x: 0, y: 0, dir: 'out' }]) !== null, true);
+  expect('empty pin name is refused', se.validatePins([{ name: ' ', x: 0, y: 0, dir: 'in' }]) !== null, true);
+  expect('good pins pass', se.validatePins([{ name: 'A', x: 0, y: 0, dir: 'in' }]), null);
+  const dff = defsMap.get(findDefByName(project, 'D Flip Flop')!.id)!;
+  const renamed = se.renamePin(dff, 'CLK', 'CK');
+  expect('rename changes the pin', renamed.pins.some((p) => p.name === 'CK') && !renamed.pins.some((p) => p.name === 'CLK'), true);
+  expect('rename follows the clock reference', (renamed.behavior as { clockPin?: string }).clockPin, 'CK');
+  expect('rename does not change the original', dff.pins.some((p) => p.name === 'CLK'), true);
+  // auto symbol: inputs left, outputs right
+  const auto = se.autoSymbol({ ...dff, body: shaped.body });
+  expect('auto symbol is a box', auto.body.kind, 'rect');
+  expect('auto symbol inputs on the left, outputs on the right', auto.pins.every((p) => (p.dir === 'in' ? p.x < 0 : p.x > 0)), true);
+  const norm = se.normalizeShapeDef({ ...shaped, pins: [...shaped.pins, { name: 'FAR', x: 900, y: 700, dir: 'out' }] });
+  expect('size grows to cover far pins', norm.body.kind === 'shape' && norm.body.width >= 900 && norm.body.height >= 700, true);
+  // wires follow the pins that were moved by an edit
+  {
+    const d = new Builder('se2');
+    const q = { ...shaped, id: 'part:se2' };
+    d.project.customDefs.push(q);
+    const g = d.part('part:se2', 100, 100, 'G', {}, 'g');
+    const outName = q.pins.find((p) => p.dir === 'out')!.name;
+    const at = d.pin(g, outName);
+    d.wire([at, { x: at.x + 200, y: at.y }]);
+    const moved2 = { ...q, pins: q.pins.map((p) => (p.name === outName ? { ...p, y: p.y + 40 } : p)) };
+    remapSymbolPins(d.project.sheets[0], new Set(['g']), q, moved2);
+    const w = d.project.sheets[0].wires[0];
+    expect('wire end follows the moved pin', near(w.points[0].y, at.y + 40), true);
+    expect('wire stays orthogonal', w.points.every((pt, k) => k === 0 || near(pt.x, w.points[k - 1].x) || near(pt.y, w.points[k - 1].y)), true);
+  }
+  // styled drawing survives a library round trip
+  {
+    const styled = { ...shaped, id: 'part:styled', name: 'Styled', body: { kind: 'shape' as const, width: 200, height: 120, prims: [
+      { t: 'ellipse' as const, cx: 100, cy: 60, rx: 80, ry: 40, fill: '#e0f2fe', stroke: '#ef4444', sw: 4 },
+      { t: 'text' as const, x: 100, y: 66, text: 'Hi', size: 24, anchor: 'middle' as const, color: '#3b82f6', font: 'Georgia, serif', bold: true, italic: true },
+      { t: 'arc' as const, cx: 100, cy: 60, r: 50, a1: 200, a2: 340, stroke: '#22c55e' },
+    ] } };
+    const lib = newLibrary('Styled lib');
+    lib.parts.push({ ...styled, libId: lib.id });
+    const back = parseLibFile(serializeLib(lib, [lib]));
+    const prm = (back.parts[0].body as { prims: unknown[] }).prims;
+    expect('styled primitives are kept in .lclib', JSON.stringify(prm), JSON.stringify(styled.body.prims));
+  }
+}
+
 console.log(`total: ${tests} checks, ${failed} failures`);

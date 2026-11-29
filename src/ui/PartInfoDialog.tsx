@@ -3,7 +3,7 @@ import type { PartDef, PartInstance } from '../core/model';
 import { t } from '../i18n';
 import { ClassicDialog } from './ClassicDialog';
 
-export function PartInfoDialog({ part, def, onClose, onApply, onPushInto, onExpand }: { part: PartInstance; def?: PartDef; onClose: () => void; onApply: (patch: Partial<PartInstance>) => void; onPushInto?: () => void; onExpand?: () => void }) {
+export function PartInfoDialog({ part, def, onClose, onApply, onPushInto, onExpand, onEditSymbol }: { part: PartInstance; def?: PartDef; onClose: () => void; onApply: (patch: Partial<PartInstance>) => void; onPushInto?: () => void; onExpand?: () => void; onEditSymbol?: () => void }) {
   const [refName, setRef] = useState(part.ref);
   const [label, setLabel] = useState(part.label ?? '');
   const [value, setValue] = useState(part.props.value ?? '');
@@ -53,6 +53,7 @@ export function PartInfoDialog({ part, def, onClose, onApply, onPushInto, onExpa
             <button type="button" className="win-btn" onClick={() => { onClose(); onExpand?.(); }}>{t('Expand into circuit')}</button>
           </div>
         )}
+        {def && onEditSymbol && <div className="form-row"><label>{t('Symbol')}</label><button type="button" className="win-btn" data-testid="edit-symbol" onClick={() => { onClose(); onEditSymbol(); }}>{t('Edit symbol…')}</button></div>}
         {def?.behavior.kind === 'port' && (
           <div className="form-row"><label>{t('Port name')}</label><input className="classic-input" autoFocus value={portName} onChange={(e) => setPortName(e.target.value)} /></div>
         )}

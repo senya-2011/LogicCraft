@@ -129,6 +129,7 @@ function buildMenusRaw(recent: RecentItem[], docs: DocItem[]): MenuDef[] {
         item('lib.popUp', 'Pop &Up', 'Ctrl+Shift+U'),
         item('lib.expand', '&Expand Sub-circuit'),
         item('lib.detach', '&Detach Sub-circuit'),
+        item('lib.symbol', 'Edit &Symbol…'),
         stub('T-002', 'Attach Sub-circuit...'),
         stub('T-002', 'Discard Sub-circuit...'),
         sep,
