@@ -470,9 +470,11 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
         </text>
       )}
       {/* reference / value labels, always upright */}
-      <text x={labelPos.x} y={labelPos.y} fontSize={LABEL_FONT} fontFamily="ui-sans-serif, system-ui" fontWeight={600} fill="#475569" stroke="#fff" strokeWidth={8} paintOrder="stroke">
-        {refLabelText(part)}
-      </text>
+      {refLabelText(part) && (
+        <text x={labelPos.x} y={labelPos.y} fontSize={LABEL_FONT} fontFamily="ui-sans-serif, system-ui" fontWeight={600} fill="#475569" stroke="#fff" strokeWidth={8} paintOrder="stroke">
+          {refLabelText(part)}
+        </text>
+      )}
     </g>
   );
 }

@@ -1,8 +1,15 @@
 import { partBBox, type BBox, type PartDef, type PartInstance, type Point } from './model';
 
-/** text shown above a part: its name (reference) and optional value */
+/** the name is only drawn when the user gave one (props.showRef = '1', set by editing the name) or a label */
+export function nameShown(part: PartInstance): boolean {
+  return part.props?.showRef === '1';
+}
+
+/** text shown above a part: its name (when set) and optional value; empty = nothing is drawn */
 export function refLabelText(part: PartInstance): string {
-  return `${part.ref}${part.label ? ` · ${part.label}` : ''}`;
+  const name = nameShown(part) ? part.ref : '';
+  if (name && part.label) return `${name} · ${part.label}`;
+  return name || part.label || '';
 }
 
 /** user offset of the label (dragged with the mouse); stored in props so it is saved with the part */
@@ -24,6 +31,8 @@ export const LABEL_FONT = 60;
 /** clickable area of the label (the font is ~0.6 em wide per character) */
 export function refLabelBox(part: PartInstance, def: PartDef): BBox {
   const p = refLabelPos(part, def);
-  const w = Math.max(60, refLabelText(part).length * LABEL_FONT * 0.6);
+  const text = refLabelText(part);
+  if (!text) return { x1: 1e9, y1: 1e9, x2: 1e9, y2: 1e9 };
+  const w = Math.max(60, text.length * LABEL_FONT * 0.6);
   return { x1: p.x - 8, y1: p.y - LABEL_FONT, x2: p.x + w + 8, y2: p.y + 14 };
 }

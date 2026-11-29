@@ -20,7 +20,7 @@ export class Builder {
   part(defId: string, x: number, y: number, ref: string, props: Record<string, string> = {}, id = `p${this.n++}`): PartInstance {
     const def = this.def(defId);
     if (!def) throw new Error(`нет детали ${defId}`);
-    const p: PartInstance = { id, defId, x, y, rotation: 0, mirror: false, ref, props: { ...(def.defaults ?? {}), ...props } };
+    const p: PartInstance = { id, defId, x, y, rotation: 0, mirror: false, ref, props: { ...(def.defaults ?? {}), showRef: '1', ...props } };
     this.project.sheets[0].parts.push(p);
     return p;
   }

@@ -557,7 +557,7 @@ export function importCct(data: ArrayBuffer | Uint8Array | string, fileName = 'Ð
       rotation: orient.rotation,
       mirror: orient.mirror,
       ref: inst.name ?? nextRef(sheet, refPrefix(def)),
-      props: { ...(def.defaults ?? {}) },
+      props: { ...(def.defaults ?? {}), ...(inst.name ? { showRef: '1' } : {}) },
     };
     if (def.behavior.kind === 'switch' || def.behavior.kind === 'pushbutton') part.props.value = '0';
     if (def.behavior.kind === 'keyboard') part.props.value = '0';

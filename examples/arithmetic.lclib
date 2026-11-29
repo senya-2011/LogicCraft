@@ -51,7 +51,7 @@
    "libId": "lib_demo_arithmetic",
    "inner": {
     "sheet": {
-     "id": "sheet_mx1x8yue_7_hgdnlu",
+     "id": "sheet_mx1yq2ll_7_f3gq91",
      "name": "Circuit.cct",
      "parts": [
       {
@@ -63,7 +63,8 @@
        "mirror": false,
        "ref": "A",
        "props": {
-        "name": "A"
+        "name": "A",
+        "showRef": "1"
        }
       },
       {
@@ -75,7 +76,8 @@
        "mirror": false,
        "ref": "B",
        "props": {
-        "name": "B"
+        "name": "B",
+        "showRef": "1"
        }
       },
       {
@@ -86,7 +88,9 @@
        "rotation": 0,
        "mirror": false,
        "ref": "X1",
-       "props": {}
+       "props": {
+        "showRef": "1"
+       }
       },
       {
        "id": "g1",
@@ -96,7 +100,9 @@
        "rotation": 0,
        "mirror": false,
        "ref": "G1",
-       "props": {}
+       "props": {
+        "showRef": "1"
+       }
       },
       {
        "id": "ps",
@@ -107,7 +113,8 @@
        "mirror": false,
        "ref": "S",
        "props": {
-        "name": "S"
+        "name": "S",
+        "showRef": "1"
        }
       },
       {
@@ -119,7 +126,8 @@
        "mirror": false,
        "ref": "C",
        "props": {
-        "name": "C"
+        "name": "C",
+        "showRef": "1"
        }
       }
      ],
@@ -278,7 +286,7 @@
       "libId": "lib_demo_basic",
       "inner": {
        "sheet": {
-        "id": "sheet_mx1x8yud_4_ggydl0",
+        "id": "sheet_mx1yq2lk_4_q0t9fx",
         "name": "Circuit.cct",
         "parts": [
          {
@@ -290,7 +298,8 @@
           "mirror": false,
           "ref": "A",
           "props": {
-           "name": "A"
+           "name": "A",
+           "showRef": "1"
           }
          },
          {
@@ -302,7 +311,8 @@
           "mirror": false,
           "ref": "B",
           "props": {
-           "name": "B"
+           "name": "B",
+           "showRef": "1"
           }
          },
          {
@@ -313,7 +323,9 @@
           "rotation": 0,
           "mirror": false,
           "ref": "N1",
-          "props": {}
+          "props": {
+           "showRef": "1"
+          }
          },
          {
           "id": "n2",
@@ -323,7 +335,9 @@
           "rotation": 0,
           "mirror": false,
           "ref": "N2",
-          "props": {}
+          "props": {
+           "showRef": "1"
+          }
          },
          {
           "id": "n3",
@@ -333,7 +347,9 @@
           "rotation": 0,
           "mirror": false,
           "ref": "N3",
-          "props": {}
+          "props": {
+           "showRef": "1"
+          }
          },
          {
           "id": "n4",
@@ -343,7 +359,9 @@
           "rotation": 0,
           "mirror": false,
           "ref": "N4",
-          "props": {}
+          "props": {
+           "showRef": "1"
+          }
          },
          {
           "id": "ps",
@@ -354,7 +372,8 @@
           "mirror": false,
           "ref": "S",
           "props": {
-           "name": "S"
+           "name": "S",
+           "showRef": "1"
           }
          }
         ],
@@ -605,7 +624,7 @@
    "libId": "lib_demo_arithmetic",
    "inner": {
     "sheet": {
-     "id": "sheet_mx1x8yue_9_c3m09j",
+     "id": "sheet_mx1yq2ll_9_isxezz",
      "name": "Circuit.cct",
      "parts": [
       {
@@ -617,7 +636,8 @@
        "mirror": false,
        "ref": "A",
        "props": {
-        "name": "A"
+        "name": "A",
+        "showRef": "1"
        }
       },
       {
@@ -629,7 +649,8 @@
        "mirror": false,
        "ref": "B",
        "props": {
-        "name": "B"
+        "name": "B",
+        "showRef": "1"
        }
       },
       {
@@ -641,7 +662,8 @@
        "mirror": false,
        "ref": "Cin",
        "props": {
-        "name": "Cin"
+        "name": "Cin",
+        "showRef": "1"
        }
       },
       {
@@ -652,7 +674,9 @@
        "rotation": 0,
        "mirror": false,
        "ref": "H1",
-       "props": {}
+       "props": {
+        "showRef": "1"
+       }
       },
       {
        "id": "h2",
@@ -662,7 +686,9 @@
        "rotation": 0,
        "mirror": false,
        "ref": "H2",
-       "props": {}
+       "props": {
+        "showRef": "1"
+       }
       },
       {
        "id": "o1",
@@ -672,7 +698,9 @@
        "rotation": 0,
        "mirror": false,
        "ref": "O1",
-       "props": {}
+       "props": {
+        "showRef": "1"
+       }
       },
       {
        "id": "ps",
@@ -683,7 +711,8 @@
        "mirror": false,
        "ref": "S",
        "props": {
-        "name": "S"
+        "name": "S",
+        "showRef": "1"
        }
       },
       {
@@ -695,7 +724,8 @@
        "mirror": false,
        "ref": "Cout",
        "props": {
-        "name": "Cout"
+        "name": "Cout",
+        "showRef": "1"
        }
       }
      ],
@@ -902,7 +932,7 @@
       "libId": "lib_demo_arithmetic",
       "inner": {
        "sheet": {
-        "id": "sheet_mx1x8yue_7_hgdnlu",
+        "id": "sheet_mx1yq2ll_7_f3gq91",
         "name": "Circuit.cct",
         "parts": [
          {
@@ -914,7 +944,8 @@
           "mirror": false,
           "ref": "A",
           "props": {
-           "name": "A"
+           "name": "A",
+           "showRef": "1"
           }
          },
          {
@@ -926,7 +957,8 @@
           "mirror": false,
           "ref": "B",
           "props": {
-           "name": "B"
+           "name": "B",
+           "showRef": "1"
           }
          },
          {
@@ -937,7 +969,9 @@
           "rotation": 0,
           "mirror": false,
           "ref": "X1",
-          "props": {}
+          "props": {
+           "showRef": "1"
+          }
          },
          {
           "id": "g1",
@@ -947,7 +981,9 @@
           "rotation": 0,
           "mirror": false,
           "ref": "G1",
-          "props": {}
+          "props": {
+           "showRef": "1"
+          }
          },
          {
           "id": "ps",
@@ -958,7 +994,8 @@
           "mirror": false,
           "ref": "S",
           "props": {
-           "name": "S"
+           "name": "S",
+           "showRef": "1"
           }
          },
          {
@@ -970,7 +1007,8 @@
           "mirror": false,
           "ref": "C",
           "props": {
-           "name": "C"
+           "name": "C",
+           "showRef": "1"
           }
          }
         ],
@@ -1129,7 +1167,7 @@
          "libId": "lib_demo_basic",
          "inner": {
           "sheet": {
-           "id": "sheet_mx1x8yud_4_ggydl0",
+           "id": "sheet_mx1yq2lk_4_q0t9fx",
            "name": "Circuit.cct",
            "parts": [
             {
@@ -1141,7 +1179,8 @@
              "mirror": false,
              "ref": "A",
              "props": {
-              "name": "A"
+              "name": "A",
+              "showRef": "1"
              }
             },
             {
@@ -1153,7 +1192,8 @@
              "mirror": false,
              "ref": "B",
              "props": {
-              "name": "B"
+              "name": "B",
+              "showRef": "1"
              }
             },
             {
@@ -1164,7 +1204,9 @@
              "rotation": 0,
              "mirror": false,
              "ref": "N1",
-             "props": {}
+             "props": {
+              "showRef": "1"
+             }
             },
             {
              "id": "n2",
@@ -1174,7 +1216,9 @@
              "rotation": 0,
              "mirror": false,
              "ref": "N2",
-             "props": {}
+             "props": {
+              "showRef": "1"
+             }
             },
             {
              "id": "n3",
@@ -1184,7 +1228,9 @@
              "rotation": 0,
              "mirror": false,
              "ref": "N3",
-             "props": {}
+             "props": {
+              "showRef": "1"
+             }
             },
             {
              "id": "n4",
@@ -1194,7 +1240,9 @@
              "rotation": 0,
              "mirror": false,
              "ref": "N4",
-             "props": {}
+             "props": {
+              "showRef": "1"
+             }
             },
             {
              "id": "ps",
@@ -1205,7 +1253,8 @@
              "mirror": false,
              "ref": "S",
              "props": {
-              "name": "S"
+              "name": "S",
+              "showRef": "1"
              }
             }
            ],
@@ -1458,7 +1507,7 @@
      "libId": "lib_demo_basic",
      "inner": {
       "sheet": {
-       "id": "sheet_mx1x8yud_4_ggydl0",
+       "id": "sheet_mx1yq2lk_4_q0t9fx",
        "name": "Circuit.cct",
        "parts": [
         {
@@ -1470,7 +1519,8 @@
          "mirror": false,
          "ref": "A",
          "props": {
-          "name": "A"
+          "name": "A",
+          "showRef": "1"
          }
         },
         {
@@ -1482,7 +1532,8 @@
          "mirror": false,
          "ref": "B",
          "props": {
-          "name": "B"
+          "name": "B",
+          "showRef": "1"
          }
         },
         {
@@ -1493,7 +1544,9 @@
          "rotation": 0,
          "mirror": false,
          "ref": "N1",
-         "props": {}
+         "props": {
+          "showRef": "1"
+         }
         },
         {
          "id": "n2",
@@ -1503,7 +1556,9 @@
          "rotation": 0,
          "mirror": false,
          "ref": "N2",
-         "props": {}
+         "props": {
+          "showRef": "1"
+         }
         },
         {
          "id": "n3",
@@ -1513,7 +1568,9 @@
          "rotation": 0,
          "mirror": false,
          "ref": "N3",
-         "props": {}
+         "props": {
+          "showRef": "1"
+         }
         },
         {
          "id": "n4",
@@ -1523,7 +1580,9 @@
          "rotation": 0,
          "mirror": false,
          "ref": "N4",
-         "props": {}
+         "props": {
+          "showRef": "1"
+         }
         },
         {
          "id": "ps",
@@ -1534,7 +1593,8 @@
          "mirror": false,
          "ref": "S",
          "props": {
-          "name": "S"
+          "name": "S",
+          "showRef": "1"
          }
         }
        ],

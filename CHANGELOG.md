@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Parts have no visible name by default: the text appears only when you set it (Part Info → Reference, or the "Show the name next to the part" checkbox, or a label). Names imported from LogicWorks stay visible. The name label can still be dragged.
+- A new part placed next to others is wired automatically to their free pins (output ↔ input) within a short distance.
+- Library list: "＋ Import library…" and "⚙ Libraries…" at the bottom; resize handle, bubbles and dots keep a sensible size when zoomed out.
+
 - Fix: LEDs and 7-segment displays imported from `.cct`, or placed from the palette ("LED - Green"…), get the colour named in their library name instead of always red.
 - Making a part is easier: "New Part from Circuit" explains what ports are and can create them from the switches, probes and LEDs of the drawing in one click; port parts have a name field in Part Info and get unique default names; a "Ports" library with Port In / Out / InOut is always in the palette.
 - Libraries dialog works in the app window (no browser prompt/confirm): create a library inline, delete asks inline.
