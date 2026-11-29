@@ -13,7 +13,7 @@ import {
   type Wire,
 } from './core/model';
 import { buildNetlist, pointKey } from './core/connectivity';
-import { BUILTIN_DEFS, defsByCategory } from './core/parts/library';
+import { BUILTIN_DEFS, defsByCategory, registerLwDevices } from './core/parts/library';
 import { importCct } from './core/io/cct';
 import { exportCct } from './core/io/cctExport';
 import { parseProject, resolveLibRefs, safeFileName, serializeProject } from './core/io/project';
@@ -53,6 +53,7 @@ import {
   saveBytesAs,
   openManyFiles,
   openLibFile,
+  loadLwDevices,
   REPO_URL,
   SITE_URL,
   openRepoUrl,
@@ -154,6 +155,14 @@ export default function App() {
   const [fitBox, setFitBox] = useState<BBox | null>(null);
   const [cursor, setCursor] = useState<Point | null>(null);
   const [catalog, setCatalog] = useState<Catalog>(BUILTIN_CATALOG);
+  const [lwDev, setLwDev] = useState<{ name: string; devices: PartDef[] }[]>([]);
+  useEffect(() => {
+    void loadLwDevices().then((d) => {
+      if (!d) return;
+      registerLwDevices(d.libs.flatMap((l) => l.devices));
+      setLwDev(d.libs);
+    });
+  }, []);
   const [userLibs, setUserLibs] = useState<PartLibrary[]>(() => loadLibraries());
   useEffect(() => saveLibraries(userLibs), [userLibs]);
   // user libraries appear in the palette next to the original .clf libraries
@@ -161,7 +170,11 @@ export default function App() {
     () => ({
       ...catalog,
       libraries: [
-        ...catalog.libraries,
+        // parts of the original libraries that carry a circuit use it (Push Into works on them)
+        ...catalog.libraries.map((l) => {
+          const dev = lwDev.find((x) => x.name.toLowerCase() === l.name.toLowerCase());
+          return dev ? { ...l, defs: dev.devices } : l;
+        }),
         // the inputs and outputs of custom parts live in their own small library
         {
           name: 'Ports',
@@ -180,7 +193,7 @@ export default function App() {
         })),
       ],
     }),
-    [catalog, userLibs],
+    [catalog, userLibs, lwDev],
   );
   const [selectedLib, setSelectedLib] = useState('Built-in');
   const [filter, setFilter] = useState('');

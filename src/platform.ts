@@ -390,3 +390,20 @@ export async function openLibFile(): Promise<{ name: string; text: string } | nu
   if (!f) return null;
   return { name: f.name, text: await f.text() };
 }
+
+
+export interface LwDevices {
+  libs: { name: string; devices: PartDef[] }[];
+  unsupported: { lib: string; name: string; reason: string }[];
+}
+
+/** parts with a circuit inside, read from the original libraries at build time (tools/build-lw-devices.ts) */
+export async function loadLwDevices(): Promise<LwDevices | null> {
+  try {
+    const res = await fetch(`${import.meta.env.BASE_URL}lwdevices.json`);
+    if (!res.ok) return null;
+    return (await res.json()) as LwDevices;
+  } catch {
+    return null;
+  }
+}

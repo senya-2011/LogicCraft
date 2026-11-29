@@ -19,7 +19,9 @@
     "check": "tsc --noEmit && esbuild tools/check-parts.ts --bundle --platform=node --format=esm --outfile=build/check.mjs --log-level=error && node build/check.mjs",
     "bump": "node scripts/bump-version.mjs",
     "examples": "esbuild tools/make-examples.ts --bundle --platform=node --format=esm --outfile=build/make-examples.mjs --log-level=error && node build/make-examples.mjs",
-    "check:vectors": "esbuild tools/check-vectors.ts --bundle --platform=node --format=esm --outfile=build/check-vectors.mjs --log-level=error && node build/check-vectors.mjs"
+    "check:vectors": "esbuild tools/check-vectors.ts --bundle --platform=node --format=esm --outfile=build/check-vectors.mjs --log-level=error && node build/check-vectors.mjs",
+    "check:clf": "esbuild tools/check-clf.ts --bundle --platform=node --format=esm --outfile=build/check-clf.mjs --log-level=error && node build/check-clf.mjs",
+    "build:devices": "esbuild tools/build-lw-devices.ts --bundle --platform=node --format=esm --outfile=build/build-lw-devices.mjs --log-level=error && node build/build-lw-devices.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.9.0",

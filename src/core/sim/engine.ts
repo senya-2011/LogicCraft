@@ -204,11 +204,16 @@ export class Simulator {
         break;
       }
       case 'tristate': {
-        const d = read('D');
         const enName = b.enablePin ?? 'EN/';
         const enPin = def.pins.find((p) => p.name === enName);
         const en = read(enName);
         const enabled = enPin?.inverted ? en === L0 : en === L1;
+        if ((b.bits ?? 1) > 1) {
+          // several buffers with one enable: D0..Dn -> Q0..Qn
+          for (let i = 0; i < b.bits!; i++) drive(`Q${i}`, enabled ? read(`D${i}`) : en === LX ? LX : LZ);
+          break;
+        }
+        const d = read('D');
         const qn = outName('Q');
         if ((b as any).openCollector) {
           drive(qn, d === L0 ? L0 : LZ);
@@ -409,7 +414,10 @@ export class Simulator {
         for (let i = 0; i < selects; i++) sels.push(read(`S${i}`));
         const n = 1 << selects;
         const yName = def.pins.find((p) => p.dir === 'out')?.name ?? 'Y';
-        if (sels.some((s) => s !== L0 && s !== L1)) drive(yName, LX);
+        const enMux = def.pins.some((p) => p.name === 'EN') ? read('EN') : L1;
+        if (enMux === L0) drive(yName, L0);
+        else if (enMux !== L1) drive(yName, LX);
+        else if (sels.some((s) => s !== L0 && s !== L1)) drive(yName, LX);
         else {
           const idx = sels.reduce<number>((a, s, i) => a + (s === L1 ? 1 << i : 0), 0);
           if (idx < n && def.pins.some((p) => p.name === `D${idx}`)) drive(yName, read(`D${idx}`));
@@ -423,7 +431,13 @@ export class Simulator {
         const sels: Bit[] = [];
         for (let i = 0; i < selects; i++) sels.push(read(`S${i}`));
         const valid = sels.every((s) => s === L0 || s === L1);
-        const idx = valid ? sels.reduce<number>((a, s, i) => a + (s === L1 ? 1 << i : 0), 0) : -1;
+        // EN/ (active low): a high level switches every output to its inactive level
+        const enDec = def.pins.some((p) => p.name === 'EN/') ? read('EN/') : L0;
+        const idx = valid && enDec === L0 ? sels.reduce<number>((a, s, i) => a + (s === L1 ? 1 << i : 0), 0) : -1;
+        if (enDec === LX) {
+          for (let i = 0; i < n; i++) if (def.pins.some((p) => p.name === `Q${i}`)) drive(`Q${i}`, LX);
+          break;
+        }
         for (let i = 0; i < n; i++) {
           const pin = `Q${i}`;
           if (!def.pins.some((p) => p.name === pin)) continue;

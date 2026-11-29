@@ -367,6 +367,14 @@ export function Canvas(props: CanvasProps) {
     return net && net.wires.includes(w.id) ? [...net.wires] : [w.id];
   }
 
+  /** where a pin-to-pin link (circuit of a library part) is drawn */
+  function linkPoint(ref: { part: string; pin: string }): Point | null {
+    const part = sheet.parts.find((p) => p.id === ref.part);
+    const def = part ? defs.get(part.defId) : undefined;
+    const pin = def?.pins.find((q) => q.name === ref.pin);
+    return part && pin ? pinWorld(part, pin) : null;
+  }
+
   function pointInBox(p: Point, b: { x1: number; y1: number; x2: number; y2: number }): boolean {
     return p.x >= b.x1 && p.x <= b.x2 && p.y >= b.y1 && p.y <= b.y2;
   }
@@ -1049,6 +1057,12 @@ export function Canvas(props: CanvasProps) {
                 ))}
               </g>
             );
+          })}
+          {sheet.links?.map((l, i) => {
+            const pa = linkPoint(l.a);
+            const pb = linkPoint(l.b);
+            if (!pa || !pb) return null;
+            return <line key={`lk${i}`} x1={pa.x} y1={pa.y} x2={pb.x} y2={pb.y} stroke="#6b7280" strokeWidth={Math.min(1.1 / zoom, 12)} strokeDasharray={`${Math.min(7 / zoom, 60)} ${Math.min(5 / zoom, 40)}`} opacity={0.75} />;
           })}
           {junctionDots.map((j, i) => (
             <circle key={i} cx={j.p.x} cy={j.p.y} r={Math.min(3 / zoom, 14)} fill="#b00000" />

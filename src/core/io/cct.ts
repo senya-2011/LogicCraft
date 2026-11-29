@@ -413,8 +413,10 @@ function makeDef(sym: ParsedSymbol, project: Project, matched: PartDef | undefin
     body,
     behavior,
     description: matched ? `Импортировано: ${sym.name}` : `Импортированный символ: ${sym.name} (поведение неизвестно)`,
-    source: 'imported',
+    source: matched?.inner ? 'subcircuit' : 'imported',
     libName: matched?.name,
+    // a library part that has a circuit inside keeps it (its pins are named like the circuit's ports)
+    ...(matched?.inner ? { inner: matched.inner, libId: matched.libId } : {}),
   };
   return def;
 }
