@@ -1,4 +1,4 @@
-<p align="center"><img src="branding/png/logo-256.png" alt="LogicCraft" width="160" /></p>
+<p align="center"><img src="branding/logo-animated.svg" alt="LogicCraft" width="420" /></p>
 
 # LogicCraft
 
@@ -157,7 +157,7 @@ public/               каталог LIBS и символы для веб-реж
 
 ## Иконка и логотип
 
-Исходник — `branding/logo-source.png` (с прозрачным фоном); готовые размеры и инструкция по пересозданию иконок приложения (`npm run tauri icon branding/logo-source.png`) — в [branding/README.md](branding/README.md). Для веб-версии копии лежат в `public/`.
+Исходник — `branding/logo-source.png` (с прозрачным фоном). Анимированный логотип (сигнал проходит по схеме NOT + OR → AND → лампочка) — `branding/logo-animated.svg`, он же используется как заставка загрузки веб-версии; пересоздаётся командой `node scripts/make-logo-animation.mjs`; готовые размеры и инструкция по пересозданию иконок приложения (`npm run tauri icon branding/logo-source.png`) — в [branding/README.md](branding/README.md). Для веб-версии копии лежат в `public/`.
 
 ## История версий
 
