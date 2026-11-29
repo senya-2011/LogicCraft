@@ -64,6 +64,8 @@ interface ParsedInstance {
   y: number;
   code: string;
   uid: string;
+  /** instance name given in LogicWorks (the "Name" property), if any */
+  name?: string;
 }
 
 interface ParsedSegment {
@@ -152,10 +154,19 @@ function inferDirection(name: string, marker: PinDir): PinDir {
 function parseInstances(s: string): ParsedInstance[] {
   const out: ParsedInstance[] = [];
   const re = /\(<([0-9A-Fa-f]+)\((?:G2\))?\(?W(-?[0-9A-Fa-f]+) (-?[0-9A-Fa-f]+)\)\(X([0-9A-Fa-f]+) ([^)]*)\)\(z([0-9A-Fa-f]+)\)/g;
+  const found: { m: RegExpExecArray }[] = [];
   let m: RegExpExecArray | null;
-  while ((m = re.exec(s))) {
-    out.push({ id: m[1], x: hex(m[2]), y: hex(m[3]), code: `${m[4]} ${m[5]}`, uid: m[6] });
-  }
+  while ((m = re.exec(s))) found.push({ m });
+  const firstNet = /\(B[0-9A-Fa-f]+\(`/.exec(s)?.index ?? s.length;
+  found.forEach(({ m: f }, i) => {
+    const end = Math.min(i + 1 < found.length ? found[i + 1].m.index : s.length, firstNet > f.index ? firstNet : s.length);
+    // the instance name is the "Name" property: (\x83(G151106)(\x82N(^...))(gLEN "text))
+    const block = s.slice(f.index, end);
+    let name: string | undefined;
+    const nm = /\(G151106\)[\s\S]*?\(g([0-9A-Fa-f]+) "/.exec(block);
+    if (nm) name = decodeName(block, nm.index + nm[0].length, nm[1]).trim() || undefined;
+    out.push({ id: f[1], x: hex(f[2]), y: hex(f[3]), code: `${f[4]} ${f[5]}`, uid: f[6], name });
+  });
   return out;
 }
 
@@ -498,7 +509,7 @@ export function importCct(data: ArrayBuffer | Uint8Array | string, fileName = 'Ð
       y: py,
       rotation: orient.rotation,
       mirror: orient.mirror,
-      ref: nextRef(sheet, refPrefix(def)),
+      ref: inst.name ?? nextRef(sheet, refPrefix(def)),
       props: { ...(def.defaults ?? {}) },
     };
     if (def.behavior.kind === 'switch' || def.behavior.kind === 'pushbutton') part.props.value = '0';
