@@ -12,7 +12,17 @@ src-tauri/gen/
 # OS/editor
 .DS_Store
 .vite/
+.eslintcache
+
+# test output
 coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# local environment
+.env
+.env.*
 
 # installers / bundles
 *.dmg
@@ -21,8 +31,5 @@ coverage/
 *.exe
 *.app/
 
-# локальные заметки по выпуску релизов
-docs/RELEASING.md
-
-# локальные настройки Claude Code
+# local Claude Code settings
 .claude/
