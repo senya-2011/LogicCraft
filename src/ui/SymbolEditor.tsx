@@ -415,7 +415,8 @@ export function SymbolEditor({ def, onSave, onClose }: { def: PartDef; onSave: (
                 <label>{t('Name')}</label>
                 <input className="classic-input" data-testid="se-pin-name" defaultValue={selPin.name} key={selPin.name} onBlur={(e) => {
                   const v = e.target.value.trim();
-                  if (!v || v === selPin.name) return;
+                  if (!v) { setError(t('A pin has no name')); e.target.value = selPin.name; return; }
+                  if (v === selPin.name) return;
                   if (locked) { setError(t('Pins of a part with a circuit inside cannot be renamed')); e.target.value = selPin.name; return; }
                   if (pins.some((q) => q.name === v)) { setError(`Pin name “${v}” is used twice`); e.target.value = selPin.name; return; }
                   setError('');

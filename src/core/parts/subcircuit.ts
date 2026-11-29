@@ -317,7 +317,7 @@ export function convertIOToPorts(sheet: Sheet, defs: Map<string, PartDef>): numb
     const at = pinWorld(p, pin);
     const netId = nl.pinToNet.get(`${p.id}.${pin.name}`);
     const net = netId != null ? nl.nets.find((n) => n.id === netId) : undefined;
-    let base = (net?.named ? net.name : (p.label || p.ref)).trim().replace(/\s+/g, '_') || (isIn ? 'IN' : 'OUT');
+    const base = (net?.named ? net.name : (p.label || p.ref)).trim().replace(/\s+/g, '_') || (isIn ? 'IN' : 'OUT');
     let name = base;
     for (let n = 2; used.has(name); n++) name = `${base}${n}`;
     used.add(name);

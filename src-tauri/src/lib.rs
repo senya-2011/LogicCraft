@@ -92,13 +92,18 @@ fn app_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
 
-/// Open a project link in the default browser. Only LogicCraft's own GitHub pages and website are allowed.
-#[tauri::command]
-fn open_url(url: String) -> Result<(), String> {
+/// Only LogicCraft's own GitHub pages and website may be opened in the browser.
+fn url_allowed(url: &str) -> bool {
     const BASE: &str = "https://github.com/senya-2011/LogicCraft";
     const SITE: &str = "https://senya-2011.github.io/LogicCraft";
     let allowed = |base: &str| url == base || url.starts_with(&format!("{base}/"));
-    if !(allowed(BASE) || allowed(SITE)) || url.chars().any(|c| c.is_whitespace() || c == '"') {
+    (allowed(BASE) || allowed(SITE)) && !url.chars().any(|c| c.is_whitespace() || c == '"')
+}
+
+/// Open a project link in the default browser.
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    if !url_allowed(&url) {
         return Err("url not allowed".into());
     }
     #[cfg(target_os = "macos")]
@@ -126,4 +131,32 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running LogicCraft");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accepts_only_known_document_extensions() {
+        assert!(check_path("circuit.cct", READ_EXT).is_ok());
+        assert!(check_path("project.lcraft", READ_EXT).is_ok());
+        assert!(check_path("lib.lclib", READ_EXT).is_ok());
+        assert!(check_path("CIRCUIT.CCT", READ_EXT).is_ok());
+        assert!(check_path("notes.txt", READ_EXT).is_err());
+        assert!(check_path("no-extension", READ_EXT).is_err());
+        assert!(check_path("image.png", WRITE_EXT).is_ok());
+        assert!(check_path("image.png", READ_EXT).is_err());
+    }
+
+    #[test]
+    fn opens_only_logiccraft_urls() {
+        assert!(url_allowed("https://github.com/senya-2011/LogicCraft"));
+        assert!(url_allowed("https://github.com/senya-2011/LogicCraft/issues"));
+        assert!(url_allowed("https://senya-2011.github.io/LogicCraft/"));
+        assert!(!url_allowed("https://github.com/senya-2011/LogicCraftX"));
+        assert!(!url_allowed("https://example.com"));
+        assert!(!url_allowed("https://github.com/senya-2011/LogicCraft/ x"));
+        assert!(!url_allowed("https://github.com/senya-2011/LogicCraft/\""));
+    }
 }

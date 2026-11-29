@@ -86,8 +86,8 @@ function box(
   const counters: Record<string, number> = {};
   const pins: PinDef[] = pinSpecs.map((p) => {
     counters[p.side] = (counters[p.side] ?? 0) + 1;
-    let x = 0;
-    let y = 0;
+    let x: number;
+    let y: number;
     if (p.side === 'left') {
       x = -70;
       y = p.pos ?? 60 + (counters.left - 1) * 80;
@@ -1035,7 +1035,7 @@ export function findDefByName(project: Project, rawName: string): PartDef | unde
     s
       .toLowerCase()
       .replace(/[‑_]+/g, '-')
-      .replace(/\s*([()\/])/g, '$1')
+      .replace(/\s*([()/])/g, '$1')
       .replace(/\s+/g, ' ')
       .trim();
   const target = norm(name).replace(/-/g, '-');

@@ -518,7 +518,7 @@ export default function App() {
       const kind = def.behavior.kind;
       if (!['switch', 'pushbutton', 'keyboard'].includes(kind)) return;
       const out = def.pins.find((p) => p.dir === 'out')?.name ?? def.pins[0]?.name ?? 'OUT';
-      let value = 0;
+      let value: number;
       if (kind === 'pushbutton') value = down ? 1 : 0;
       else if (kind === 'keyboard' && keyValue !== undefined) value = keyValue & 0xf;
       else if (kind === 'keyboard') {
@@ -1157,7 +1157,6 @@ export default function App() {
         case 'sim.clearUnknowns': sim.clearUnknowns(); notify('Unknown values cleared where possible'); break;
         case 'edit.point': setTool('select'); break;
         case 'view.toolbar': break;
-        case 'view.statusbar': break;
         case 'view.library': case 'window.library': setShowLibrary((v) => !v); break;
         case 'view.browser': setDialog({ kind: 'libraries' }); break;
         case 'view.normal': setView((v) => ({ ...v, zoom: 0.35 })); break;
@@ -1238,7 +1237,7 @@ export default function App() {
         if (key === 'n') { e.preventDefault(); void newProject(); }
         else if (key === 'o') { e.preventDefault(); void openFile(); }
         else if (key === 's') { e.preventDefault(); void save(); }
-        else if (key === 'z') { e.preventDefault(); if (!editBlocked()) { e.shiftKey ? doc.redo() : doc.undo(); } }
+        else if (key === 'z') { e.preventDefault(); if (!editBlocked()) { if (e.shiftKey) doc.redo(); else doc.undo(); } }
         else if (key === 'c') { e.preventDefault(); copySelection(); }
         else if (key === 'v') { e.preventDefault(); pasteClipboard(); }
         else if (key === 'x') { e.preventDefault(); copySelection(); deleteSelection(); }
@@ -1356,7 +1355,7 @@ export default function App() {
             onToggle={() => setTimingOpen((v) => !v)}
             traces={sim.traces}
             selected={signalIds}
-            onToggleSignal={(id) => setSignalIds((prev) => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; })}
+            onToggleSignal={(id) => setSignalIds((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
             onSelectSignals={(ids) => setSignalIds(new Set(ids))}
             time={sim.time}
             status={sim.status}

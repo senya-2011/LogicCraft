@@ -38,11 +38,13 @@ ARCH=$(uname -m); [ "$ARCH" = "arm64" ] && ARCH=aarch64
 
 echo "== LogicCraft v$VERSION =="
 echo "-- проверки"
-npx tsc --noEmit
-npx esbuild tools/check-parts.ts --bundle --platform=node --format=esm --outfile="$OUT/.check.mjs" --log-level=error
-node "$OUT/.check.mjs" | tail -1 | tee "$OUT/.check.txt"
-grep -q " 0 failures" "$OUT/.check.txt" || { echo "проверки логики не прошли"; exit 1; }
-rm -f "$OUT/.check.mjs" "$OUT/.check.txt"
+npm run test:coverage
+npm run typecheck
+npm run check:parts
+npm run check:vectors
+npm run check:clf
+npm run check:symbols
+npm run check:generated
 
 for t in "${TARGETS[@]}"; do
   case "$t" in

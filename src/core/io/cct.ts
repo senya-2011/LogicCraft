@@ -223,7 +223,7 @@ function distToSeg(px: number, py: number, s: ParsedSegment): number {
 
 function transformPin(p: ParsedPin, rotation: 0 | 90 | 180 | 270, mirror: boolean): Point {
   let x = p.x;
-  let y = p.y;
+  const y = p.y;
   if (mirror) x = -x;
   switch (rotation) {
     case 90:

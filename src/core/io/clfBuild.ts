@@ -1,5 +1,5 @@
 import { buildNetlist } from '../connectivity';
-import { pinWorld, uid, type PartDef, type PartInstance, type PinDef, type PinLink, type Sheet, type Wire } from '../model';
+import { pinWorld, type PartDef, type PartInstance, type PinDef, type PinLink, type Sheet, type Wire } from '../model';
 import { BUILTIN_MAP, gate } from '../parts/library';
 import type { ClfDevice, ClfInnerSymbol } from './clfLogic';
 
@@ -253,7 +253,7 @@ export function buildDeviceDef(dev: ClfDevice, libId: string, libName: string): 
   }
 
   const defs = new Map<string, PartDef>([...BUILTIN_MAP, ...extra]);
-  const sheet: Sheet = { id: uid('sheet'), name: dev.name, parts, wires, labels: [], links };
+  const sheet: Sheet = { id: `sheet_${hashStr(dev.name)}`, name: dev.name, parts, wires, labels: [], links };
   // the drawn wires are only kept when they reproduce exactly the stored connections
   const geo = buildNetlist({ ...sheet, links: [] }, defs);
   const byLink = buildNetlist({ ...sheet, wires: [] }, defs);

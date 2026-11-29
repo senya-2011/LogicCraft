@@ -303,8 +303,8 @@ quad('74_30', [[['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], 'Y']], (b) => 1 - b.re
   const cs = new Simulator(cp.sheets[0], defsMap, {});
   cs.settle();
   cs.runFor(400e6); // 0.4 s at 100 Hz = 40 clock periods
-  const q = [0, 1, 2, 3].map((i) => cs.getPinValue('cnt', `Q${i}`));
-  expect('counter counts 40 clock edges (40 mod 16 = 8)', q[0] + 2 * q[1] + 4 * q[2] + 8 * q[3], 8);
+  const q = [0, 1, 2, 3].map((i) => cs.getPinValue('cnt', `Q${i}`) ?? 0);
+  expect('counter counts 40 clock edges (40 mod 16 = 8)', q[0]! + 2 * q[1]! + 4 * q[2]! + 8 * q[3]!, 8);
 }
 { // 24-D.cct from LogicWorks: instance names are imported, "n.i." flip-flops have active-HIGH set/reset
   const r = importCct(new Uint8Array(readFileSync('tools/fixtures/24-D.cct')), '24-D.cct');
