@@ -49,7 +49,7 @@ try {
   await levelColors();
   await page.mouse.click(5, 400);
   await wait(300);
-  await page.screenshot({ path: 'docs/screenshots/adder.png' });
+  await page.screenshot({ path: 'docs/screenshots/adder.png', clip: { x: 0, y: 0, width: 1280, height: 572 } });
 
   // 2) счётчик 0..F с индикатором, диаграмма Timing
   await page.goto(url, { waitUntil: 'networkidle0' });

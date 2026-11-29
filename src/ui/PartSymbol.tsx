@@ -313,7 +313,7 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
         {body.kind === 'rect' && (
           <>
             <rect x={body.x ?? 0} y={body.y ?? 0} width={body.width} height={body.height} rx={body.rounded ? 12 : 2} fill={fillC} stroke={ink} strokeWidth={2.4} />
-            {body.label && (
+            {body.label && !(showNames && def.pins.length > 8) && (
               <text x={(body.x ?? 0) + body.width / 2} y={(body.y ?? 0) + 55} textAnchor="middle" fontSize={fitFont(body.label, body.width, 66)} fontWeight={600} fill="#334155">
                 {body.label}
               </text>

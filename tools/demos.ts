@@ -65,22 +65,22 @@ export function buildAdder(a = 1, b = 0, cin = 1): Project {
 export function buildCounter(freq = '4'): Project {
   const d = new Builder('Counter');
   const cnt = d.part('Counter-4', 0, 0, 'CNT', {}, 'cnt');
-  const clk = d.part('Clock', -1300, -10, 'CLK', { freq }, 'clk');
-  const en = d.part('Binary Switch', -1800, 250, 'EN', { value: '1' }, 'swEN');
-  const up = d.part('Binary Switch', -1800, 470, 'UP', { value: '1' }, 'swUP');
-  const ld = d.part('Binary Switch', -1800, 690, 'LD', { value: '1' }, 'swLD');
+  const clk = d.part('Clock', -500, -120, 'CLK', { freq }, 'clk');
+  const en = d.part('Binary Switch', -1100, 60, 'EN', { value: '1' }, 'swEN');
+  const up = d.part('Binary Switch', -1100, 260, 'UP', { value: '1' }, 'swUP');
+  const ld = d.part('Binary Switch', -1100, 460, 'LD', { value: '1' }, 'swLD');
   // CLR (как у остальных вентилей и счётчиков в модели) активен на нуле: 1 = счёт разрешён
-  const clr = d.part('Binary Switch', -700, -700, 'CLR', { value: '1' }, 'swCLR');
+  const clr = d.part('Binary Switch', -300, -420, 'CLR', { value: '1' }, 'swCLR');
   const hex = d.part('Hex Display', 1000, 40, 'HEX', {}, 'hex');
 
-  d.wire([d.pin(clk, 'OUT'), d.pin(cnt, 'CLK')], 'CLK');
-  d.wire([d.pin(en, 'OUT'), P(-300, 330), P(-300, 140), d.pin(cnt, 'EN')]);
-  d.wire([d.pin(up, 'OUT'), P(-240, 550), P(-240, 220), d.pin(cnt, 'UP')]);
-  d.wire([d.pin(ld, 'OUT'), P(-180, 770), P(-180, 300), d.pin(cnt, 'LD/')]);
-  d.wire([d.pin(clr, 'OUT'), P(140, -620), d.pin(cnt, 'CLR')]);
-  d.wire([d.pin(cnt, 'Q0'), P(550, 60), P(550, 90), d.pin(hex, 'D0')], 'Q0');
-  d.wire([d.pin(cnt, 'Q1'), P(600, 130), d.pin(hex, 'D1')], 'Q1');
-  d.wire([d.pin(cnt, 'Q2'), P(650, 200), P(650, 170), d.pin(hex, 'D2')], 'Q2');
-  d.wire([d.pin(cnt, 'Q3'), P(700, 270), P(700, 210), d.pin(hex, 'D3')], 'Q3');
+  d.wire([d.pin(clk, 'OUT'), P(-150, -50), P(-150, 60), d.pin(cnt, 'CLK')], 'CLK');
+  d.wire([d.pin(en, 'OUT'), d.pin(cnt, 'EN')]);
+  d.wire([d.pin(up, 'OUT'), P(-240, 340), P(-240, 220), d.pin(cnt, 'UP')]);
+  d.wire([d.pin(ld, 'OUT'), P(-180, 540), P(-180, 300), d.pin(cnt, 'LD/')]);
+  d.wire([d.pin(clr, 'OUT'), P(140, -340), d.pin(cnt, 'CLR')]);
+  d.wire([d.pin(cnt, 'Q0'), P(800, 60), P(800, 90), d.pin(hex, 'D0')], 'Q0');
+  d.wire([d.pin(cnt, 'Q1'), d.pin(hex, 'D1')], 'Q1');
+  d.wire([d.pin(cnt, 'Q2'), P(800, 200), P(800, 170), d.pin(hex, 'D2')], 'Q2');
+  d.wire([d.pin(cnt, 'Q3'), P(850, 270), P(850, 210), d.pin(hex, 'D3')], 'Q3');
   return d.project;
 }

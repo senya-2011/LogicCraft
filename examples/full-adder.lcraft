@@ -4,14 +4,14 @@
   "name": "Full adder",
   "sheets": [
     {
-      "id": "sheet_mx14s6h3_1_annhv3",
+      "id": "sheet_mx14zjsz_1_862566",
       "name": "Circuit.cct",
       "parts": [
         {
           "id": "swA",
           "defId": "Binary Switch",
           "x": -1400,
-          "y": -410,
+          "y": -450,
           "rotation": 0,
           "mirror": false,
           "ref": "A",
@@ -23,7 +23,7 @@
           "id": "swB",
           "defId": "Binary Switch",
           "x": -1400,
-          "y": -270,
+          "y": -190,
           "rotation": 0,
           "mirror": false,
           "ref": "B",
@@ -120,6 +120,14 @@
           "points": [
             {
               "x": -1200,
+              "y": -370
+            },
+            {
+              "x": -1100,
+              "y": -370
+            },
+            {
+              "x": -1100,
               "y": -330
             },
             {
@@ -151,6 +159,14 @@
           "points": [
             {
               "x": -1200,
+              "y": -110
+            },
+            {
+              "x": -1050,
+              "y": -110
+            },
+            {
+              "x": -1050,
               "y": -190
             },
             {
@@ -331,6 +347,6 @@
     "snap": true,
     "showPinNames": true
   },
-  "createdAt": "2026-11-29T00:58:46.599Z",
-  "updatedAt": "2026-11-29T00:58:46.599Z"
+  "createdAt": "2026-11-29T01:04:30.467Z",
+  "updatedAt": "2026-11-29T01:04:30.467Z"
 }
