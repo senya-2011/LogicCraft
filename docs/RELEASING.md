@@ -71,9 +71,9 @@ The result is in `build/release/vX.Y.Z/`:
 - `RELEASE_NOTES.md` (the changelog section for the version);
 - `SHA256SUMS.txt`.
 
-The script checks that the versions agree and runs the full check suite
-(`check`, `check:vectors`, `check:clf`, `check:symbols`, `check:generated`)
-before building. Windows and Linux cannot be built on a Mac; use Actions or a
+The script checks that the versions agree and runs the full local gate
+(`test:coverage`, `typecheck`, `check:parts`, `check:vectors`, `check:clf`,
+`check:symbols`, `check:generated`) before building. Windows and Linux cannot be built on a Mac; use Actions or a
 native machine (`npm ci && npx tauri build`).
 
 ## What users see

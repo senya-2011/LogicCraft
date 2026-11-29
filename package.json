@@ -33,9 +33,9 @@
     "gen:catalog": "esbuild tools/gen-catalog.ts --bundle --platform=node --format=esm --outfile=build/gen-catalog.mjs --log-level=error && node build/gen-catalog.mjs",
     "gen:symbols": "esbuild tools/build-lw-symbols.ts --bundle --platform=node --format=esm --outfile=build/build-lw-symbols.mjs --log-level=error && node build/build-lw-symbols.mjs",
     "gen:devices": "esbuild tools/build-lw-devices.ts --bundle --platform=node --format=esm --outfile=build/build-lw-devices.mjs --log-level=error && node build/build-lw-devices.mjs",
-    "check:generated": "npm run gen:catalog && npm run gen:symbols && npm run gen:devices && git diff --exit-code -- public/catalog.json public/lwsymbols.json src/core/io/cctTemplate.ts",
+    "check:generated": "npm run gen:catalog && npm run gen:symbols && npm run gen:devices && git diff --exit-code -- public/catalog.json public/lwsymbols.json public/lwdevices.json src/core/io/cctTemplate.ts",
     "check:symbols": "esbuild tools/verify-lw-symbols.ts --bundle --platform=node --format=esm --outfile=build/verify-lw-symbols.mjs --log-level=error && node build/verify-lw-symbols.mjs",
-    "verify": "npm run typecheck && npm run lint && npm run test:coverage && npm run check && npm run check:symbols && npm run check:generated && npm run build"
+    "verify": "npm run typecheck && npm run lint && npm run test:coverage && npm run check:parts && npm run check:vectors && npm run check:clf && npm run check:symbols && npm run check:generated && npm run build"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.9.0",

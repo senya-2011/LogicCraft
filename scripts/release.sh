@@ -38,7 +38,9 @@ ARCH=$(uname -m); [ "$ARCH" = "arm64" ] && ARCH=aarch64
 
 echo "== LogicCraft v$VERSION =="
 echo "-- проверки"
-npm run check
+npm run test:coverage
+npm run typecheck
+npm run check:parts
 npm run check:vectors
 npm run check:clf
 npm run check:symbols
