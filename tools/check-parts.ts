@@ -18,6 +18,7 @@ import { buildAdder, buildCounter, buildNestedAdderCircuit } from './demos';
 import { newLibrary, serializeLib, parseLibFile, importLibFile, contentHash } from '../src/core/libraries';
 import { buildXorPart, buildHalfAdderPart } from './demos';
 import { expandPart, updateSubcircuitDef } from '../src/core/parts/subcircuit';
+import { parseProject, resolveLibRefs, serializeProject } from '../src/core/io/project';
 import { flattenSheet } from '../src/core/sim/flatten';
 import { buildNetlist } from '../src/core/connectivity';
 import { importCct } from '../src/core/io/cct';
@@ -391,5 +392,23 @@ quad('74_30', [[['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], 'Y']], (b) => 1 - b.re
   const dmap = new Map([...BUILTIN_DEFS, ...faDef.inner!.defs, faDef].map((d) => [d.id, d]));
   const upd = updateSubcircuitDef(faDef, faDef.inner!.sheet, dmap);
   expect('unchanged ports keep the symbol', typeof upd === 'string' ? 'err' : JSON.stringify((upd as typeof faDef).pins), JSON.stringify(faDef.pins));
+}
+{ // saving without embedded libraries: small file with references, circuits come back from the library
+  const proj = buildNestedAdderCircuit();
+  const lib = newLibrary('Arith');
+  const fa = { ...proj.customDefs[0], libId: lib.id };
+  lib.parts.push(fa);
+  proj.customDefs = [fa];
+  const full = serializeProject(proj, [lib]);
+  proj.settings.embedLibs = false;
+  const small = serializeProject(proj, [lib]);
+  expect('file without libraries is smaller', small.length < full.length / 3 ? 1 : 0, 1);
+  const back = parseProject(small);
+  expect('stub has no circuit', back.customDefs[0].stub && !back.customDefs[0].inner ? 1 : 0, 1);
+  const ok = resolveLibRefs(back, [lib]);
+  expect('library installed: circuit restored', ok.missing.length === 0 && !!ok.project.customDefs[0].inner ? 1 : 0, 1);
+  const miss = resolveLibRefs(back, []);
+  expect('library missing is reported by name', miss.missing.map((m) => m.name).join(','), 'Arith');
+  expect('embedded file opens anywhere', parseProject(full).customDefs[0].inner ? 1 : 0, 1);
 }
 console.log(`total: ${tests} checks, ${failed} failures`);

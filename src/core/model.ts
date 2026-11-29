@@ -158,6 +158,8 @@ export interface PartDef {
   defaults?: Record<string, string>;
   /** circuit inside a user-made part */
   inner?: InnerCircuit;
+  /** the circuit was left out of a saved project to keep it small: take it from the library on open */
+  stub?: boolean;
   /** id of the library this part belongs to */
   libId?: string;
   /** where this definition came from */
@@ -216,7 +218,16 @@ export interface Sheet {
   labels: LabelItem[];
 }
 
+/** a library a project was built with (kept when the project is saved without embedding the libraries) */
+export interface LibRef {
+  libId: string;
+  name: string;
+  hash: string;
+}
+
 export interface ProjectSettings {
+  /** keep the circuits of user-made parts inside the saved file (default); off = only references to libraries */
+  embedLibs?: boolean;
   grid: number;
   showGrid: boolean;
   snap: boolean;
@@ -229,6 +240,8 @@ export interface Project {
   name: string;
   sheets: Sheet[];
   customDefs: PartDef[];
+  /** libraries the project needs when its file does not embed them */
+  libRefs?: LibRef[];
   settings: ProjectSettings;
   createdAt: string;
   updatedAt: string;

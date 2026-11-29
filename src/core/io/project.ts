@@ -1,9 +1,41 @@
-import { clone, createEmptyProject, uid, type Project } from '../model';
+import { clone, createEmptyProject, uid, type LibRef, type PartDef, type Project } from '../model';
+import { contentHash, type PartLibrary } from '../libraries';
 
 export const PROJECT_EXT = '.lcraft';
 
-export function serializeProject(project: Project): string {
-  return JSON.stringify(project, null, 2);
+export function serializeProject(project: Project, libs: PartLibrary[] = []): string {
+  if (project.settings.embedLibs === false) {
+    // small file: parts that come from a library are saved as stubs (symbol only) plus a reference to the library
+    const refs = new Map<string, LibRef>();
+    const customDefs = project.customDefs.map((d) => {
+      const lib = d.libId ? libs.find((l) => l.id === d.libId && l.parts.some((p) => p.id === d.id)) : undefined;
+      if (!d.inner || !lib) return d;
+      refs.set(lib.id, { libId: lib.id, name: lib.name, hash: contentHash(lib) });
+      const { inner: _inner, ...rest } = d;
+      return { ...rest, stub: true } as PartDef;
+    });
+    return JSON.stringify({ ...project, customDefs, libRefs: [...refs.values()] }, null, 2);
+  }
+  const { libRefs: _refs, ...rest } = project;
+  return JSON.stringify(rest, null, 2);
+}
+
+/**
+ * Fill the stubs of a project (parts saved without their circuit) from the installed libraries.
+ * Returns the references of libraries that are not installed.
+ */
+export function resolveLibRefs(project: Project, libs: PartLibrary[]): { project: Project; missing: LibRef[] } {
+  if (!project.customDefs.some((d) => d.stub)) return { project, missing: [] };
+  const missing = new Map<string, LibRef>();
+  const customDefs = project.customDefs.map((d) => {
+    if (!d.stub) return d;
+    const full = libs.flatMap((l) => l.parts).find((p) => p.id === d.id);
+    if (full) return full;
+    const ref = project.libRefs?.find((r) => r.libId === d.libId) ?? { libId: d.libId ?? '?', name: d.libId ?? 'unknown library', hash: '' };
+    missing.set(ref.libId, ref);
+    return d;
+  });
+  return { project: { ...project, customDefs }, missing: [...missing.values()] };
 }
 
 export function parseProject(text: string): Project {
@@ -29,6 +61,7 @@ export function parseProject(text: string): Project {
       showGrid: p.settings?.showGrid ?? true,
       snap: p.settings?.snap ?? true,
       showPinNames: p.settings?.showPinNames ?? true,
+      embedLibs: p.settings?.embedLibs,
     },
     sheets: p.sheets.map((s) => ({
       id: s.id ?? uid('sheet'),

@@ -66,6 +66,8 @@ const RU: Record<string, string> = {
   'Push &Into': 'Войти &внутрь', '&Expand Sub-circuit': '&Развернуть деталь в схему', '&Detach Sub-circuit': '&Отвязать экземпляр', 'Leave the part': 'Выход из детали', 'Discard changes': 'Отбросить изменения', 'Copy for this instance': 'Копия для этого экземпляра', 'Update everywhere': 'Обновить везде',
   'The circuit inside the part was changed.': 'Схема внутри детали изменена.', 'Update the part everywhere (all copies and the library), or keep the change only for this instance as a separate copy?': 'Обновить деталь везде (все копии и библиотеку) или оставить изменение только для этого экземпляра отдельной копией?',
   'Expand into circuit': 'Развернуть в схему', 'Inside': 'Внутри',
+  'Include Libraries in Saved Files': 'Включать библиотеки в сохраняемые файлы', 'Libraries needed': 'Нужны библиотеки', 'Open anyway': 'Открыть всё равно', 'Import library…': 'Импорт библиотеки…',
+  'This project uses libraries that are not installed. Add them first (File with the .lclib extension), otherwise the parts from them are drawn but do nothing:': 'Проект использует библиотеки, которых нет. Сначала добавьте их (файл .lclib), иначе их детали будут нарисованы, но не будут работать:',
   'Frequency Hz': 'Частота, Гц', 'Keyboard Shortcuts': 'Горячие клавиши', 'Library Folder': 'Папка библиотек', 'Name': 'Имя', 'Orientation': 'Ориентация', 'Part Info': 'Свойства детали',
   'Reference': 'Обозначение', 'Signal Name': 'Имя сигнала', 'Type': 'Тип', 'Value': 'Значение', 'Value / label': 'Значение / метка',
   'Import LogicCraft': 'Импорт LogicCraft', 'Print Setup': 'Параметры печати', 'Page': 'Страница', 'Get Info': 'Свойства', 'Options': 'Параметры',

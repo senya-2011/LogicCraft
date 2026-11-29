@@ -16,7 +16,7 @@ import { buildNetlist, pointKey } from './core/connectivity';
 import { BUILTIN_DEFS, defsByCategory } from './core/parts/library';
 import { importCct } from './core/io/cct';
 import { exportCct } from './core/io/cctExport';
-import { parseProject, safeFileName, serializeProject } from './core/io/project';
+import { parseProject, resolveLibRefs, safeFileName, serializeProject } from './core/io/project';
 import { normalizeForExport, patchPart, cloneItemsFromProject, deleteItems, mirrorPart, newLabel, pasteItems, rotatePart } from './core/edit';
 import { svgStringForSheet, printSheet } from './core/io/export';
 import { useDocument } from './ui/useDocument';
@@ -80,6 +80,7 @@ type DialogState =
   | { kind: 'userLibs' }
   | { kind: 'makePart'; error?: string }
   | { kind: 'popUp' }
+  | { kind: 'missingLibs'; refs: { libId: string; name: string }[] }
   | { kind: 'partInfo'; id: string }
   | null;
 
@@ -606,14 +607,16 @@ export default function App() {
         if (announce) setDialog({ kind: 'message', title: 'Import LogicCraft', lines: [`${f.name}: ${r.stats.parts} parts, ${r.stats.wires} wires, ${r.stats.skippedParts} skipped.`, ...r.warnings] });
         else if (r.warnings.length) notify(`${f.name}: ${r.warnings.length} warning(s)`);
       } else {
-        const p = parseProject(new TextDecoder('utf-8').decode(f.bytes));
+        const r0 = resolveLibRefs(parseProject(new TextDecoder('utf-8').decode(f.bytes)), userLibs);
+        const p = r0.project;
         showProject(p, f.path ?? null);
+        if (r0.missing.length) setDialog({ kind: 'missingLibs', refs: r0.missing });
         notify(`Opened ${f.name}`);
       }
       if (f.path) setRecent(addRecent(f.path));
       else if (!isTauri) void addRecentWeb(f.name, f.bytes).then(setRecent);
     },
-    [showProject, notify],
+    [showProject, notify, userLibs],
   );
 
   const importFile = useCallback(async () => {
@@ -660,7 +663,7 @@ export default function App() {
   const saveAs = useCallback(async () => {
     try {
       const name = safeFileName(project.name, '.lcraft');
-      const text = serializeProject(project);
+      const text = serializeProject(project, userLibs);
       const path = await saveTextAs(name, text);
       if (path) {
         if (!isTauri) void addRecentWeb(path, new TextEncoder().encode(text)).then(setRecent);
@@ -677,7 +680,7 @@ export default function App() {
     if (isTauri && projectPath && /\.(lcraft|lwlab)$/i.test(projectPath)) {
       try {
         const { invoke } = await import('@tauri-apps/api/core');
-        await invoke('write_text_file', { path: projectPath, contents: serializeProject(project) });
+        await invoke('write_text_file', { path: projectPath, contents: serializeProject(project, userLibs) });
         doc.markSaved();
         notify(`Saved ${projectPath.split(/[\\/]/).pop()}`);
       } catch (e) {
@@ -954,10 +957,16 @@ export default function App() {
         ...(r.report.versioned.length ? [`${t('Added as a separate version (different content)')}: ${r.report.versioned.join(', ')}`] : []),
       ];
       notify(`${f.name}: ${lines.join('; ') || 'nothing to import'}`);
+      // parts of the open project that were waiting for a library get their circuits
+      const resolved = resolveLibRefs(project, r.registry);
+      if (resolved.project !== project) {
+        doc.update((d) => void (d.customDefs = resolved.project.customDefs), false);
+        setDialog((dlg) => (dlg?.kind === 'missingLibs' ? (resolved.missing.length ? { kind: 'missingLibs', refs: resolved.missing } : null) : dlg));
+      }
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Import failed', true);
     }
-  }, [userLibs, notify]);
+  }, [userLibs, notify, project, doc]);
 
   const exportLib = useCallback(
     async (lib: PartLibrary) => {
@@ -978,6 +987,7 @@ export default function App() {
         case 'file.open': void openFile(); break;
         case 'file.importCct': void importFile(); break;
         case 'lib.manage': setDialog({ kind: 'userLibs' }); break;
+        case 'file.embedLibs': updateProject((d) => void (d.settings.embedLibs = d.settings.embedLibs === false)); break;
         case 'lib.make': setDialog({ kind: 'makePart' }); break;
         case 'lib.pushInto': pushInto(); break;
         case 'lib.popUp': popUp(); break;
@@ -1171,7 +1181,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <ClassicMenu right={<TopBar />} menus={menus} onAction={handleAction} onItemContext={(id) => { const r = recent[Number(id.slice('file.recent.'.length))]; if (r) setRecent(removeRecent(r.path)); }} canUndo={menuStates.canUndo} canRedo={menuStates.canRedo} disabledIds={new Set([...(sim.status === 'running' ? ['sim.step'] : []), ...menuDisabled])} checks={{ 'options.lang.en': getLang() === 'en', 'options.lang.ru': getLang() === 'ru', 'options.grid': project.settings.showGrid, 'options.pinNames': project.settings.showPinNames, 'options.levelColors': levelColors, 'view.drawToolbar': showDrawBar, 'view.simToolbar': showSimBar, 'view.statusbar': showStatus, 'window.timing': timingOpen, 'window.library': showLibrary, 'sim.runStop': sim.status === 'running', 'sim.addAuto': autoAdd, [`window.doc.${activeDocRef.current}`]: true }} />
+      <ClassicMenu right={<TopBar />} menus={menus} onAction={handleAction} onItemContext={(id) => { const r = recent[Number(id.slice('file.recent.'.length))]; if (r) setRecent(removeRecent(r.path)); }} canUndo={menuStates.canUndo} canRedo={menuStates.canRedo} disabledIds={new Set([...(sim.status === 'running' ? ['sim.step'] : []), ...menuDisabled])} checks={{ 'options.lang.en': getLang() === 'en', 'options.lang.ru': getLang() === 'ru', 'options.grid': project.settings.showGrid, 'file.embedLibs': project.settings.embedLibs !== false, 'options.pinNames': project.settings.showPinNames, 'options.levelColors': levelColors, 'view.drawToolbar': showDrawBar, 'view.simToolbar': showSimBar, 'view.statusbar': showStatus, 'window.timing': timingOpen, 'window.library': showLibrary, 'sim.runStop': sim.status === 'running', 'sim.addAuto': autoAdd, [`window.doc.${activeDocRef.current}`]: true }} />
       <Toolbars tool={tool} onTool={onTool} onAction={handleAction} timeNs={sim.time} running={sim.status === 'running'} paused={sim.status === 'paused'} speed={sim.speed} onSpeed={sim.setSpeed} autoAdd={autoAdd} showDraw={showDrawBar} showSim={showSimBar} />
       <div className="main">
         <div className="workspace-col">
@@ -1291,6 +1301,22 @@ export default function App() {
         >
           <p>{t('The circuit inside the part was changed.')}</p>
           <p>{t('Update the part everywhere (all copies and the library), or keep the change only for this instance as a separate copy?')}</p>
+        </ClassicDialog>
+      )}
+      {dialog?.kind === 'missingLibs' && (
+        <ClassicDialog
+          title={t('Libraries needed')}
+          width={480}
+          onClose={() => setDialog(null)}
+          buttons={
+            <>
+              <button className="win-btn" onClick={() => setDialog(null)}>{t('Open anyway')}</button>
+              <button className="win-btn default" onClick={() => void importLib()}>{t('Import library…')}</button>
+            </>
+          }
+        >
+          <p>{t('This project uses libraries that are not installed. Add them first (File with the .lclib extension), otherwise the parts from them are drawn but do nothing:')}</p>
+          <ul>{dialog.refs.map((r) => <li key={r.libId}><b>{r.name}</b></li>)}</ul>
         </ClassicDialog>
       )}
       {dialog?.kind === 'userLibs' && (

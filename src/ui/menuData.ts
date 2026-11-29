@@ -62,6 +62,7 @@ function buildMenusRaw(recent: RecentItem[], docs: DocItem[]): MenuDef[] {
         item('file.exportCct', 'Export LogicWorks .cct...'),
         item('file.exportSvg', 'Export SVG...'),
         item('file.exportPng', 'Export PNG...'),
+        item('file.embedLibs', 'Include Libraries in Saved Files'),
         sep,
         item('file.print', '&Print...', 'Ctrl+P'),
         stub('T-013', 'P&rint Setup...'),
