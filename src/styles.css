@@ -276,3 +276,15 @@ button { cursor: default; }
 .busy-overlay svg { width: min(300px, 70vw); height: auto; }
 .busy-overlay img { width: min(280px, 66vw); height: auto; }
 @media (prefers-color-scheme: dark) { .busy-overlay { background: rgba(16,23,32,.92); } }
+
+/* -------- user libraries dialog -------- */
+.libmgr { display: flex; gap: 10px; min-height: 320px; }
+.libmgr-left { width: 200px; display: flex; flex-direction: column; gap: 6px; }
+.libmgr-list { flex: 1; background: #fff; border: 1px solid #808080; overflow: auto; padding: 3px; display: flex; flex-direction: column; }
+.libmgr-list .lib-item { text-align: left; }
+.libmgr-right { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.libmgr-parts { flex: 1; background: #fff; border: 1px solid #808080; overflow: auto; padding: 4px; max-height: 300px; }
+.libmgr-part { display: flex; align-items: center; gap: 8px; padding: 4px; border-bottom: 1px solid #e5e5e5; }
+.libmgr-part-fields { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.libmgr-part-btns { display: flex; flex-direction: column; gap: 3px; }
+.libmgr-btns { display: flex; gap: 6px; }

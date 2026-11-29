@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import type { LwSymbolDb } from './core/io/lwSymbols';
+import type { PartDef } from './core/model';
 import { ask, open as openDialog, save as saveDialog } from '@tauri-apps/plugin-dialog';
 
 export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -12,6 +13,10 @@ export interface CatalogLibrary {
   name: string;
   path: string;
   parts: CatalogPart[];
+  /** user libraries carry their real definitions (user-made parts with a circuit inside) */
+  defs?: PartDef[];
+  user?: boolean;
+  libId?: string;
 }
 export interface Catalog {
   dir: string | null;
@@ -370,4 +375,18 @@ export async function fetchLatestAssets(): Promise<{ tag: string; page: string; 
   } catch {
     return null;
   }
+}
+
+
+/** pick a `.lclib` file: returns its text and name (null when cancelled) */
+export async function openLibFile(): Promise<{ name: string; text: string } | null> {
+  if (isTauri) {
+    const selected = await openDialog({ multiple: false, directory: false, filters: [{ name: 'LogicCraft library', extensions: ['lclib'] }] });
+    if (!selected || Array.isArray(selected)) return null;
+    const bytes = await invoke<number[]>('read_binary_file', { path: selected });
+    return { name: selected.split(/[\\/]/).pop() ?? 'library.lclib', text: new TextDecoder('utf-8').decode(new Uint8Array(bytes)) };
+  }
+  const f = await fileFromInput('.lclib,.json');
+  if (!f) return null;
+  return { name: f.name, text: await f.text() };
 }

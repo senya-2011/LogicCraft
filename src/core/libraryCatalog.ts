@@ -60,6 +60,8 @@ export function genericDef(project: Project, lib: CatalogLibrary, part: CatalogP
 }
 
 export function defForCatalogPart(project: Project, lib: CatalogLibrary, part: CatalogPart): PartDef {
+  const own = lib.defs?.find((d) => d.name === part.name);
+  if (own) return own;
   return knownDef(project, part) ?? genericDef(project, lib, part);
 }
 

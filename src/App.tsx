@@ -35,6 +35,10 @@ import { StatusBar } from './ui/StatusBar';
 import { ClassicDialog } from './ui/ClassicDialog';
 import { useWithBusy } from './ui/BusyOverlay';
 import { TopBar } from './ui/TopBar';
+import { LibrariesDialog } from './ui/LibrariesDialog';
+import { MakePartDialog } from './ui/MakePartDialog';
+import { importLibFile, loadLibraries, newLibrary, parseLibFile, saveLibraries, serializeLib, upsertPart, type PartLibrary } from './core/libraries';
+import { listPorts, makeSubcircuitDef } from './core/parts/subcircuit';
 import { PartInfoDialog } from './ui/PartInfoDialog';
 import type { Tool, View } from './ui/types';
 import {
@@ -47,6 +51,7 @@ import {
   loadLwSymbolDb,
   saveBytesAs,
   openManyFiles,
+  openLibFile,
   REPO_URL,
   SITE_URL,
   openRepoUrl,
@@ -72,6 +77,8 @@ type DialogState =
   | { kind: 'textLabel'; x: number; y: number }
   | { kind: 'attributes' }
   | { kind: 'libraries' }
+  | { kind: 'userLibs' }
+  | { kind: 'makePart'; error?: string }
   | { kind: 'partInfo'; id: string }
   | null;
 
@@ -128,6 +135,26 @@ export default function App() {
   const [fitBox, setFitBox] = useState<BBox | null>(null);
   const [cursor, setCursor] = useState<Point | null>(null);
   const [catalog, setCatalog] = useState<Catalog>(BUILTIN_CATALOG);
+  const [userLibs, setUserLibs] = useState<PartLibrary[]>(() => loadLibraries());
+  useEffect(() => saveLibraries(userLibs), [userLibs]);
+  // user libraries appear in the palette next to the original .clf libraries
+  const catalogAll = useMemo<Catalog>(
+    () => ({
+      ...catalog,
+      libraries: [
+        ...catalog.libraries,
+        ...userLibs.map((l) => ({
+          name: `★ ${l.name}`,
+          path: l.id,
+          libId: l.id,
+          user: true,
+          defs: l.parts,
+          parts: l.parts.map((p) => ({ name: p.name, pins: p.pins.map((x) => x.name) })),
+        })),
+      ],
+    }),
+    [catalog, userLibs],
+  );
   const [selectedLib, setSelectedLib] = useState('Built-in');
   const [filter, setFilter] = useState('');
   const [preview, setPreview] = useState(true);
@@ -692,12 +719,67 @@ export default function App() {
     }
   }, [project, sheet, notify]);
 
+  /** create a part from the circuit on the current sheet and save it into a library */
+  const createPart = useCallback(
+    (o: { name: string; description: string; libId: string | null; newLibName: string }) => {
+      const sh = sheet;
+      let lib = o.libId ? userLibs.find((l) => l.id === o.libId) : undefined;
+      if (!lib) lib = newLibrary(o.newLibName || 'My library');
+      let name = o.name;
+      let n = 2;
+      while (lib.parts.some((p) => p.name === name)) name = `${o.name} ${n++}`;
+      const made = makeSubcircuitDef(sh, defs, { name, description: o.description || undefined, libId: lib.id });
+      if (typeof made === 'string') {
+        setDialog({ kind: 'makePart', error: made });
+        return;
+      }
+      const updated = upsertPart(lib, made);
+      setUserLibs((libs) => (libs.some((l) => l.id === updated.id) ? libs.map((l) => (l.id === updated.id ? updated : l)) : [...libs, updated]));
+      setSelectedLib(`★ ${updated.name}`);
+      setShowLibrary(true);
+      setDialog(null);
+      notify(`Part “${name}” saved to library “${updated.name}”`);
+    },
+    [sheet, defs, userLibs, notify],
+  );
+
+  const importLib = useCallback(async () => {
+    try {
+      const f = await openLibFile();
+      if (!f) return;
+      const r = importLibFile(parseLibFile(f.text), userLibs);
+      setUserLibs(r.registry);
+      const lines = [
+        ...(r.report.added.length ? [`${t('Added')}: ${r.report.added.join(', ')}`] : []),
+        ...(r.report.skipped.length ? [`${t('Already installed (same content)')}: ${r.report.skipped.join(', ')}`] : []),
+        ...(r.report.versioned.length ? [`${t('Added as a separate version (different content)')}: ${r.report.versioned.join(', ')}`] : []),
+      ];
+      notify(`${f.name}: ${lines.join('; ') || 'nothing to import'}`);
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'Import failed', true);
+    }
+  }, [userLibs, notify]);
+
+  const exportLib = useCallback(
+    async (lib: PartLibrary) => {
+      try {
+        const path = await saveTextAs(safeFileName(lib.name, '.lclib'), serializeLib(lib, userLibs));
+        if (path) notify(`Saved ${path.split(/[\\/]/).pop()}`);
+      } catch (e) {
+        notify(e instanceof Error ? e.message : 'Save failed', true);
+      }
+    },
+    [userLibs, notify],
+  );
+
   const handleAction = useCallback(
     (id: string) => {
       switch (id) {
         case 'file.new': void newProject(); break;
         case 'file.open': void openFile(); break;
         case 'file.importCct': void importFile(); break;
+        case 'lib.manage': setDialog({ kind: 'userLibs' }); break;
+        case 'lib.make': setDialog({ kind: 'makePart' }); break;
         case 'file.close': void closeDoc(); break;
         case 'file.save': void save(); break;
         case 'file.saveAs': void saveAs(); break;
@@ -969,7 +1051,7 @@ export default function App() {
         {showLibrary && (
           <LibraryPanel
             project={project}
-            catalog={catalog}
+            catalog={catalogAll}
             selectedLib={selectedLib}
             setSelectedLib={setSelectedLib}
             filter={filter}
@@ -984,6 +1066,19 @@ export default function App() {
       </div>
       {showStatus && <StatusBar message={statusMsg} cursor={cursor} zoom={view.zoom} time={sim.time} status={sim.status} sheetName={sheet.name} unstable={sim.unstable} />}
 
+      {dialog?.kind === 'userLibs' && (
+        <LibrariesDialog
+          libs={userLibs}
+          onChange={setUserLibs}
+          onImport={() => void importLib()}
+          onExport={(l) => void exportLib(l)}
+          onOpenInside={() => notify('Push Into arrives in the next step', true)}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'makePart' && (
+        <MakePartDialog ports={listPorts(sheet, defs)} libs={userLibs} error={dialog.error} onCreate={createPart} onClose={() => setDialog(null)} />
+      )}
       {dialog?.kind === 'about' && (
         <ClassicDialog title={t("About LogicCraft")} onClose={() => setDialog(null)} buttons={<button className="win-btn default" onClick={() => setDialog(null)}>{t('OK')}</button>}>
           <p><b>LogicCraft</b> — native schematic editor and simulator.</p>
