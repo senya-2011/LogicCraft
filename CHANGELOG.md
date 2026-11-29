@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Symbol editor** (Schematic → Edit Symbol…, or Part Info → Edit symbol…): lines, rectangles, ellipses, arcs, polygons and text with colours, line width and fonts; pins can be added, renamed, moved, inverted; undo/redo, grid snap, zoom/fit, Auto symbol. Gate outlines become editable polygons. Symbols are saved in parts, `.lcraft` and `.lclib` files; wires follow moved pins. Arcs larger than 180° now draw correctly.
+
 - **Real logic from the original libraries.** The circuits stored inside `7400DEVS.CLF` and `DemoLib.clf` (49 + 2 chips, including the PLA tables and pull-ups) are read and simulated; 24 compared chips agree with independent models. The standard "Simulation Logic" parts (counters, registers, shift registers, adders, decoders, latches, flip-flops) now have the original pins and polarities (e.g. counter CLR active high, EN active low) and pass the original test vectors: `npm run check:vectors` → 25 ok, 0 failed, 4 skipped. Not readable from `.clf`: the behaviour of flat primitives lives in the original program (verified by test vectors instead); DISCRETE/SPICE parts only carry analog metadata.
 
 - Parts have no visible name by default: the text appears only when you set it (Part Info → Reference, or the "Show the name next to the part" checkbox, or a label). Names imported from LogicWorks stay visible. The name label can still be dragged.

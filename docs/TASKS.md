@@ -41,7 +41,7 @@
 
 | ID | Что | Размер | Статус |
 |----|-----|--------|--------|
-| T-002 | Иерархия: сделано Push Into, Pop Up, Expand, Detach, свои детали и библиотеки `.lclib`; осталось Attach/Discard, редактор символов (T-038) | L | partial |
+| T-002 | Иерархия: сделано Push Into, Pop Up, Expand, Detach, свои детали и библиотеки `.lclib`; осталось Attach/Discard; редактор символов (T-038) сделан: Schematic → Edit Symbol… | L | partial |
 | T-007 | Stick Signals | M | open |
 | T-008 | Import/Export/Print Timing, Timing Print Setup | M | open |
 | T-014 | Add as Group в Timing | S | open |
@@ -66,7 +66,7 @@
 | T-031 | Hierarchy Wizard и режимы, Device Naming/Packaging, Signal Auto-Naming | L | open |
 | T-036 | PLA/PROM/RAM синтезаторы | L | open |
 | T-037 | Librarian: окно Libraries (создать, импорт/экспорт, правка, удаление) сделано; Parts List и Library Maintenance оригинала нет | L | partial |
-| T-038 | Редактор символов (DevEditor) | L | open |
+| T-038 | Редактор символов (DevEditor): Schematic → Edit Symbol… (фигуры, цвета, шрифты, выводы, undo/redo, автосимвол); не сделано: импорт графики символа из .clf, поворот/зеркало фигур, группы | L | partial |
 | T-012 | Справка онлайн, Technical Support: Help → LogicCraft Website, GitHub Repository, Report an Issue | S | done |
 
 ## Источник истины для диалогов
