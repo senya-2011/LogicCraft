@@ -339,6 +339,22 @@ export interface ReleaseAsset {
 
 /** Published assets of the latest GitHub release (empty when offline). */
 export async function fetchLatestAssets(): Promise<{ tag: string; page: string; assets: ReleaseAsset[] } | null> {
+  // preview of the "update available" notice: open the site with ?fakeLatest=v9.9.9
+  const fake = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('fakeLatest') : null;
+  if (fake && /^v?\d+\.\d+\.\d+$/.test(fake)) {
+    const v = fake.replace(/^v/, '');
+    return {
+      tag: `v${v}`,
+      page: `${REPO_URL}/releases/latest`,
+      assets: [
+        { name: `LogicCraft-${v}-darwin-aarch64.dmg`, url: `${REPO_URL}/releases/latest` },
+        { name: `LogicCraft-${v}-darwin-x64.dmg`, url: `${REPO_URL}/releases/latest` },
+        { name: `LogicCraft-${v}-windows-x64-setup.exe`, url: `${REPO_URL}/releases/latest` },
+        { name: `LogicCraft-${v}-linux-amd64.AppImage`, url: `${REPO_URL}/releases/latest` },
+        { name: `LogicCraft-${v}-linux-amd64.deb`, url: `${REPO_URL}/releases/latest` },
+      ],
+    };
+  }
   try {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 6000);

@@ -33,6 +33,9 @@ button { cursor: default; }
 .top-update { background: #fde68a; border-color: #b45309; color: #78350f; font-weight: 600; animation: toppulse 2.4s ease-in-out infinite; }
 @keyframes toppulse { 50% { background: #fcd34d; } }
 .top-drop { position: relative; }
+.top-split { display: flex; }
+.top-split .top-btn.primary:first-child { border-right-color: #14532d; }
+.top-btn.caret { padding: 0 5px; margin-left: 1px; }
 .top-menu { position: absolute; right: 0; top: 19px; z-index: 600; min-width: 190px; background: var(--face); border-top: 1px solid var(--white); border-left: 1px solid var(--white); border-right: 1px solid var(--shadow); border-bottom: 1px solid var(--shadow); box-shadow: 2px 2px 0 rgba(0,0,0,.35); padding: 2px; display: flex; flex-direction: column; }
 .top-menu a { padding: 4px 10px; color: #000; text-decoration: none; font-size: 11px; }
 .top-menu a:hover { background: var(--navy); color: #fff; }

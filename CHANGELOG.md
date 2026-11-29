@@ -4,7 +4,7 @@
 
 - Part name labels can be dragged with the mouse (also onto the part itself); the position is saved in the `.lcraft` file.
 - A selected part shows a handle at its bottom-right corner: drag it to resize the part, attached wires follow.
-- Top-right corner: a GitHub button (app and web), an "Update available" notice with a link to the latest release when a newer version exists, and a single Download menu in the web version (your platform is listed first).
+- Top-right corner: a GitHub button (app and web), an "Update available" notice with a link to the latest release when a newer version exists, and a split Download button in the web version: the main part downloads for your platform ("Download for macOS"), the arrow lists the other platforms. Open the site with `?fakeLatest=v9.9.9` to preview the update notice.
 - Help menu: LogicCraft Website, GitHub Repository and Report an Issue replace the unimplemented LogicWorks Online / Technical Support items.
 
 - `.cct` import keeps the instance names from LogicWorks (switches, probes, flip-flops are labelled `S`, `CLK`, `Q3` instead of `SW1`...), and export writes them back.
