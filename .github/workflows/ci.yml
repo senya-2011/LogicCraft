@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   web:
-    name: Web: types, lint, tests, checks
+    name: "Web: types, lint, tests, checks"
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -67,7 +67,7 @@ jobs:
           if-no-files-found: ignore
 
   rust:
-    name: Rust: clippy and tests
+    name: "Rust: clippy and tests"
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
@@ -94,7 +94,7 @@ jobs:
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
   e2e:
-    name: E2E: Playwright
+    name: "E2E: Playwright"
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
