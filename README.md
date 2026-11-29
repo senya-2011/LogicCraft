@@ -210,10 +210,6 @@ Known limitation: the LogicWorks window in Parallels sometimes draws a circuit i
 
 At startup the Rust side looks for the `LIBS` folder: the `LOGICCRAFT_LIBS` variable; then `./LIBS`, `./resources/LIBS`, `./src-tauri/resources/LIBS`; then next to the executable; then the app resources. `src-tauri/src/clf.rs` reads `.clf` files and hands the part list to the frontend. CI runs its unit tests.
 
-## Contributors
-
-See [CONTRIBUTORS.md](CONTRIBUTORS.md).
-
 ## License
 
 The LogicCraft source code is licensed under **GNU GPL v3** (see [LICENSE](LICENSE)). `Cargo.toml` and `package.json` declare `GPL-3.0-only`.

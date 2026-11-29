@@ -210,10 +210,6 @@ npm run bump 0.2.0      # проставит версию везде и пере
 
 При запуске Rust ищет папку `LIBS`: переменная `LOGICCRAFT_LIBS`; затем `./LIBS`, `./resources/LIBS`, `./src-tauri/resources/LIBS`; затем рядом с исполняемым файлом; затем ресурсы приложения. `src-tauri/src/clf.rs` читает `.clf` и отдаёт список деталей фронтенду. Его юнит-тесты запускаются в CI.
 
-## Контрибьюторы
-
-См. [CONTRIBUTORS.md](CONTRIBUTORS.md).
-
 ## Лицензия
 
 Исходный код LogicCraft распространяется по **GNU GPL v3** (см. [LICENSE](LICENSE)). В `Cargo.toml` и `package.json` указано `GPL-3.0-only`.
