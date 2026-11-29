@@ -23,6 +23,8 @@ export interface PinDef {
   hideName?: boolean;
   /** active-low pin: name ending in "/" is automatically active-low */
   activeLow?: boolean;
+  /** text drawn next to the pin when it differs from the name (e.g. "S" for the active-high pin "S/") */
+  label?: string;
   /** alternative names used by importers / netlists */
   aliases?: string[];
 }
@@ -113,6 +115,9 @@ export interface Behavior {
   invertedOutput?: boolean;
   /** active-low control pins */
   activeLow?: boolean;
+  /** asynchronous set / clear are active HIGH ("n.i." = non-inverting symbols of the original libraries) */
+  setActiveHigh?: boolean;
+  clearActiveHigh?: boolean;
   /** tri-state enable pin name */
   enablePin?: string;
   /** clock pin name */

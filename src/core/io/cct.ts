@@ -265,6 +265,7 @@ function chooseOrientation(inst: ParsedInstance, sym: ParsedSymbol, segments: Pa
  */
 function builtinFit(sym: ParsedSymbol, matched: PartDef | undefined): { def: PartDef; dx: number; dy: number } | null {
   if (!matched || matched.pins.length !== sym.pins.length || matched.pins.length === 0) return null;
+  if (/\bn\.i\./i.test(sym.name)) return null; // non-inverting variants differ in polarity: needs its own definition
   const byPos = <T extends { x: number; y: number }>(a: T[]) => [...a].sort((p, q) => p.x - q.x || p.y - q.y);
   const a = byPos(sym.pins);
   const b = byPos(matched.pins);
@@ -334,6 +335,18 @@ function makeDef(sym: ParsedSymbol, project: Project, matched: PartDef | undefin
     activeLow: /\/$/.test(p.name),
   }));
   let behavior: PartDef['behavior'] = matched?.behavior ?? { kind: 'unknown' };
+  // "n.i." (non-inverting) flip-flops: Set and Reset are active HIGH and drawn without bubbles, even
+  // though the pins are still called "S/" and "R/" (confirmed by the symbol's own test vectors)
+  if (/\bn\.i\./i.test(sym.name) && ['dff', 'jkff', 'tff', 'latch'].includes(behavior.kind)) {
+    behavior = { ...behavior, setActiveHigh: true, clearActiveHigh: true };
+    for (const pin of pins) {
+      if (/^(S|R)\/?$/i.test(pin.name)) {
+        pin.inverted = false;
+        pin.activeLow = false;
+        pin.label = pin.name.replace(/\/$/, '');
+      }
+    }
+  }
   if (behavior.kind === 'gate') {
     // Trust the pin inversion flags embedded in the symbol: "(1-Inv)" means one
     // inverted input, not necessarily the first one.

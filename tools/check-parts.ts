@@ -15,6 +15,8 @@ import { patchPart, normalizeForExport } from '../src/core/edit';
 import { trimOverlap } from '../src/core/wireEdit';
 import { gateBounds } from '../src/core/parts/render';
 import { buildAdder, buildCounter } from './demos';
+import { importCct } from '../src/core/io/cct';
+import { readFileSync } from 'node:fs';
 import { Simulator } from '../src/core/sim/engine';
 import { BUILTIN_DEFS } from '../src/core/parts/library';
 
@@ -289,5 +291,26 @@ quad('74_30', [[['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], 'Y']], (b) => 1 - b.re
   cs.runFor(400e6); // 0.4 s at 100 Hz = 40 clock periods
   const q = [0, 1, 2, 3].map((i) => cs.getPinValue('cnt', `Q${i}`));
   expect('counter counts 40 clock edges (40 mod 16 = 8)', q[0] + 2 * q[1] + 4 * q[2] + 8 * q[3], 8);
+}
+{ // 24-D.cct from LogicWorks: instance names are imported, "n.i." flip-flops have active-HIGH set/reset
+  const r = importCct(new Uint8Array(readFileSync('tools/fixtures/24-D.cct')), '24-D.cct');
+  const d24 = new Map([...BUILTIN_DEFS, ...r.project.customDefs].map((d) => [d.id, d]));
+  const sh = r.project.sheets[0];
+  const refs = sh.parts.map((p) => p.ref);
+  expect('names imported (S, CLK, R)', ['S', 'CLK', 'R'].every((n) => refs.includes(n)) ? 1 : 0, 1);
+  const sim = new Simulator(sh, d24, {});
+  const find = (ref: string, kind?: string) => sh.parts.find((p) => p.ref === ref && (!kind || d24.get(p.defId)!.behavior.kind === kind))!.id;
+  const probes = ['Q3', 'Q2', 'Q1', 'Q0'].map((n) => find(n, 'probe'));
+  const word = () => probes.reduce((acc, p, i) => acc + (sim.getPinValue(p, 'IN') === 1 ? 8 >> i : 0), 0);
+  const kb = find('SW1');
+  sim.settle();
+  sim.setInput(find('R'), 1); sim.settle(); sim.setInput(find('R'), 0); sim.settle();
+  expect('reset gives 0000', word(), 0);
+  for (const k of [5, 6, 9]) {
+    sim.setInput(kb, 0); sim.settle(); // Set and Reset together would be undefined (the symbol's own test vectors say so)
+    sim.setInput(find('R'), 1); sim.settle(); sim.setInput(find('R'), 0); sim.settle();
+    sim.setInput(kb, k); sim.settle();
+    expect(`keyboard ${k} sets Q3..Q0 to ${k}`, word(), k);
+  }
 }
 console.log(`total: ${tests} checks, ${failed} failures`);

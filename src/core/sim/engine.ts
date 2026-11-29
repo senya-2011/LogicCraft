@@ -270,8 +270,8 @@ export class Simulator {
         let q = (part.state.q as Bit) ?? L0;
         const clr = b.clearPin ? read(b.clearPin) : L1;
         const set = b.setPin ? read(b.setPin) : L1;
-        const clrActive = b.clearPin ? clr === L0 : false;
-        const setActive = b.setPin ? set === L0 : false;
+        const clrActive = b.clearPin ? clr === (b.clearActiveHigh ? L1 : L0) : false;
+        const setActive = b.setPin ? set === (b.setActiveHigh ? L1 : L0) : false;
         if (clrActive && setActive) q = LX;
         else if (clrActive) q = L0;
         else if (setActive) q = L1;
