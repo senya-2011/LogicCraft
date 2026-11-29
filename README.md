@@ -51,6 +51,21 @@ The menus follow the original (File, Edit, View, Schematic, Simulation, Window, 
 - **Help → About:** version, a GitHub link and a new-version check (needs internet; offline the line is simply not shown).
 - **Checks:** `tools/check-parts.ts` runs 606 automated checks of part logic and the demo circuits.
 
+## Your own parts and libraries
+
+Draw a circuit, turn it into a part, keep parts in libraries and share them as files.
+
+1. Draw the circuit as usual and add **Port In** / **Port Out** parts (palette category "Ports") for its inputs and outputs. Double-click a port → give it a name (the `name` field): these names become the pins of the new part.
+2. **Schematic → New Part from Circuit…** asks for a name, a description and a library (an existing one or a new one). The part gets an automatic symbol (a box with the inputs on the left and the outputs on the right) and appears in the palette under "★ library name".
+3. Place it like any other part. The simulator runs the circuit inside it (parts can contain other parts: a full adder from half adders from XOR gates).
+4. **Look inside:** right-click a part → **Push Into** (or Schematic → Push Into, Ctrl+Shift+I; double-click stays Part Info, which also has an "Open inside" button). The inner circuit opens in its own tab, live. **Pop Up** (Ctrl+Shift+U) goes back; if you changed something you choose: update the part everywhere (all copies and the library), keep the change only for this instance as a separate copy, or discard.
+5. **Expand into circuit** (right-click, or Schematic → Expand Sub-circuit) replaces the part by the circuit inside it on your sheet (placed in place when there is room, otherwise below the drawing; the wires are joined to the ports without touching anything else). **Detach Sub-circuit** makes one instance an independent copy.
+6. **Schematic → Libraries…** manages libraries: create, rename, edit the names and descriptions of parts, delete, **Export .lclib…** and **Import…**. A `.lclib` file carries the libraries its parts were built from; importing a library that is already installed with the same content does nothing, different content is added as a separate version. Libraries are kept in the app (in the browser: in the browser).
+7. **File → Include Libraries in Saved Files** (on by default): a saved project then contains the circuits of its custom parts and opens anywhere. Turn it off for small files: the project keeps only references, and when it is opened without the library the app asks you to import the `.lclib` first (the parts are drawn but do nothing until then).
+8. **.cct export** writes custom parts as the circuits inside them (the original LogicWorks does not know custom parts).
+
+Try it: open `examples/arithmetic.lclib` (Schematic → Libraries… → Import…), then `examples/adder-from-library.lcraft`.
+
 ## Installing a release
 
 Download a file from the Releases page (or use the "Download app" links in the top-right corner of the web version): macOS Apple Silicon (M1 and newer) — `...aarch64.dmg`, Intel Mac — `...x64.dmg`, Windows — `.msi` or `.exe`, Linux — `.AppImage` or `.deb`.

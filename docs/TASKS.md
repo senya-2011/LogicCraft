@@ -41,7 +41,7 @@
 
 | ID | Что | Размер | Статус |
 |----|-----|--------|--------|
-| T-002 | Иерархия: Push Into, Pop Up, Attach/Detach/Discard Sub-circuit, свои символы | L | open |
+| T-002 | Иерархия: сделано Push Into, Pop Up, Expand, Detach, свои детали и библиотеки `.lclib`; осталось Attach/Discard, редактор символов (T-038) | L | partial |
 | T-007 | Stick Signals | M | open |
 | T-008 | Import/Export/Print Timing, Timing Print Setup | M | open |
 | T-014 | Add as Group в Timing | S | open |
@@ -65,7 +65,7 @@
 | T-019 | Детекторы Glitch, Setup/Hold, Unknown | M | open |
 | T-031 | Hierarchy Wizard и режимы, Device Naming/Packaging, Signal Auto-Naming | L | open |
 | T-036 | PLA/PROM/RAM синтезаторы | L | open |
-| T-037 | Librarian: Parts List, Library Maintenance | L | open |
+| T-037 | Librarian: окно Libraries (создать, импорт/экспорт, правка, удаление) сделано; Parts List и Library Maintenance оригинала нет | L | partial |
 | T-038 | Редактор символов (DevEditor) | L | open |
 | T-012 | Справка онлайн, Technical Support: Help → LogicCraft Website, GitHub Repository, Report an Issue | S | done |
 

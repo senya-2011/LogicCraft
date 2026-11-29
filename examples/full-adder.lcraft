@@ -4,7 +4,7 @@
   "name": "Full adder",
   "sheets": [
     {
-      "id": "sheet_mx14zjsz_1_862566",
+      "id": "sheet_mx1x8yuc_1_ilktwq",
       "name": "Circuit.cct",
       "parts": [
         {
@@ -347,6 +347,6 @@
     "snap": true,
     "showPinNames": true
   },
-  "createdAt": "2026-11-29T01:04:30.467Z",
-  "updatedAt": "2026-11-29T01:04:30.467Z"
+  "createdAt": "2026-11-29T14:15:39.108Z",
+  "updatedAt": "2026-11-29T14:15:39.108Z"
 }

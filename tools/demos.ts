@@ -4,6 +4,7 @@ import { createEmptyProject, pinWorld, type PartInstance, type Point, type Proje
 import { BUILTIN_DEFS } from '../src/core/parts/library';
 import { makeSubcircuitDef } from '../src/core/parts/subcircuit';
 import type { PartDef } from '../src/core/model';
+import { newLibrary, type PartLibrary } from '../src/core/libraries';
 
 const defs = new Map(BUILTIN_DEFS.map((d) => [d.id, d]));
 
@@ -91,11 +92,11 @@ export function buildCounter(freq = '4'): Project {
 }
 
 /** helper: a circuit with ports -> user-made part */
-function partFrom(b: Builder, name: string, extra: PartDef[] = []): PartDef {
+function partFrom(b: Builder, name: string, extra: PartDef[] = [], id?: string): PartDef {
   const defsMap = new Map([...BUILTIN_DEFS, ...extra].map((d) => [d.id, d]));
   const r = makeSubcircuitDef(b.project.sheets[0], defsMap, { name });
   if (typeof r === 'string') throw new Error(r);
-  return r;
+  return id ? { ...r, id } : r;
 }
 
 /** XOR drawn from four NAND gates (a classic): A, B -> S */
@@ -117,7 +118,7 @@ export function buildXorPart(): PartDef {
   d.wire([d.pin(n2, 'OUT'), P(2000, -10), P(2000, 220), d.pin(n4, 'INA')]);
   d.wire([d.pin(n3, 'OUT'), P(2000, 590), P(2000, 360), d.pin(n4, 'INB')]);
   d.wire([d.pin(n4, 'OUT'), d.pin(s, 'P')]);
-  return partFrom(d, 'XOR4');
+  return partFrom(d, 'XOR4', [], 'part:demo-xor4');
 }
 
 /** Half adder from the XOR part and an AND gate: A, B -> S, C */
@@ -136,7 +137,7 @@ export function buildHalfAdderPart(xor: PartDef): PartDef {
   d.wire([P(500, 550), P(700, 550), P(700, d.pin(g, 'INB').y), d.pin(g, 'INB')]);
   d.wire([d.pin(x, 'S'), d.pin(s, 'P')]);
   d.wire([d.pin(g, 'OUT'), d.pin(c, 'P')]);
-  return partFrom(d, 'HalfAdder', [xor]);
+  return partFrom(d, 'HalfAdder', [xor], 'part:demo-halfadder');
 }
 
 /** Full adder from two half adders and an OR gate, as a part */
@@ -160,7 +161,7 @@ export function buildFullAdderPart(ha: PartDef): PartDef {
   link(d.pin(h1, 'C'), d.pin(o, 'INA'), 3300);
   link(d.pin(h2, 'C'), d.pin(o, 'INB'), 3400);
   d.wire([d.pin(o, 'OUT'), d.pin(co, 'P')]);
-  return partFrom(d, 'FullAdder', [ha, ...ha.inner!.defs]);
+  return partFrom(d, 'FullAdder', [ha, ...ha.inner!.defs], 'part:demo-fulladder');
 }
 
 /** An ordinary circuit that uses the nested full-adder part: switches A, B, Cin and probes Sum, Cout */
@@ -182,4 +183,20 @@ export function buildNestedAdderCircuit(): Project {
   d.wire([d.pin(u, 'S'), P(800, d.pin(u, 'S').y), P(800, d.pin(pS, 'IN').y), d.pin(pS, 'IN')], 'Sum');
   d.wire([d.pin(u, 'Cout'), P(900, d.pin(u, 'Cout').y), P(900, d.pin(pC, 'IN').y), d.pin(pC, 'IN')], 'Cout');
   return d.project;
+}
+
+/** the demo libraries: "Basic gates" (XOR from NANDs) and "Arithmetic" (half and full adder, built from it) */
+export function buildDemoLibraries(): { basic: PartLibrary; arithmetic: PartLibrary } {
+  const basic = newLibrary('Basic gates', 'XOR drawn from four NAND gates');
+  basic.id = 'lib_demo_basic';
+  basic.createdAt = basic.updatedAt = '2026-01-01T00:00:00.000Z';
+  const xor = { ...buildXorPart(), libId: basic.id };
+  basic.parts.push(xor);
+  const arithmetic = newLibrary('Arithmetic', 'Half and full adders built from the Basic gates library');
+  arithmetic.id = 'lib_demo_arithmetic';
+  arithmetic.createdAt = arithmetic.updatedAt = '2026-01-01T00:00:00.000Z';
+  const ha = { ...buildHalfAdderPart(xor), libId: arithmetic.id };
+  const fa = { ...buildFullAdderPart(ha), libId: arithmetic.id };
+  arithmetic.parts.push(ha, fa);
+  return { basic, arithmetic };
 }

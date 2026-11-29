@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Custom parts and libraries.** Port In/Out parts, Schematic → New Part from Circuit… (automatic symbol), parts inside parts, libraries (Schematic → Libraries…), `.lclib` files that carry their dependencies (an already installed library with the same content is not imported twice, different content becomes a separate version).
+- **Push Into / Pop Up** (look inside a part in its own tab, choose to update everywhere, copy for this instance or discard), **Expand into circuit** (collision-free), **Detach Sub-circuit**.
+- Projects can be saved with embedded libraries (default) or with references only (File → Include Libraries in Saved Files); opening a project without its library asks to import it.
+- `.cct` export writes custom parts as the circuits inside them. Examples: `examples/arithmetic.lclib`, `examples/adder-from-library.lcraft`.
+
 - Part name labels can be dragged with the mouse (also onto the part itself); the position is saved in the `.lcraft` file.
 - A selected part shows a handle at its bottom-right corner: drag it to resize the part, attached wires follow.
 - Top-right corner: a GitHub button (app and web), an "Update available" notice with a link to the latest release when a newer version exists, and a split Download button in the web version: the main part downloads for your platform ("Download for macOS"), the arrow lists the other platforms. Open the site with `?fakeLatest=v9.9.9` to preview the update notice.
