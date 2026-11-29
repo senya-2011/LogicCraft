@@ -3,8 +3,8 @@ name = "logiccraft"
 version = "0.1.3"
 description = "LogicCraft native schematic editor and simulator"
 authors = ["LogicCraft"]
-license = "MIT"
-repository = ""
+license = "GPL-3.0-only"
+repository = "https://github.com/senya-2011/LogicCraft"
 edition = "2021"
 rust-version = "1.90"
 
