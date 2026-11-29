@@ -23,6 +23,8 @@ export interface PinDef {
   hideName?: boolean;
   /** active-low pin: name ending in "/" is automatically active-low */
   activeLow?: boolean;
+  /** text drawn next to the pin when it differs from the name (e.g. "S" for the active-high pin "S/") */
+  label?: string;
   /** alternative names used by importers / netlists */
   aliases?: string[];
 }
@@ -61,13 +63,23 @@ export type BodyDef =
       prims: DrawPrim[];
     };
 
+/** line style shared by every drawing primitive (all optional: the theme colours are used by default) */
+export interface PrimStyle {
+  /** outline colour, `#rrggbb` */
+  stroke?: string;
+  /** outline width in drawing units (default 2.2) */
+  sw?: number;
+}
+
 export type DrawPrim =
-  | { t: 'line'; x1: number; y1: number; x2: number; y2: number }
-  | { t: 'poly'; pts: [number, number][]; close?: boolean; fill?: string }
-  | { t: 'rect'; x: number; y: number; w: number; h: number; fill?: string; r?: number }
-  | { t: 'circle'; cx: number; cy: number; r: number; fill?: string }
-  | { t: 'arc'; cx: number; cy: number; r: number; a1: number; a2: number }
-  | { t: 'text'; x: number; y: number; text: string; size?: number; anchor?: 'start' | 'middle' | 'end' };
+  | ({ t: 'line'; x1: number; y1: number; x2: number; y2: number } & PrimStyle)
+  | ({ t: 'poly'; pts: [number, number][]; close?: boolean; fill?: string } & PrimStyle)
+  | ({ t: 'rect'; x: number; y: number; w: number; h: number; fill?: string; r?: number } & PrimStyle)
+  | ({ t: 'circle'; cx: number; cy: number; r: number; fill?: string } & PrimStyle)
+  | ({ t: 'ellipse'; cx: number; cy: number; rx: number; ry: number; fill?: string } & PrimStyle)
+  /** circular arc from angle a1 to a2 (degrees, clockwise on the screen, y points down) */
+  | ({ t: 'arc'; cx: number; cy: number; r: number; a1: number; a2: number } & PrimStyle)
+  | { t: 'text'; x: number; y: number; text: string; size?: number; anchor?: 'start' | 'middle' | 'end'; color?: string; font?: string; bold?: boolean; italic?: boolean };
 
 export type DeviceKind =
   | 'gate'
@@ -98,6 +110,10 @@ export type DeviceKind =
   | 'rom'
   | 'keyboard'
   | 'ic'
+  | 'port'
+  | 'pla'
+  | 'pullup'
+  | 'subcircuit'
   | 'unknown';
 
 export interface Behavior {
@@ -113,6 +129,9 @@ export interface Behavior {
   invertedOutput?: boolean;
   /** active-low control pins */
   activeLow?: boolean;
+  /** asynchronous set / clear are active HIGH ("n.i." = non-inverting symbols of the original libraries) */
+  setActiveHigh?: boolean;
+  clearActiveHigh?: boolean;
   /** tri-state enable pin name */
   enablePin?: string;
   /** clock pin name */
@@ -126,9 +145,27 @@ export interface Behavior {
   selects?: number;
   /** decoder outputs are active low */
   outActiveLow?: boolean;
+  /** programmable logic array: per output a list of product terms (OR of ANDs over the input bits) */
+  pla?: { nIn: number; outs: { mask: number; val: number }[][] };
+  /** counters of the original library: pin names, EN is active LOW, CO is an active-low ripple carry */
+  loadPin?: string;
+  upPin?: string;
+  carryPin?: string;
+  enableActiveLow?: boolean;
+  /** shift register serial input */
+  serialIn?: string;
+  /** decoder: EN/ enables on a HIGH level ("Non Inv." variants) */
+  enableActiveHigh?: boolean;
   /** configurable */
   updown?: boolean;
   load?: boolean;
+}
+
+/** The circuit inside a user-made part (see src/core/sim/flatten.ts). Ports are `Port In/Out/InOut` parts named by props.name. */
+export interface InnerCircuit {
+  sheet: Sheet;
+  /** custom definitions used inside (builtin ones are looked up by id) */
+  defs: PartDef[];
 }
 
 export interface PartDef {
@@ -142,6 +179,12 @@ export interface PartDef {
   description?: string;
   keywords?: string[];
   defaults?: Record<string, string>;
+  /** circuit inside a user-made part */
+  inner?: InnerCircuit;
+  /** the circuit was left out of a saved project to keep it small: take it from the library on open */
+  stub?: boolean;
+  /** id of the library this part belongs to */
+  libId?: string;
   /** where this definition came from */
   source?: 'builtin' | 'imported' | 'subcircuit';
   /** for imported symbols: original library / unit */
@@ -183,15 +226,31 @@ export interface LabelItem {
   size?: number;
 }
 
+/** explicit electrical connection between two pins (used by the simulator when it expands user-made parts) */
+export interface PinLink {
+  a: { part: string; pin: string };
+  b: { part: string; pin: string };
+}
+
 export interface Sheet {
   id: string;
+  links?: PinLink[];
   name: string;
   parts: PartInstance[];
   wires: Wire[];
   labels: LabelItem[];
 }
 
+/** a library a project was built with (kept when the project is saved without embedding the libraries) */
+export interface LibRef {
+  libId: string;
+  name: string;
+  hash: string;
+}
+
 export interface ProjectSettings {
+  /** keep the circuits of user-made parts inside the saved file (default); off = only references to libraries */
+  embedLibs?: boolean;
   grid: number;
   showGrid: boolean;
   snap: boolean;
@@ -204,6 +263,8 @@ export interface Project {
   name: string;
   sheets: Sheet[];
   customDefs: PartDef[];
+  /** libraries the project needs when its file does not embed them */
+  libRefs?: LibRef[];
   settings: ProjectSettings;
   createdAt: string;
   updatedAt: string;

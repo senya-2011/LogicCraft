@@ -5,10 +5,10 @@ import { PartSymbol } from './PartSymbol';
 
 export function PartThumb({ def, width = 66, height = 44 }: { def: PartDef; width?: number; height?: number }) {
   const b = def.body;
-  let x1 = 0;
-  let y1 = 0;
-  let x2 = b.width;
-  let y2 = b.height;
+  let x1: number;
+  let y1: number;
+  let x2: number;
+  let y2: number;
   if (b.kind === 'gate') {
     const g = gateBounds(b, def.pins);
     x1 = Math.min(0, g.left);

@@ -11,7 +11,7 @@ interface GateOpts {
   keywords?: string[];
 }
 
-function gate(id: string, name: string, op: 'and' | 'or' | 'xor', n: number, opts: GateOpts = {}): PartDef {
+export function gate(id: string, name: string, op: 'and' | 'or' | 'xor', n: number, opts: GateOpts = {}): PartDef {
   const h = n * 140;
   const pins: PinDef[] = [];
   for (let i = 0; i < n; i++) {
@@ -86,8 +86,8 @@ function box(
   const counters: Record<string, number> = {};
   const pins: PinDef[] = pinSpecs.map((p) => {
     counters[p.side] = (counters[p.side] ?? 0) + 1;
-    let x = 0;
-    let y = 0;
+    let x: number;
+    let y: number;
     if (p.side === 'left') {
       x = -70;
       y = p.pos ?? 60 + (counters.left - 1) * 80;
@@ -945,8 +945,33 @@ const icDefs: PartDef[] = [
 /* Registry                                                           */
 /* ------------------------------------------------------------------ */
 
+/** Port In / Out / InOut: the inputs and outputs of a user-made part when it is drawn as a circuit. */
+function portDefs(): PartDef[] {
+  const mk = (id: string, pinX: number, shape: [number, number][], desc: string): PartDef => ({
+    id,
+    name: id,
+    category: 'Порты',
+    prefix: 'PORT',
+    pins: [{ name: 'P', x: pinX, y: 50, dir: 'passive', hideName: true }],
+    body: { kind: 'shape', width: 280, height: 100, prims: [{ t: 'poly', pts: shape, close: true, fill: '#e0f2fe' }] },
+    behavior: { kind: 'port' },
+    defaults: { name: 'P1' },
+    description: desc,
+    keywords: ['port', 'порт'],
+    source: 'builtin',
+  });
+  return [
+    // the signal enters the circuit: pin on the right
+    mk('Port In', 280, [[0, 10], [220, 10], [270, 50], [220, 90], [0, 90]], 'Вход самодельной детали'),
+    // the signal leaves the circuit: pin on the left
+    mk('Port Out', 0, [[60, 10], [280, 10], [280, 90], [60, 90], [10, 50]], 'Выход самодельной детали'),
+    mk('Port InOut', 280, [[40, 10], [220, 10], [270, 50], [220, 90], [40, 90], [10, 50]], 'Двунаправленный вывод самодельной детали'),
+  ];
+}
+
 export const BUILTIN_DEFS: PartDef[] = [
   ...gateDefs,
+  ...portDefs(),
   ...ioDefs,
   ...powerDefs(),
   ...ffDefs,
@@ -964,14 +989,25 @@ export const CATEGORY_ORDER = [
   'Ввод / вывод',
   'Микросхемы 74xx',
   'Питание',
+  'Порты',
 ];
 
 export function getDef(project: Project, defId: string): PartDef | undefined {
   return project.customDefs.find((d) => d.id === defId) ?? BUILTIN_MAP.get(defId);
 }
 
+/** parts read from the circuits stored in the original libraries (public/lwdevices.json), registered at startup */
+let LW_DEVICES: PartDef[] = [];
+export function registerLwDevices(defs: PartDef[]): void {
+  LW_DEVICES = defs;
+}
+export function lwDevices(): PartDef[] {
+  return LW_DEVICES;
+}
+
 export function getAllDefs(project: Project): PartDef[] {
-  return [...BUILTIN_DEFS, ...project.customDefs];
+  // the circuits of the original libraries come first: a name like "74_00" resolves to the real circuit
+  return [...LW_DEVICES, ...BUILTIN_DEFS, ...project.customDefs];
 }
 
 export function defsByCategory(project: Project): { category: string; defs: PartDef[] }[] {
@@ -999,7 +1035,7 @@ export function findDefByName(project: Project, rawName: string): PartDef | unde
     s
       .toLowerCase()
       .replace(/[‑_]+/g, '-')
-      .replace(/\s*([()\/])/g, '$1')
+      .replace(/\s*([()/])/g, '$1')
       .replace(/\s+/g, ' ')
       .trim();
   const target = norm(name).replace(/-/g, '-');

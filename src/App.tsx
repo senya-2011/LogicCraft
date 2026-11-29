@@ -13,17 +13,17 @@ import {
   type Wire,
 } from './core/model';
 import { buildNetlist, pointKey } from './core/connectivity';
-import { BUILTIN_DEFS, defsByCategory } from './core/parts/library';
+import { BUILTIN_DEFS, defsByCategory, registerLwDevices } from './core/parts/library';
 import { importCct } from './core/io/cct';
 import { exportCct } from './core/io/cctExport';
-import { parseProject, safeFileName, serializeProject } from './core/io/project';
-import { normalizeForExport, patchPart, cloneItemsFromProject, deleteItems, mirrorPart, newLabel, pasteItems, rotatePart } from './core/edit';
+import { parseProject, resolveLibRefs, safeFileName, serializeProject } from './core/io/project';
+import { autoConnectPart, remapSymbolPins, normalizeForExport, patchPart, cloneItemsFromProject, deleteItems, mirrorPart, newLabel, pasteItems, rotatePart } from './core/edit';
 import { svgStringForSheet, printSheet } from './core/io/export';
 import { useDocument } from './ui/useDocument';
 import { useSimulation } from './ui/useSimulation';
 import { getLang, setLang, t, useLang } from './i18n';
 import { deleteBranch, setWireColor } from './core/wireEdit';
-import { partBBox } from './core/model';
+import { clone, partBBox, uid } from './core/model';
 import { Canvas } from './ui/Canvas';
 import { ClassicMenu } from './ui/ClassicMenu';
 import { buildMenus } from './ui/menuData';
@@ -34,8 +34,14 @@ import { TimingPanel } from './ui/TimingPanel';
 import { StatusBar } from './ui/StatusBar';
 import { ClassicDialog } from './ui/ClassicDialog';
 import { useWithBusy } from './ui/BusyOverlay';
-import { WebDownload } from './ui/WebDownload';
+import { TopBar } from './ui/TopBar';
+import { colorFromName } from './core/parts/colors';
+import { LibrariesDialog } from './ui/LibrariesDialog';
+import { MakePartDialog } from './ui/MakePartDialog';
+import { importLibFile, loadLibraries, newLibrary, parseLibFile, saveLibraries, serializeLib, upsertPart, type PartLibrary } from './core/libraries';
+import { convertIOToPorts, expandAll, expandPart, listPorts, makeSubcircuitDef, updateSubcircuitDef } from './core/parts/subcircuit';
 import { PartInfoDialog } from './ui/PartInfoDialog';
+import { SymbolEditor } from './ui/SymbolEditor';
 import type { Tool, View } from './ui/types';
 import {
   confirmDiscard,
@@ -47,7 +53,10 @@ import {
   loadLwSymbolDb,
   saveBytesAs,
   openManyFiles,
+  openLibFile,
+  loadLwDevices,
   REPO_URL,
+  SITE_URL,
   openRepoUrl,
   isNewerVersion,
   fetchLatestRelease,
@@ -71,8 +80,29 @@ type DialogState =
   | { kind: 'textLabel'; x: number; y: number }
   | { kind: 'attributes' }
   | { kind: 'libraries' }
+  | { kind: 'userLibs' }
+  | { kind: 'makePart'; error?: string }
+  | { kind: 'popUp' }
+  | { kind: 'missingLibs'; refs: { libId: string; name: string }[] }
   | { kind: 'partInfo'; id: string }
+  | { kind: 'symbolEdit'; id: string }
   | null;
+
+/** unique default name for a new port: IN1, IN2… / OUT1, OUT2… */
+function nextPortName(sheet: Sheet, defId: string): string {
+  const base = defId === 'Port In' ? 'IN' : defId === 'Port Out' ? 'OUT' : 'IO';
+  const used = new Set(sheet.parts.map((p) => p.props?.name));
+  let n = 1;
+  while (used.has(`${base}${n}`)) n++;
+  return `${base}${n}`;
+}
+
+/** a document that shows the circuit inside a user-made part (Push Into) */
+interface InnerMeta {
+  parentId: string;
+  defId: string;
+  instanceId: string;
+}
 
 interface Clipboard {
   parts: PartInstance[];
@@ -127,6 +157,46 @@ export default function App() {
   const [fitBox, setFitBox] = useState<BBox | null>(null);
   const [cursor, setCursor] = useState<Point | null>(null);
   const [catalog, setCatalog] = useState<Catalog>(BUILTIN_CATALOG);
+  const [lwDev, setLwDev] = useState<{ name: string; devices: PartDef[] }[]>([]);
+  useEffect(() => {
+    void loadLwDevices().then((d) => {
+      if (!d) return;
+      registerLwDevices(d.libs.flatMap((l) => l.devices));
+      setLwDev(d.libs);
+    });
+  }, []);
+  const [userLibs, setUserLibs] = useState<PartLibrary[]>(() => loadLibraries());
+  useEffect(() => saveLibraries(userLibs), [userLibs]);
+  // user libraries appear in the palette next to the original .clf libraries
+  const catalogAll = useMemo<Catalog>(
+    () => ({
+      ...catalog,
+      libraries: [
+        // parts of the original libraries that carry a circuit use it (Push Into works on them)
+        ...catalog.libraries.map((l) => {
+          const dev = lwDev.find((x) => x.name.toLowerCase() === l.name.toLowerCase());
+          return dev ? { ...l, defs: dev.devices } : l;
+        }),
+        // the inputs and outputs of custom parts live in their own small library
+        {
+          name: 'Ports',
+          path: 'builtin:ports',
+          user: true,
+          defs: ['Port In', 'Port Out', 'Port InOut'].map((id) => BUILTIN_DEFS.find((d) => d.id === id)!),
+          parts: ['Port In', 'Port Out', 'Port InOut'].map((n) => ({ name: n, pins: ['P'] })),
+        },
+        ...userLibs.map((l) => ({
+          name: `★ ${l.name}`,
+          path: l.id,
+          libId: l.id,
+          user: true,
+          defs: l.parts,
+          parts: l.parts.map((p) => ({ name: p.name, pins: p.pins.map((x) => x.name) })),
+        })),
+      ],
+    }),
+    [catalog, userLibs, lwDev],
+  );
   const [selectedLib, setSelectedLib] = useState('Built-in');
   const [filter, setFilter] = useState('');
   const [preview, setPreview] = useState(true);
@@ -163,9 +233,10 @@ export default function App() {
   useLang();
   const sim = useSimulation(sheet, defs);
   const [recent, setRecent] = useState<RecentFile[]>(() => getRecent());
-  const docsRef = useRef<{ id: string; path: string | null; state: DocSnapshot | null }[]>([{ id: 'd0', path: null, state: null }]);
+  const docsRef = useRef<{ id: string; path: string | null; state: DocSnapshot | null; inner?: InnerMeta }[]>([{ id: 'd0', path: null, state: null }]);
   const activeDocRef = useRef('d0');
   const docSeq = useRef(0);
+  const popUpRef = useRef<(mode?: 'everywhere' | 'detach' | 'discard') => void>(() => {});
   const [docsTick, setDocsTick] = useState(0);
   const docNames = docsRef.current.map((d) => ({ id: d.id, name: d.id === activeDocRef.current ? project.name : d.state?.present.name ?? 'Circuit.cct' }));
   const docNamesKey = docNames.map((d) => `${d.id}:${d.name}`).join('|');
@@ -396,6 +467,7 @@ export default function App() {
       if (!pending || editBlocked()) return;
       const def = pending.def;
       const partId = `part_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      let wired = 0;
       doc.update((d) => {
         const s = d.sheets[Math.min(sheetIdx, d.sheets.length - 1)];
         if (!s) return;
@@ -410,13 +482,15 @@ export default function App() {
           rotation: pendingRot,
           mirror: pendingMirror,
           ref: nextRef(s, refPrefix(def)),
-          props: { ...(def.defaults ?? {}) },
+          props: { ...(def.defaults ?? {}), ...(def.behavior.kind === 'port' ? { name: nextPortName(s, def.id) } : {}), ...(['led', 'sevenseg'].includes(def.behavior.kind) && colorFromName(pending.part.name) ? { color: colorFromName(pending.part.name)! } : {}) },
         });
+        // placed next to other parts: join the free pins with short wires
+        wired = autoConnectPart(s, new Map(defs).set(def.id, def), partId);
       });
       setSelection(new Set([partId]));
       setPending(null);
       setTool('select');
-      setStatusMsg(`${pending.part.name} placed`);
+      setStatusMsg(wired ? `${pending.part.name} placed and connected (${wired})` : `${pending.part.name} placed`);
       if (def.behavior.kind === 'unknown') notify(`${pending.part.name}: symbol placed, no simulation model yet`, true);
     },
     [pending, doc, sheetIdx, pendingRot, pendingMirror, notify, editBlocked],
@@ -444,7 +518,7 @@ export default function App() {
       const kind = def.behavior.kind;
       if (!['switch', 'pushbutton', 'keyboard'].includes(kind)) return;
       const out = def.pins.find((p) => p.dir === 'out')?.name ?? def.pins[0]?.name ?? 'OUT';
-      let value = 0;
+      let value: number;
       if (kind === 'pushbutton') value = down ? 1 : 0;
       else if (kind === 'keyboard' && keyValue !== undefined) value = keyValue & 0xf;
       else if (kind === 'keyboard') {
@@ -532,6 +606,10 @@ export default function App() {
   );
 
   const closeDoc = useCallback(async () => {
+    if (docsRef.current.find((d) => d.id === activeDocRef.current)?.inner) {
+      popUpRef.current();
+      return;
+    }
     if (doc.dirty && !(await confirmDiscard(t('Discard unsaved changes?')))) return;
     const list = docsRef.current;
     const idx = list.findIndex((d) => d.id === activeDocRef.current);
@@ -565,14 +643,16 @@ export default function App() {
         if (announce) setDialog({ kind: 'message', title: 'Import LogicCraft', lines: [`${f.name}: ${r.stats.parts} parts, ${r.stats.wires} wires, ${r.stats.skippedParts} skipped.`, ...r.warnings] });
         else if (r.warnings.length) notify(`${f.name}: ${r.warnings.length} warning(s)`);
       } else {
-        const p = parseProject(new TextDecoder('utf-8').decode(f.bytes));
+        const r0 = resolveLibRefs(parseProject(new TextDecoder('utf-8').decode(f.bytes)), userLibs);
+        const p = r0.project;
         showProject(p, f.path ?? null);
+        if (r0.missing.length) setDialog({ kind: 'missingLibs', refs: r0.missing });
         notify(`Opened ${f.name}`);
       }
       if (f.path) setRecent(addRecent(f.path));
       else if (!isTauri) void addRecentWeb(f.name, f.bytes).then(setRecent);
     },
-    [showProject, notify],
+    [showProject, notify, userLibs],
   );
 
   const importFile = useCallback(async () => {
@@ -619,7 +699,7 @@ export default function App() {
   const saveAs = useCallback(async () => {
     try {
       const name = safeFileName(project.name, '.lcraft');
-      const text = serializeProject(project);
+      const text = serializeProject(project, userLibs);
       const path = await saveTextAs(name, text);
       if (path) {
         if (!isTauri) void addRecentWeb(path, new TextEncoder().encode(text)).then(setRecent);
@@ -636,7 +716,7 @@ export default function App() {
     if (isTauri && projectPath && /\.(lcraft|lwlab)$/i.test(projectPath)) {
       try {
         const { invoke } = await import('@tauri-apps/api/core');
-        await invoke('write_text_file', { path: projectPath, contents: serializeProject(project) });
+        await invoke('write_text_file', { path: projectPath, contents: serializeProject(project, userLibs) });
         doc.markSaved();
         notify(`Saved ${projectPath.split(/[\\/]/).pop()}`);
       } catch (e) {
@@ -680,7 +760,13 @@ export default function App() {
   const exportCctFile = useCallback(async () => {
     try {
       const db = await loadLwSymbolDb();
-      const r = exportCct(project, { ...sheet, ...normalizeForExport(sheet, defs) }, db);
+      // user-made parts are written as the circuits inside them (the original LogicWorks does not know them)
+      const work = clone(project);
+      const wsheet = work.sheets[Math.min(sheetIdx, work.sheets.length - 1)];
+      const expandWarnings = expandAll(work, wsheet);
+      const wdefs = new Map([...BUILTIN_DEFS, ...work.customDefs].map((d) => [d.id, d] as [string, PartDef]));
+      const r = exportCct(work, { ...wsheet, ...normalizeForExport(wsheet, wdefs) }, db);
+      r.warnings.push(...expandWarnings);
       const path = await saveBytesAs(safeFileName(project.name, '.cct'), r.bytes);
       if (!path) return;
       const lines = [`${path.split(/[\\/]/).pop()}: ${r.stats.parts} parts, ${r.stats.nets} nets.`, ...r.warnings];
@@ -691,12 +777,318 @@ export default function App() {
     }
   }, [project, sheet, notify]);
 
+  /** open the circuit inside a user-made part in its own tab (Push Into) */
+  const pushInto = useCallback(
+    (partId?: string) => {
+      const part = sheet.parts.find((p) => p.id === (partId ?? [...selection][0]));
+      const def = part ? defs.get(part.defId) : undefined;
+      if (!part || !def?.inner) {
+        notify('Select a user-made part first', true);
+        return;
+      }
+      stashCurrent();
+      const proj = createEmptyProject(`${def.name} (inside)`);
+      proj.sheets[0] = { ...clone(def.inner.sheet), name: `${def.name} (inside)` };
+      proj.customDefs = clone(def.inner.defs);
+      const id = `d${++docSeq.current}`;
+      docsRef.current.push({ id, path: null, state: null, inner: { parentId: activeDocRef.current, defId: def.id, instanceId: part.id } });
+      activeDocRef.current = id;
+      doc.reset(proj);
+      setSheetIdx(0);
+      setSelection(new Set());
+      setProjectPath(null);
+      projectPathRef.current = null;
+      setPending(null);
+      const box = contentBounds(proj);
+      if (box) {
+        setFitBox({ x1: box.x1 - 200, y1: box.y1 - 200, x2: box.x2 + 200, y2: box.y2 + 200 });
+        setFitRequest((n) => n + 1);
+      } else fitPage();
+      setDocsTick((n) => n + 1);
+    },
+    [sheet, defs, selection, notify, stashCurrent, doc, fitPage],
+  );
+
+  /** leave the inner view; `mode` decides what happens to the edits */
+  const popUp = useCallback(
+    (mode?: 'everywhere' | 'detach' | 'discard') => {
+      const list = docsRef.current;
+      const entry = list.find((d) => d.id === activeDocRef.current);
+      const meta = entry?.inner;
+      if (!entry || !meta) return;
+      if (!mode) {
+        if (doc.dirty) {
+          setDialog({ kind: 'popUp' });
+          return;
+        }
+        mode = 'discard';
+      }
+      const parent = list.find((d) => d.id === meta.parentId);
+      if (mode !== 'discard') {
+        const innerDefs = new Map([...BUILTIN_DEFS, ...project.customDefs].map((d) => [d.id, d] as [string, PartDef]));
+        const oldDef = parent?.state?.present.customDefs.find((d) => d.id === meta.defId) ?? userLibs.flatMap((l) => l.parts).find((d) => d.id === meta.defId);
+        if (!oldDef) {
+          notify('The part is no longer in the parent document', true);
+          mode = 'discard';
+        } else {
+          const nd = updateSubcircuitDef(oldDef, sheet, innerDefs);
+          if (typeof nd === 'string') {
+            notify(nd, true);
+            return; // stay inside and fix the ports
+          }
+          if (mode === 'everywhere') {
+            for (const e of list) {
+              if (e.state && e.state.present.customDefs.some((d) => d.id === nd.id)) {
+                e.state = { ...e.state, dirty: true, present: { ...e.state.present, customDefs: e.state.present.customDefs.map((d) => (d.id === nd.id ? nd : d)) } };
+              }
+            }
+            setUserLibs((libs) => libs.map((l) => (l.parts.some((p) => p.id === nd.id) ? upsertPart(l, nd) : l)));
+          } else if (parent?.state) {
+            const copy = { ...nd, id: `part:${uid('def')}`, name: `${oldDef.name} (copy)`, libId: undefined };
+            const pr = clone(parent.state.present);
+            pr.customDefs.push(copy);
+            for (const sh of pr.sheets) for (const p of sh.parts) if (p.id === meta.instanceId) p.defId = copy.id;
+            parent.state = { ...parent.state, dirty: true, present: pr };
+          }
+        }
+      }
+      list.splice(list.indexOf(entry), 1);
+      if (parent?.state) {
+        activeDocRef.current = parent.id;
+        doc.load(parent.state);
+        setProjectPath(parent.path);
+        projectPathRef.current = parent.path;
+      } else {
+        const id = `d${++docSeq.current}`;
+        list.push({ id, path: null, state: null });
+        activeDocRef.current = id;
+        doc.reset(createEmptyProject('Circuit.cct'));
+        setProjectPath(null);
+        projectPathRef.current = null;
+      }
+      setSheetIdx(0);
+      setSelection(new Set());
+      setPending(null);
+      setDialog(null);
+      setDocsTick((n) => n + 1);
+      if (mode === 'everywhere') notify('Part updated everywhere');
+    },
+    [doc, project, sheet, userLibs, notify],
+  );
+  popUpRef.current = popUp;
+
+  /** replace the selected user-made part by the circuit inside it */
+  const expandSelected = useCallback(
+    (partId?: string) => {
+      const id = partId ?? [...selection][0];
+      const part = sheet.parts.find((p) => p.id === id);
+      const def = part ? defs.get(part.defId) : undefined;
+      if (!part || !def?.inner) {
+        notify('Select a user-made part first', true);
+        return;
+      }
+      if (editBlocked()) return;
+      let created: string[] = [];
+      let err = '';
+      updateProject((d) => {
+        const sh = d.sheets[Math.min(sheetIdx, d.sheets.length - 1)];
+        const r = expandPart(d, sh, defs, id);
+        if (typeof r === 'string') err = r;
+        else created = r;
+      });
+      if (err) {
+        notify(err, true);
+        return;
+      }
+      const warn = created.find((c) => c.startsWith('warn:'));
+      setSelection(new Set(created.filter((c) => !c.startsWith('warn:') && !c.startsWith('note:'))));
+      const below = created.includes('note:below');
+      notify(
+        warn
+          ? `Expanded, but the ports ${warn.slice(5)} could not be joined cleanly: check the wires`
+          : below
+            ? `“${def.name}” expanded below the drawing (there was no room in place); the new items are selected, move them where you like`
+            : `“${def.name}” expanded into its circuit`,
+        !!warn,
+      );
+    },
+    [selection, sheet, defs, sheetIdx, updateProject, notify, editBlocked],
+  );
+
+  /** make the selected part an independent copy of its definition (no longer tied to the library master) */
+  const detachSelected = useCallback(() => {
+    const id = [...selection][0];
+    const part = sheet.parts.find((p) => p.id === id);
+    const def = part ? defs.get(part.defId) : undefined;
+    if (!part || !def?.inner) {
+      notify('Select a user-made part first', true);
+      return;
+    }
+    if (editBlocked()) return;
+    const copy = { ...clone(def), id: `part:${uid('def')}`, name: `${def.name} (copy)`, libId: undefined };
+    updateProject((d) => {
+      d.customDefs.push(copy);
+      for (const sh of d.sheets) for (const p of sh.parts) if (p.id === id) p.defId = copy.id;
+    });
+    notify(`Detached: “${copy.name}” is now independent of the library`);
+  }, [selection, sheet, defs, updateProject, notify, editBlocked]);
+
+  /** open the symbol editor for the selected part */
+  const editSymbol = useCallback(() => {
+    const id = [...selection][0];
+    const part = sheet.parts.find((p) => p.id === id);
+    if (!part || !defs.get(part.defId)) {
+      notify('Select a part first', true);
+      return;
+    }
+    if (editBlocked()) return;
+    setDialog({ kind: 'symbolEdit', id });
+  }, [selection, sheet, defs, notify, editBlocked]);
+
+  /**
+   * Store an edited symbol. A user-made part is changed everywhere (and in its library); a standard part is
+   * copied into the project as a new user part and only the chosen instance uses the copy.
+   */
+  const saveSymbol = useCallback(
+    (partId: string, nd: PartDef) => {
+      const part = sheet.parts.find((p) => p.id === partId);
+      const old = part ? defs.get(part.defId) : undefined;
+      if (!part || !old) return;
+      const own = project.customDefs.some((d) => d.id === old.id);
+      if (own) {
+        const next = { ...nd, id: old.id, libId: old.libId };
+        updateProject((d) => {
+          d.customDefs = d.customDefs.map((c) => (c.id === old.id ? next : c));
+          for (const sh of d.sheets) remapSymbolPins(sh, new Set(sh.parts.filter((p) => p.defId === old.id).map((p) => p.id)), old, next);
+        });
+        if (old.libId) setUserLibs((ls) => ls.map((l) => (l.id === old.libId ? { ...l, parts: l.parts.map((q) => (q.id === old.id ? next : q)) } : l)));
+        notify(`Symbol of “${next.name}” saved`);
+      } else {
+        const copy: PartDef = { ...nd, id: `part:${uid('def')}`, source: old.source, libId: undefined, category: 'Мои детали' };
+        updateProject((d) => {
+          d.customDefs.push(copy);
+          for (const sh of d.sheets) {
+            for (const p of sh.parts) if (p.id === partId) p.defId = copy.id;
+            remapSymbolPins(sh, new Set([partId]), old, copy);
+          }
+        });
+        notify(`“${copy.name}” is now your own part with the edited symbol`);
+      }
+    },
+    [sheet, defs, project, updateProject, notify],
+  );
+
+  /** open a part of a library: it is put on a scratch sheet and entered, so edits go back to the library */
+  const openLibPartInside = useCallback(
+    (lib: PartLibrary, def: PartDef) => {
+      stashCurrent();
+      const scratch = createEmptyProject(`${lib.name}`);
+      scratch.customDefs = [clone(def)];
+      const inst = { id: `part_${Date.now().toString(36)}`, defId: def.id, x: 0, y: 0, rotation: 0 as const, mirror: false, ref: def.prefix + '1', props: {} };
+      scratch.sheets[0].parts.push(inst);
+      const sid = `d${++docSeq.current}`;
+      docsRef.current.push({ id: sid, path: null, state: null });
+      activeDocRef.current = sid;
+      doc.reset(scratch);
+      setDialog(null);
+      setDocsTick((n) => n + 1);
+      // enter the part right away
+      const inner = clone(def.inner ?? { sheet: createEmptyProject('x').sheets[0], defs: [] });
+      stashCurrent();
+      const proj = createEmptyProject(`${def.name} (inside)`);
+      proj.sheets[0] = { ...inner.sheet, name: `${def.name} (inside)` };
+      proj.customDefs = inner.defs;
+      const id = `d${++docSeq.current}`;
+      docsRef.current.push({ id, path: null, state: null, inner: { parentId: sid, defId: def.id, instanceId: inst.id } });
+      activeDocRef.current = id;
+      doc.reset(proj);
+      setSheetIdx(0);
+      setSelection(new Set());
+      setProjectPath(null);
+      projectPathRef.current = null;
+      const box = contentBounds(proj);
+      if (box) {
+        setFitBox({ x1: box.x1 - 200, y1: box.y1 - 200, x2: box.x2 + 200, y2: box.y2 + 200 });
+        setFitRequest((n) => n + 1);
+      } else fitPage();
+      setDocsTick((n) => n + 1);
+    },
+    [stashCurrent, doc, fitPage],
+  );
+
+  /** create a part from the circuit on the current sheet and save it into a library */
+  const createPart = useCallback(
+    (o: { name: string; description: string; libId: string | null; newLibName: string }) => {
+      const sh = sheet;
+      let lib = o.libId ? userLibs.find((l) => l.id === o.libId) : undefined;
+      if (!lib) lib = newLibrary(o.newLibName || 'My library');
+      let name = o.name;
+      let n = 2;
+      while (lib.parts.some((p) => p.name === name)) name = `${o.name} ${n++}`;
+      const made = makeSubcircuitDef(sh, defs, { name, description: o.description || undefined, libId: lib.id });
+      if (typeof made === 'string') {
+        setDialog({ kind: 'makePart', error: made });
+        return;
+      }
+      const updated = upsertPart(lib, made);
+      setUserLibs((libs) => (libs.some((l) => l.id === updated.id) ? libs.map((l) => (l.id === updated.id ? updated : l)) : [...libs, updated]));
+      setSelectedLib(`★ ${updated.name}`);
+      setShowLibrary(true);
+      setDialog(null);
+      notify(`Part “${name}” saved to library “${updated.name}”`);
+    },
+    [sheet, defs, userLibs, notify],
+  );
+
+  const importLib = useCallback(async () => {
+    try {
+      const f = await openLibFile();
+      if (!f) return;
+      const r = importLibFile(parseLibFile(f.text), userLibs);
+      setUserLibs(r.registry);
+      const lines = [
+        ...(r.report.added.length ? [`${t('Added')}: ${r.report.added.join(', ')}`] : []),
+        ...(r.report.skipped.length ? [`${t('Already installed (same content)')}: ${r.report.skipped.join(', ')}`] : []),
+        ...(r.report.versioned.length ? [`${t('Added as a separate version (different content)')}: ${r.report.versioned.join(', ')}`] : []),
+      ];
+      notify(`${f.name}: ${lines.join('; ') || 'nothing to import'}`);
+      // parts of the open project that were waiting for a library get their circuits
+      const resolved = resolveLibRefs(project, r.registry);
+      if (resolved.project !== project) {
+        doc.update((d) => void (d.customDefs = resolved.project.customDefs), false);
+        setDialog((dlg) => (dlg?.kind === 'missingLibs' ? (resolved.missing.length ? { kind: 'missingLibs', refs: resolved.missing } : null) : dlg));
+      }
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'Import failed', true);
+    }
+  }, [userLibs, notify, project, doc]);
+
+  const exportLib = useCallback(
+    async (lib: PartLibrary) => {
+      try {
+        const path = await saveTextAs(safeFileName(lib.name, '.lclib'), serializeLib(lib, userLibs));
+        if (path) notify(`Saved ${path.split(/[\\/]/).pop()}`);
+      } catch (e) {
+        notify(e instanceof Error ? e.message : 'Save failed', true);
+      }
+    },
+    [userLibs, notify],
+  );
+
   const handleAction = useCallback(
     (id: string) => {
       switch (id) {
         case 'file.new': void newProject(); break;
         case 'file.open': void openFile(); break;
         case 'file.importCct': void importFile(); break;
+        case 'lib.manage': setDialog({ kind: 'userLibs' }); break;
+        case 'file.embedLibs': updateProject((d) => void (d.settings.embedLibs = d.settings.embedLibs === false)); break;
+        case 'lib.make': setDialog({ kind: 'makePart' }); break;
+        case 'lib.pushInto': pushInto(); break;
+        case 'lib.popUp': popUp(); break;
+        case 'lib.expand': expandSelected(); break;
+        case 'lib.detach': detachSelected(); break;
+        case 'lib.symbol': editSymbol(); break;
         case 'file.close': void closeDoc(); break;
         case 'file.save': void save(); break;
         case 'file.saveAs': void saveAs(); break;
@@ -765,7 +1157,6 @@ export default function App() {
         case 'sim.clearUnknowns': sim.clearUnknowns(); notify('Unknown values cleared where possible'); break;
         case 'edit.point': setTool('select'); break;
         case 'view.toolbar': break;
-        case 'view.statusbar': break;
         case 'view.library': case 'window.library': setShowLibrary((v) => !v); break;
         case 'view.browser': setDialog({ kind: 'libraries' }); break;
         case 'view.normal': setView((v) => ({ ...v, zoom: 0.35 })); break;
@@ -792,6 +1183,9 @@ export default function App() {
         case 'window.cascade': case 'window.tile': notify('Window arrangement is not needed for a single document.'); break;
         case 'window.timing': setTimingOpen((v) => !v); break;
         case 'help.about': setDialog({ kind: 'about' }); break;
+        case 'help.website': void openRepoUrl(SITE_URL); break;
+        case 'help.github': void openRepoUrl(REPO_URL); break;
+        case 'help.issues': void openRepoUrl(`${REPO_URL}/issues/new`); break;
         case 'help.shortcuts': setDialog({ kind: 'shortcuts' }); break;
         case 'help.libraries': setDialog({ kind: 'libraries' }); break;
         case 'sim.mode': setStatusMsg('Simulation tools'); break;
@@ -816,7 +1210,7 @@ export default function App() {
           } else notify(`Not implemented: ${id}`);
       }
     },
-    [newProject, openFile, importFile, save, saveAs, exportSvg, exportPng, exportCctFile, notify, doc, project, sheet, defs, copySelection, deleteSelection, pasteClipboard, duplicateSelection, selectAll, fitContent, updateProject, sim, closeDoc, openRecent, switchDoc, recent, withBusy, exportSvg, exportPng, exportCctFile],
+    [newProject, openFile, importFile, save, saveAs, exportSvg, exportPng, exportCctFile, notify, doc, project, sheet, defs, copySelection, deleteSelection, pasteClipboard, duplicateSelection, selectAll, fitContent, updateProject, sim, closeDoc, openRecent, switchDoc, recent, withBusy, exportSvg, exportPng, exportCctFile, pushInto, popUp, expandSelected, detachSelected, editSymbol],
   );
 
   const onTool = useCallback((t: Tool) => {
@@ -843,7 +1237,7 @@ export default function App() {
         if (key === 'n') { e.preventDefault(); void newProject(); }
         else if (key === 'o') { e.preventDefault(); void openFile(); }
         else if (key === 's') { e.preventDefault(); void save(); }
-        else if (key === 'z') { e.preventDefault(); if (!editBlocked()) { e.shiftKey ? doc.redo() : doc.undo(); } }
+        else if (key === 'z') { e.preventDefault(); if (!editBlocked()) { if (e.shiftKey) doc.redo(); else doc.undo(); } }
         else if (key === 'c') { e.preventDefault(); copySelection(); }
         else if (key === 'v') { e.preventDefault(); pasteClipboard(); }
         else if (key === 'x') { e.preventDefault(); copySelection(); deleteSelection(); }
@@ -873,12 +1267,16 @@ export default function App() {
   const selectedPart = sheet.parts.find((p) => selection.size === 1 && selection.has(p.id));
   const selectedDef = selectedPart ? defs.get(selectedPart.defId) : undefined;
 
-  const menuDisabled: string[] = [];
+  const inInner = !!docsRef.current.find((d) => d.id === activeDocRef.current)?.inner;
+  const menuDisabled: string[] = [
+    ...(selectedDef?.inner ? [] : ['lib.pushInto', 'lib.expand', 'lib.detach']),
+    ...(inInner ? [] : ['lib.popUp']),
+  ];
   const menuStates = { canUndo: doc.past.length > 0, canRedo: doc.future.length > 0 };
 
   return (
     <div className="app">
-      <ClassicMenu right={isTauri ? undefined : <WebDownload />} menus={menus} onAction={handleAction} onItemContext={(id) => { const r = recent[Number(id.slice('file.recent.'.length))]; if (r) setRecent(removeRecent(r.path)); }} canUndo={menuStates.canUndo} canRedo={menuStates.canRedo} disabledIds={new Set([...(sim.status === 'running' ? ['sim.step'] : []), ...menuDisabled])} checks={{ 'options.lang.en': getLang() === 'en', 'options.lang.ru': getLang() === 'ru', 'options.grid': project.settings.showGrid, 'options.pinNames': project.settings.showPinNames, 'options.levelColors': levelColors, 'view.drawToolbar': showDrawBar, 'view.simToolbar': showSimBar, 'view.statusbar': showStatus, 'window.timing': timingOpen, 'window.library': showLibrary, 'sim.runStop': sim.status === 'running', 'sim.addAuto': autoAdd, [`window.doc.${activeDocRef.current}`]: true }} />
+      <ClassicMenu right={<TopBar />} menus={menus} onAction={handleAction} onItemContext={(id) => { const r = recent[Number(id.slice('file.recent.'.length))]; if (r) setRecent(removeRecent(r.path)); }} canUndo={menuStates.canUndo} canRedo={menuStates.canRedo} disabledIds={new Set([...(sim.status === 'running' ? ['sim.step'] : []), ...menuDisabled])} checks={{ 'options.lang.en': getLang() === 'en', 'options.lang.ru': getLang() === 'ru', 'options.grid': project.settings.showGrid, 'file.embedLibs': project.settings.embedLibs !== false, 'options.pinNames': project.settings.showPinNames, 'options.levelColors': levelColors, 'view.drawToolbar': showDrawBar, 'view.simToolbar': showSimBar, 'view.statusbar': showStatus, 'window.timing': timingOpen, 'window.library': showLibrary, 'sim.runStop': sim.status === 'running', 'sim.addAuto': autoAdd, [`window.doc.${activeDocRef.current}`]: true }} />
       <Toolbars tool={tool} onTool={onTool} onAction={handleAction} timeNs={sim.time} running={sim.status === 'running'} paused={sim.status === 'paused'} speed={sim.speed} onSpeed={sim.setSpeed} autoAdd={autoAdd} showDraw={showDrawBar} showSim={showSimBar} />
       <div className="main">
         <div className="workspace-col">
@@ -919,6 +1317,8 @@ export default function App() {
                 addSignal(netId);
               }}
               onWirePicked={(id, p, segment) => { lastWirePick.current = segment ? { id, p } : null; }}
+              onPushInto={pushInto}
+              onExpand={expandSelected}
               onDeleteBranch={deleteBranchAt}
               onSetWireColor={setColorOnWires}
               onRenameWire={(id) => setDialog({ kind: 'renameWire', id, value: sheet.wires.find((w) => w.id === id)?.netName ?? '' })}
@@ -955,7 +1355,7 @@ export default function App() {
             onToggle={() => setTimingOpen((v) => !v)}
             traces={sim.traces}
             selected={signalIds}
-            onToggleSignal={(id) => setSignalIds((prev) => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; })}
+            onToggleSignal={(id) => setSignalIds((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
             onSelectSignals={(ids) => setSignalIds(new Set(ids))}
             time={sim.time}
             status={sim.status}
@@ -965,7 +1365,11 @@ export default function App() {
         {showLibrary && (
           <LibraryPanel
             project={project}
-            catalog={catalog}
+            extras={[
+              { label: `＋ ${t('Import library…')}`, onClick: () => void importLib() },
+              { label: `⚙ ${t('Libraries…')}`, onClick: () => setDialog({ kind: 'userLibs' }) },
+            ]}
+            catalog={catalogAll}
             selectedLib={selectedLib}
             setSelectedLib={setSelectedLib}
             filter={filter}
@@ -980,6 +1384,67 @@ export default function App() {
       </div>
       {showStatus && <StatusBar message={statusMsg} cursor={cursor} zoom={view.zoom} time={sim.time} status={sim.status} sheetName={sheet.name} unstable={sim.unstable} />}
 
+      {dialog?.kind === 'popUp' && (
+        <ClassicDialog
+          title={t('Leave the part')}
+          width={480}
+          onClose={() => setDialog(null)}
+          buttons={
+            <>
+              <button className="win-btn" onClick={() => setDialog(null)}>{t('Cancel')}</button>
+              <button className="win-btn" onClick={() => popUp('discard')}>{t('Discard changes')}</button>
+              <button className="win-btn" onClick={() => popUp('detach')}>{t('Copy for this instance')}</button>
+              <button className="win-btn default" onClick={() => popUp('everywhere')}>{t('Update everywhere')}</button>
+            </>
+          }
+        >
+          <p>{t('The circuit inside the part was changed.')}</p>
+          <p>{t('Update the part everywhere (all copies and the library), or keep the change only for this instance as a separate copy?')}</p>
+        </ClassicDialog>
+      )}
+      {dialog?.kind === 'missingLibs' && (
+        <ClassicDialog
+          title={t('Libraries needed')}
+          width={480}
+          onClose={() => setDialog(null)}
+          buttons={
+            <>
+              <button className="win-btn" onClick={() => setDialog(null)}>{t('Open anyway')}</button>
+              <button className="win-btn default" onClick={() => void importLib()}>{t('Import library…')}</button>
+            </>
+          }
+        >
+          <p>{t('This project uses libraries that are not installed. Add them first (File with the .lclib extension), otherwise the parts from them are drawn but do nothing:')}</p>
+          <ul>{dialog.refs.map((r) => <li key={r.libId}><b>{r.name}</b></li>)}</ul>
+        </ClassicDialog>
+      )}
+      {dialog?.kind === 'userLibs' && (
+        <LibrariesDialog
+          libs={userLibs}
+          onChange={setUserLibs}
+          onImport={() => void importLib()}
+          onExport={(l) => void exportLib(l)}
+          onOpenInside={(lib, d) => openLibPartInside(lib, d)}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'makePart' && (
+        <MakePartDialog
+          ports={listPorts(sheet, defs)}
+          libs={userLibs}
+          error={dialog.error}
+          ioCount={sheet.parts.filter((p) => ['switch', 'pushbutton', 'clock', 'probe', 'led'].includes(defs.get(p.defId)?.behavior.kind ?? '')).length}
+          onConvert={() => {
+            let n = 0;
+            updateProject((d) => {
+              n = convertIOToPorts(d.sheets[Math.min(sheetIdx, d.sheets.length - 1)], defs);
+            });
+            notify(`${n} ports created`);
+          }}
+          onCreate={createPart}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {dialog?.kind === 'about' && (
         <ClassicDialog title={t("About LogicCraft")} onClose={() => setDialog(null)} buttons={<button className="win-btn default" onClick={() => setDialog(null)}>{t('OK')}</button>}>
           <p><b>LogicCraft</b> — native schematic editor and simulator.</p>
@@ -1059,8 +1524,16 @@ export default function App() {
           def={selectedDef}
           onClose={() => setDialog(null)}
           onApply={(patch) => updateSheet((d) => patchPart(d, defs, selectedPart.id, patch))}
+          onPushInto={() => pushInto(selectedPart.id)}
+          onExpand={() => expandSelected(selectedPart.id)}
+          onEditSymbol={() => { setDialog(null); editSymbol(); }}
         />
       )}
+      {dialog?.kind === 'symbolEdit' && (() => {
+        const sp = sheet.parts.find((p) => p.id === dialog.id);
+        const sd = sp ? defs.get(sp.defId) : undefined;
+        return sp && sd ? <SymbolEditor def={sd} onClose={() => setDialog(null)} onSave={(nd) => { saveSymbol(sp.id, nd); setDialog(null); }} /> : null;
+      })()}
       {toast && <div className={`toast ${toast.error ? 'error' : ''}`}>{toast.text}</div>}
     </div>
   );

@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import type { LwSymbolDb } from './core/io/lwSymbols';
+import type { PartDef } from './core/model';
 import { ask, open as openDialog, save as saveDialog } from '@tauri-apps/plugin-dialog';
 
 export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -12,6 +13,10 @@ export interface CatalogLibrary {
   name: string;
   path: string;
   parts: CatalogPart[];
+  /** user libraries carry their real definitions (user-made parts with a circuit inside) */
+  defs?: PartDef[];
+  user?: boolean;
+  libId?: string;
 }
 export interface Catalog {
   dir: string | null;
@@ -299,6 +304,7 @@ export function removeRecent(path: string): RecentFile[] {
 }
 
 export const REPO_URL = 'https://github.com/senya-2011/LogicCraft';
+export const SITE_URL = 'https://senya-2011.github.io/LogicCraft/';
 
 export async function openRepoUrl(url: string): Promise<void> {
   if (isTauri) await invoke('open_url', { url });
@@ -338,6 +344,22 @@ export interface ReleaseAsset {
 
 /** Published assets of the latest GitHub release (empty when offline). */
 export async function fetchLatestAssets(): Promise<{ tag: string; page: string; assets: ReleaseAsset[] } | null> {
+  // preview of the "update available" notice: open the site with ?fakeLatest=v9.9.9
+  const fake = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('fakeLatest') : null;
+  if (fake && /^v?\d+\.\d+\.\d+$/.test(fake)) {
+    const v = fake.replace(/^v/, '');
+    return {
+      tag: `v${v}`,
+      page: `${REPO_URL}/releases/latest`,
+      assets: [
+        { name: `LogicCraft-${v}-darwin-aarch64.dmg`, url: `${REPO_URL}/releases/latest` },
+        { name: `LogicCraft-${v}-darwin-x64.dmg`, url: `${REPO_URL}/releases/latest` },
+        { name: `LogicCraft-${v}-windows-x64-setup.exe`, url: `${REPO_URL}/releases/latest` },
+        { name: `LogicCraft-${v}-linux-amd64.AppImage`, url: `${REPO_URL}/releases/latest` },
+        { name: `LogicCraft-${v}-linux-amd64.deb`, url: `${REPO_URL}/releases/latest` },
+      ],
+    };
+  }
   try {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 6000);
@@ -350,6 +372,37 @@ export async function fetchLatestAssets(): Promise<{ tag: string; page: string; 
       .filter((a: { name?: unknown; browser_download_url?: unknown }) => typeof a.name === 'string' && typeof a.browser_download_url === 'string')
       .map((a: { name: string; browser_download_url: string }) => ({ name: a.name, url: a.browser_download_url }));
     return { tag: j.tag_name, page: typeof j.html_url === 'string' ? j.html_url : `${REPO_URL}/releases`, assets };
+  } catch {
+    return null;
+  }
+}
+
+
+/** pick a `.lclib` file: returns its text and name (null when cancelled) */
+export async function openLibFile(): Promise<{ name: string; text: string } | null> {
+  if (isTauri) {
+    const selected = await openDialog({ multiple: false, directory: false, filters: [{ name: 'LogicCraft library', extensions: ['lclib'] }] });
+    if (!selected || Array.isArray(selected)) return null;
+    const bytes = await invoke<number[]>('read_binary_file', { path: selected });
+    return { name: selected.split(/[\\/]/).pop() ?? 'library.lclib', text: new TextDecoder('utf-8').decode(new Uint8Array(bytes)) };
+  }
+  const f = await fileFromInput('.lclib,.json');
+  if (!f) return null;
+  return { name: f.name, text: await f.text() };
+}
+
+
+export interface LwDevices {
+  libs: { name: string; devices: PartDef[] }[];
+  unsupported: { lib: string; name: string; reason: string }[];
+}
+
+/** parts with a circuit inside, read from the original libraries at build time (tools/build-lw-devices.ts) */
+export async function loadLwDevices(): Promise<LwDevices | null> {
+  try {
+    const res = await fetch(`${import.meta.env.BASE_URL}lwdevices.json`);
+    if (!res.ok) return null;
+    return (await res.json()) as LwDevices;
   } catch {
     return null;
   }

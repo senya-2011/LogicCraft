@@ -4,7 +4,7 @@
   "name": "Counter",
   "sheets": [
     {
-      "id": "sheet_mx14zjt0_2_ki3rbf",
+      "id": "sheet_mx1yq2lk_2_iuf5el",
       "name": "Circuit.cct",
       "parts": [
         {
@@ -15,7 +15,9 @@
           "rotation": 0,
           "mirror": false,
           "ref": "CNT",
-          "props": {}
+          "props": {
+            "showRef": "1"
+          }
         },
         {
           "id": "clk",
@@ -26,7 +28,8 @@
           "mirror": false,
           "ref": "CLK",
           "props": {
-            "freq": "4"
+            "freq": "4",
+            "showRef": "1"
           }
         },
         {
@@ -38,7 +41,8 @@
           "mirror": false,
           "ref": "EN",
           "props": {
-            "value": "1"
+            "value": "1",
+            "showRef": "1"
           }
         },
         {
@@ -50,7 +54,8 @@
           "mirror": false,
           "ref": "UP",
           "props": {
-            "value": "1"
+            "value": "1",
+            "showRef": "1"
           }
         },
         {
@@ -62,7 +67,8 @@
           "mirror": false,
           "ref": "LD",
           "props": {
-            "value": "1"
+            "value": "1",
+            "showRef": "1"
           }
         },
         {
@@ -74,7 +80,8 @@
           "mirror": false,
           "ref": "CLR",
           "props": {
-            "value": "1"
+            "value": "1",
+            "showRef": "1"
           }
         },
         {
@@ -85,7 +92,9 @@
           "rotation": 0,
           "mirror": false,
           "ref": "HEX",
-          "props": {}
+          "props": {
+            "showRef": "1"
+          }
         }
       ],
       "wires": [
@@ -274,6 +283,6 @@
     "snap": true,
     "showPinNames": true
   },
-  "createdAt": "2026-11-29T01:04:30.468Z",
-  "updatedAt": "2026-11-29T01:04:30.468Z"
+  "createdAt": "2026-11-29T14:56:56.744Z",
+  "updatedAt": "2026-11-29T14:56:56.744Z"
 }

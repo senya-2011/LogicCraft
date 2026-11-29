@@ -11,8 +11,9 @@ import {
 } from '../core/model';
 import { buildNetlist, pointKey, type Netlist } from '../core/connectivity';
 import { bboxContains, bboxIntersects, distToSegment, orthoPath, pathLength, pointOnSegment, samePoint, simplifyPath, snapPoint } from '../core/geometry';
-import { attachedWireVertices, sheetBBox, translateItems } from '../core/edit';
-import { PAGE, worldToLocal } from '../core/model';
+import { attachedWireVertices, patchPart, sheetBBox, translateItems } from '../core/edit';
+import { PAGE, partScale, worldToLocal } from '../core/model';
+import { labelOffset, refLabelBox } from '../core/labels';
 import { PartSymbol, hexKeyAt } from './PartSymbol';
 import type { Bit } from '../core/values';
 import { t } from '../i18n';
@@ -52,6 +53,8 @@ interface CanvasProps {
   levelColors?: boolean;
   onProbe?: (netId: number | null, name: string) => void;
   onWirePicked: (id: string, p: Point, segment: boolean) => void;
+  onPushInto?: (partId: string) => void;
+  onExpand?: (partId: string) => void;
   onDeleteBranch: (id: string, p: Point) => void;
   onSetWireColor: (ids: string[], color: string | undefined, wholeNet: boolean) => void;
   sim: SimDisplay;
@@ -91,7 +94,29 @@ interface WireDrag {
   moved: boolean;
 }
 
+interface LabelDrag {
+  kind: 'label';
+  partId: string;
+  start: Point;
+  dx0: number;
+  dy0: number;
+  snapshot: Project;
+  moved: boolean;
+}
+
+interface ResizeDrag {
+  kind: 'resize';
+  partId: string;
+  origin: Point;
+  d0: number;
+  s0: number;
+  snapshot: Project;
+  moved: boolean;
+}
+
 type Drag =
+  | ResizeDrag
+  | LabelDrag
   | WireDrag
   | { kind: 'pan'; sx: number; sy: number; view: View }
   | { kind: 'marquee'; start: Point; current: Point; additive: boolean }
@@ -151,6 +176,8 @@ export function Canvas(props: CanvasProps) {
     onTextRequest,
     onRenameWire,
     onWirePicked,
+    onPushInto,
+    onExpand,
     onProbe,
     levelColors,
     onDeleteBranch,
@@ -183,11 +210,16 @@ export function Canvas(props: CanvasProps) {
         const wx = (sx - v.x) / v.zoom;
         const wy = (sy - v.y) / v.zoom;
         const z = Math.min(4, Math.max(0.02, v.zoom * Math.exp(-e.deltaY * 0.01)));
-        onViewRef.current({ zoom: z, x: sx - wx * z, y: sy - wy * z });
+        // keep the ref current: trackpad pinch fires many events before React re-renders
+        const nv = { zoom: z, x: sx - wx * z, y: sy - wy * z };
+        viewRef.current = nv;
+        onViewRef.current(nv);
       } else {
         const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
         const dy = e.shiftKey ? 0 : e.deltaY;
-        onViewRef.current({ ...v, x: v.x - dx, y: v.y - dy });
+        const nv = { ...v, x: v.x - dx, y: v.y - dy };
+        viewRef.current = nv;
+        onViewRef.current(nv);
       }
     };
     el.addEventListener('wheel', handler, { passive: false });
@@ -228,6 +260,15 @@ export function Canvas(props: CanvasProps) {
     const r = svg.getBoundingClientRect();
     return { x: (clientX - r.left - view.x) / view.zoom, y: (clientY - r.top - view.y) / view.zoom };
   };
+
+  const selectedForResize = useMemo(() => {
+    if (selection.size !== 1) return null;
+    const part = sheet.parts.find((p) => selection.has(p.id));
+    const def = part ? defs.get(part.defId) : undefined;
+    if (!part || !def) return null;
+    const b = partBBox(part, def);
+    return { part, corner: { x: b.x2 + 14, y: b.y2 + 14 } };
+  }, [selection, sheet.parts, defs]);
 
   const partHits = useMemo(() => {
     return sheet.parts
@@ -324,6 +365,18 @@ export function Canvas(props: CanvasProps) {
     if (id == null) return [w.id];
     const net = netlist.nets.find((n) => n.id === id);
     return net && net.wires.includes(w.id) ? [...net.wires] : [w.id];
+  }
+
+  /** where a pin-to-pin link (circuit of a library part) is drawn */
+  function linkPoint(ref: { part: string; pin: string }): Point | null {
+    const part = sheet.parts.find((p) => p.id === ref.part);
+    const def = part ? defs.get(part.defId) : undefined;
+    const pin = def?.pins.find((q) => q.name === ref.pin);
+    return part && pin ? pinWorld(part, pin) : null;
+  }
+
+  function pointInBox(p: Point, b: { x1: number; y1: number; x2: number; y2: number }): boolean {
+    return p.x >= b.x1 && p.x <= b.x2 && p.y >= b.y1 && p.y <= b.y2;
   }
 
   function itemIdsOf(hit: Hit): string[] {
@@ -454,6 +507,34 @@ export function Canvas(props: CanvasProps) {
       return;
     }
 
+    // corner handle of the selected part: drag to change its size
+    if (tool === 'select' && !wireDraftRef.current && e.button === 0 && selectedForResize) {
+      const c = selectedForResize.corner;
+      if (Math.hypot(world.x - c.x, world.y - c.y) <= 10 / zoom + 8) {
+        const o = { x: selectedForResize.part.x, y: selectedForResize.part.y };
+        const d0 = Math.hypot(c.x - o.x, c.y - o.y);
+        if (d0 > 1) {
+          const d: ResizeDrag = { kind: 'resize', partId: selectedForResize.part.id, origin: o, d0, s0: partScale(selectedForResize.part), snapshot: onBeginDrag(), moved: false };
+          setDrag(d);
+          dragRef.current = d;
+          (e.target as Element).setPointerCapture?.(e.pointerId);
+          return;
+        }
+      }
+    }
+    // drag a part's name label (also onto the part itself)
+    if (tool === 'select' && !wireDraftRef.current && e.button === 0) {
+      for (const { part, def } of partHits) {
+        if (!pointInBox(world, refLabelBox(part, def))) continue;
+        const o = labelOffset(part);
+        onSelection(new Set([part.id]));
+        const d: LabelDrag = { kind: 'label', partId: part.id, start: world, dx0: o.x, dy0: o.y, snapshot: onBeginDrag(), moved: false };
+        setDrag(d);
+        dragRef.current = d;
+        (e.target as Element).setPointerCapture?.(e.pointerId);
+        return;
+      }
+    }
     if (tool === 'wire' || wireDraftRef.current) {
       const pin = pinUnder(world);
       const target = pin ? pin.point : snapToWire(world) ?? snapped;
@@ -550,6 +631,34 @@ export function Canvas(props: CanvasProps) {
       applyMove(world);
       return;
     }
+    if (d?.kind === 'resize') {
+      if (!d.moved && !pastSlop(e)) return;
+      d.moved = true;
+      let k = Math.round(((d.s0 * Math.hypot(world.x - d.origin.x, world.y - d.origin.y)) / d.d0) / 0.05) * 0.05;
+      k = Math.min(6, Math.max(0.2, k));
+      if (Math.abs(k - 1) < 0.04) k = 1;
+      onUpdateSheet((draft) => {
+        const p = draft.parts.find((x) => x.id === d.partId);
+        if (!p) return;
+        const props = { ...p.props };
+        if (k === 1) delete props.scale;
+        else props.scale = String(Math.round(k * 100) / 100);
+        patchPart(draft, defs, d.partId, { props });
+      }, false);
+      return;
+    }
+    if (d?.kind === 'label') {
+      if (!d.moved && !pastSlop(e)) return;
+      d.moved = true;
+      const dx = Math.round(d.dx0 + (world.x - d.start.x));
+      const dy = Math.round(d.dy0 + (world.y - d.start.y));
+      onUpdateSheet((draft) => {
+        const p = draft.parts.find((x) => x.id === d.partId);
+        if (!p) return;
+        p.props = { ...p.props, labelDx: String(dx), labelDy: String(dy) };
+      }, false);
+      return;
+    }
     if (d?.kind === 'wire') {
       if (!d.moved && !pastSlop(e)) return;
       const g = project.settings.snap ? grid : 1;
@@ -611,6 +720,14 @@ export function Canvas(props: CanvasProps) {
     dragRef.current = null;
     if (!d) return;
     if (d.kind === 'pan') return;
+    if (d.kind === 'resize') {
+      if (d.moved) onEndDrag(d.snapshot);
+      return;
+    }
+    if (d.kind === 'label') {
+      if (d.moved) onEndDrag(d.snapshot);
+      return;
+    }
     if (d.kind === 'wire') {
       if (d.moved) onEndDrag(d.snapshot);
       return;
@@ -936,13 +1053,19 @@ export function Canvas(props: CanvasProps) {
                 {selected && <path d={pathD(w.points)} fill="none" stroke="#60a5fa" strokeOpacity={0.55} strokeWidth={8} strokeLinecap="round" strokeLinejoin="round" />}
                 <path d={pathD(w.points)} fill="none" stroke={wireColor(w)} strokeWidth={w.color ? 2.4 : 1.6} strokeLinecap="round" strokeLinejoin="round" />
                 {selected && selection.size === 1 && w.points.map((p, vi) => (
-                  <rect key={vi} x={p.x - 5 / zoom} y={p.y - 5 / zoom} width={10 / zoom} height={10 / zoom} fill="#fff" stroke="#0000c0" strokeWidth={1.2} style={{ cursor: 'move' }} />
+                  <rect key={vi} x={p.x - Math.min(5 / zoom, 20)} y={p.y - Math.min(5 / zoom, 20)} width={Math.min(10 / zoom, 40)} height={Math.min(10 / zoom, 40)} fill="#fff" stroke="#0000c0" strokeWidth={1.2} style={{ cursor: 'move' }} />
                 ))}
               </g>
             );
           })}
+          {sheet.links?.map((l, i) => {
+            const pa = linkPoint(l.a);
+            const pb = linkPoint(l.b);
+            if (!pa || !pb) return null;
+            return <line key={`lk${i}`} x1={pa.x} y1={pa.y} x2={pb.x} y2={pb.y} stroke="#6b7280" strokeWidth={Math.min(1.1 / zoom, 12)} strokeDasharray={`${Math.min(7 / zoom, 60)} ${Math.min(5 / zoom, 40)}`} opacity={0.75} />;
+          })}
           {junctionDots.map((j, i) => (
-            <circle key={i} cx={j.p.x} cy={j.p.y} r={3 / zoom} fill="#b00000" />
+            <circle key={i} cx={j.p.x} cy={j.p.y} r={Math.min(3 / zoom, 14)} fill="#b00000" />
           ))}
           {sheet.wires.map((w) => {
             if (!w.netName || !nameOwner.has(w.id)) return null;
@@ -985,6 +1108,20 @@ export function Canvas(props: CanvasProps) {
             if (!def) return null;
             return <PartSymbol key={part.id} part={part} def={def} pinValues={sim.pinValues} showPinNames={project.settings.showPinNames} selected={selection.has(part.id)} zoom={zoom} />;
           })}
+          {tool === 'select' && selectedForResize && (
+            <rect
+              x={selectedForResize.corner.x - Math.min(6 / zoom, 25)}
+              y={selectedForResize.corner.y - Math.min(6 / zoom, 25)}
+              width={Math.min(12 / zoom, 50)}
+              height={Math.min(12 / zoom, 50)}
+              fill="#fff"
+              stroke="#d97706"
+              strokeWidth={Math.min(1.6 / zoom, 6)}
+              style={{ cursor: 'nwse-resize' }}
+            >
+              <title>{t('Drag to resize')}</title>
+            </rect>
+          )}
           {sheet.labels.map((l) => {
             const selected = selection.has(l.id);
             return (
@@ -1003,14 +1140,14 @@ export function Canvas(props: CanvasProps) {
           })}
 
           {hoverPin && (
-            <circle cx={hoverPin.point.x} cy={hoverPin.point.y} r={4 / zoom} fill="none" stroke="#0000ff" strokeWidth={1.5} />
+            <circle cx={hoverPin.point.x} cy={hoverPin.point.y} r={Math.min(4 / zoom, 20)} fill="none" stroke="#0000ff" strokeWidth={1.5} />
           )}
 
           {draftPath && (
             <g pointerEvents="none">
               <path d={pathD(draftPath)} fill="none" stroke="#000080" strokeWidth={2} strokeDasharray="8 4" strokeLinecap="round" />
               {draftPath.map((p, i) => (
-                <circle key={i} cx={p.x} cy={p.y} r={3 / zoom} fill="#000080" />
+                <circle key={i} cx={p.x} cy={p.y} r={Math.min(3 / zoom, 14)} fill="#000080" />
               ))}
             </g>
           )}
@@ -1072,6 +1209,13 @@ export function Canvas(props: CanvasProps) {
           {menu.hit?.kind === 'part' && (
             <>
               <button onClick={() => { onEditPart(menu.hit!.kind === 'part' ? menu.hit!.part.id : ''); setMenu(null); }}>{t('Properties')}</button>
+              {defs.get(menu.hit.part.defId)?.inner && (
+                <>
+                  <button onClick={() => { onPushInto?.(menu.hit!.kind === 'part' ? menu.hit!.part.id : ''); setMenu(null); }}>{t('Push Into')}</button>
+                  <button onClick={() => { onExpand?.(menu.hit!.kind === 'part' ? menu.hit!.part.id : ''); setMenu(null); }}>{t('Expand into circuit')}</button>
+                  <hr />
+                </>
+              )}
               <button onClick={() => { onRotateSelection(); setMenu(null); }}>{t('Rotate (R)')}</button>
               <button onClick={() => { onMirrorSelection(); setMenu(null); }}>{t('Mirror (M)')}</button>
               <hr />

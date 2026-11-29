@@ -6,6 +6,7 @@
  *   (g<hexlen> "<bytes>)   (j..)  (h..)   strings
  *   (r<hexlen> <bytes>)                   binary blobs
  *   (\x8f<hexlen> "<bytes padded to 32>)  (library files only)
+ *   (\x8b<hexlen>"<nested document>)       (7400DEVS: a whole circuit inside a part)
  * Text is handled as a latin1 string (one char == one byte).
  */
 export interface SexpNode {
@@ -22,15 +23,18 @@ export interface SexpNode {
 }
 
 const HEXLEN = / ?([0-9A-F]+) ("?)/y;
+/** (\x8b<hexlen>"…) has no space before the quote */
+const HEXLEN_NOSPACE = /([0-9A-F]+)(")/y;
 
 export function parseSexp(s: string, at = 0): SexpNode {
   if (s.charCodeAt(at) !== 0x28) throw new Error(`cct: '(' expected at ${at}`);
   let i = at + 1;
   const tag = s[i++];
   const node: SexpNode = { tag, start: at, end: at, atoms: '', kids: [] };
-  if (tag === 'g' || tag === 'j' || tag === 'h' || tag === 'r' || tag === '\x8f') {
-    HEXLEN.lastIndex = i;
-    const m = HEXLEN.exec(s);
+  if (tag === 'g' || tag === 'j' || tag === 'h' || tag === 'r' || tag === '\x8f' || tag === '\x8b') {
+    const re = tag === '\x8b' ? HEXLEN_NOSPACE : HEXLEN;
+    re.lastIndex = i;
+    const m = re.exec(s);
     if (m && (tag === 'r' || m[2] === '"')) {
       const len = parseInt(m[1], 16);
       const st = i + m[0].length;

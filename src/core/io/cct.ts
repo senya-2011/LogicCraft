@@ -10,6 +10,7 @@
  * Coordinates are 1/1000 inch-ish integer units and can be negative.
  * Unsupported constructs are skipped with a warning instead of failing.
  */
+import { colorFromName } from '../parts/colors';
 import {
   createEmptyProject,
   localToWorld,
@@ -64,6 +65,8 @@ interface ParsedInstance {
   y: number;
   code: string;
   uid: string;
+  /** instance name given in LogicWorks (the "Name" property), if any */
+  name?: string;
 }
 
 interface ParsedSegment {
@@ -152,10 +155,19 @@ function inferDirection(name: string, marker: PinDir): PinDir {
 function parseInstances(s: string): ParsedInstance[] {
   const out: ParsedInstance[] = [];
   const re = /\(<([0-9A-Fa-f]+)\((?:G2\))?\(?W(-?[0-9A-Fa-f]+) (-?[0-9A-Fa-f]+)\)\(X([0-9A-Fa-f]+) ([^)]*)\)\(z([0-9A-Fa-f]+)\)/g;
+  const found: { m: RegExpExecArray }[] = [];
   let m: RegExpExecArray | null;
-  while ((m = re.exec(s))) {
-    out.push({ id: m[1], x: hex(m[2]), y: hex(m[3]), code: `${m[4]} ${m[5]}`, uid: m[6] });
-  }
+  while ((m = re.exec(s))) found.push({ m });
+  const firstNet = /\(B[0-9A-Fa-f]+\(`/.exec(s)?.index ?? s.length;
+  found.forEach(({ m: f }, i) => {
+    const end = Math.min(i + 1 < found.length ? found[i + 1].m.index : s.length, firstNet > f.index ? firstNet : s.length);
+    // the instance name is the "Name" property: (\x83(G151106)(\x82N(^...))(gLEN "text))
+    const block = s.slice(f.index, end);
+    let name: string | undefined;
+    const nm = /\(G151106\)[\s\S]*?\(g([0-9A-Fa-f]+) "/.exec(block);
+    if (nm) name = decodeName(block, nm.index + nm[0].length, nm[1]).trim() || undefined;
+    out.push({ id: f[1], x: hex(f[2]), y: hex(f[3]), code: `${f[4]} ${f[5]}`, uid: f[6], name });
+  });
   return out;
 }
 
@@ -211,7 +223,7 @@ function distToSeg(px: number, py: number, s: ParsedSegment): number {
 
 function transformPin(p: ParsedPin, rotation: 0 | 90 | 180 | 270, mirror: boolean): Point {
   let x = p.x;
-  let y = p.y;
+  const y = p.y;
   if (mirror) x = -x;
   switch (rotation) {
     case 90:
@@ -254,6 +266,7 @@ function chooseOrientation(inst: ParsedInstance, sym: ParsedSymbol, segments: Pa
  */
 function builtinFit(sym: ParsedSymbol, matched: PartDef | undefined): { def: PartDef; dx: number; dy: number } | null {
   if (!matched || matched.pins.length !== sym.pins.length || matched.pins.length === 0) return null;
+  if (/\bn\.i\./i.test(sym.name)) return null; // non-inverting variants differ in polarity: needs its own definition
   const byPos = <T extends { x: number; y: number }>(a: T[]) => [...a].sort((p, q) => p.x - q.x || p.y - q.y);
   const a = byPos(sym.pins);
   const b = byPos(matched.pins);
@@ -266,6 +279,37 @@ function builtinFit(sym: ParsedSymbol, matched: PartDef | undefined): { def: Par
     if (a[i].dir !== b[i].dir && !(an === bn)) return null;
   }
   return { def: matched, dx, dy };
+}
+
+const TIGHT_KINDS = ['dff', 'jkff', 'tff', 'latch', 'reg', 'counter', 'shift', 'mux', 'decoder', 'adder', 'comparator', 'ic'];
+
+/**
+ * Box symbols of the original libraries: pins sit exactly on the body edge, and an inverted pin
+ * (bubble) sits 70 units outside it. Derived from the symmetry of the flip-flop symbols
+ * (D and CLK are 140 from the top and bottom edges).
+ */
+function tightBody(sym: ParsedSymbol, matched: PartDef | undefined): { x: number; y: number; width: number; height: number } | null {
+  if (!matched || !TIGHT_KINDS.includes(matched.behavior.kind) || sym.pins.length < 3) return null;
+  const nonInverting = /\bn\.i\./i.test(sym.name);
+  const pins = sym.pins.map((p) => ({ ...p, bub: !!p.inverted && !(nonInverting && /^(S|R)\/?$/i.test(p.name)) }));
+  const xs = pins.map((p) => p.x);
+  const ys = pins.map((p) => p.y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const midX = (minX + maxX) / 2;
+  const left = pins.filter((p) => p.x <= minX + 1);
+  const right = pins.filter((p) => p.x > midX && p.y > minY + 1 && p.y < maxY - 1);
+  const top = pins.filter((p) => p.y <= minY + 1 && p.x > minX + 1 && p.x < maxX - 1);
+  const bottom = pins.filter((p) => p.y >= maxY - 1 && p.x > minX + 1 && p.x < maxX - 1);
+  if (!left.length || !right.length) return null;
+  const x1 = Math.max(...left.map((p) => (p.bub ? p.x + 70 : p.x)));
+  const x2 = Math.min(...right.map((p) => (p.bub ? p.x - 70 : p.x)));
+  const y1 = top.length ? Math.max(...top.map((p) => (p.bub ? p.y + 70 : p.y))) : minY - 70;
+  const y2 = bottom.length ? Math.min(...bottom.map((p) => (p.bub ? p.y - 70 : p.y))) : maxY + 70;
+  if (x2 - x1 < 100 || y2 - y1 < 100) return null;
+  return { x: x1, y: y1, width: x2 - x1, height: y2 - y1 };
 }
 
 function inferBody(sym: ParsedSymbol, matched: PartDef | undefined): BodyDef {
@@ -304,11 +348,13 @@ function inferBody(sym: ParsedSymbol, matched: PartDef | undefined): BodyDef {
       label: sym.name,
     };
   }
+  const tight = tightBody(sym, matched);
+  if (tight) return { kind: 'rect', ...tight, label: sym.name };
   const bx = minX + 70;
   const by = minY - 70;
   const bw = Math.max(100, maxX - minX - 140);
   const bh = Math.max(100, maxY - minY + 140);
-  return { kind: 'rect', x: bx, y: by, width: bw, height: bh, label: sym.name.length > 18 ? `${sym.name.slice(0, 17)}…` : sym.name };
+  return { kind: 'rect', x: bx, y: by, width: bw, height: bh, label: sym.name };
 }
 
 function makeDef(sym: ParsedSymbol, project: Project, matched: PartDef | undefined): PartDef {
@@ -323,6 +369,18 @@ function makeDef(sym: ParsedSymbol, project: Project, matched: PartDef | undefin
     activeLow: /\/$/.test(p.name),
   }));
   let behavior: PartDef['behavior'] = matched?.behavior ?? { kind: 'unknown' };
+  // "n.i." (non-inverting) flip-flops: Set and Reset are active HIGH and drawn without bubbles, even
+  // though the pins are still called "S/" and "R/" (confirmed by the symbol's own test vectors)
+  if (/\bn\.i\./i.test(sym.name) && ['dff', 'jkff', 'tff', 'latch'].includes(behavior.kind)) {
+    behavior = { ...behavior, setActiveHigh: true, clearActiveHigh: true };
+    for (const pin of pins) {
+      if (/^(S|R)\/?$/i.test(pin.name)) {
+        pin.inverted = false;
+        pin.activeLow = false;
+        pin.label = pin.name.replace(/\/$/, '');
+      }
+    }
+  }
   if (behavior.kind === 'gate') {
     // Trust the pin inversion flags embedded in the symbol: "(1-Inv)" means one
     // inverted input, not necessarily the first one.
@@ -355,8 +413,10 @@ function makeDef(sym: ParsedSymbol, project: Project, matched: PartDef | undefin
     body,
     behavior,
     description: matched ? `Импортировано: ${sym.name}` : `Импортированный символ: ${sym.name} (поведение неизвестно)`,
-    source: 'imported',
+    source: matched?.inner ? 'subcircuit' : 'imported',
     libName: matched?.name,
+    // a library part that has a circuit inside keeps it (its pins are named like the circuit's ports)
+    ...(matched?.inner ? { inner: matched.inner, libId: matched.libId } : {}),
   };
   return def;
 }
@@ -498,15 +558,14 @@ export function importCct(data: ArrayBuffer | Uint8Array | string, fileName = '�
       y: py,
       rotation: orient.rotation,
       mirror: orient.mirror,
-      ref: nextRef(sheet, refPrefix(def)),
-      props: { ...(def.defaults ?? {}) },
+      ref: inst.name ?? nextRef(sheet, refPrefix(def)),
+      props: { ...(def.defaults ?? {}), ...(inst.name ? { showRef: '1' } : {}) },
     };
     if (def.behavior.kind === 'switch' || def.behavior.kind === 'pushbutton') part.props.value = '0';
     if (def.behavior.kind === 'keyboard') part.props.value = '0';
-    if (def.behavior.kind === 'sevenseg') {
-      const c = /-\s*(red|green|blue|yellow|cyan|magenta|black)\b/i.exec(inst.code + ' ' + (sym.name ?? ''))?.[1]?.toLowerCase();
-      const map: Record<string, string> = { red: '#ef4444', green: '#22c55e', blue: '#3b82f6', yellow: '#facc15', cyan: '#22d3ee', magenta: '#d946ef', black: '#e5e7eb' };
-      if (c && map[c]) part.props.color = map[c];
+    if (def.behavior.kind === 'sevenseg' || def.behavior.kind === 'led') {
+      const c = colorFromName(`${sym.name ?? ''} ${inst.code}`);
+      if (c) part.props.color = c;
     }
     if (def.behavior.kind === 'clock') part.props.freq = part.props.freq ?? '10';
     sheet.parts.push(part);

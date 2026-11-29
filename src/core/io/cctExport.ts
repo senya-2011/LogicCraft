@@ -393,6 +393,9 @@ export function exportCct(project: Project, sheet: Sheet, db: LwSymbolDb): CctEx
       if (DEVICE_CLASSES.has(pp.cls)) t += '(G2)';
       t += `(W${toHex(pp.ox)} ${toHex(pp.oy)})(X${pp.cls} ${hx(pp.idx)})(z${hx(z)})`;
       z += 1;
+      // instance name (the part's reference): LogicWorks shows it next to the part, like our label does
+      const nm = pp.part.props?.showRef === '1' ? pp.part.ref?.trim() : '';
+      if (nm) t += `(\x83(G151106)(\x821(^(\x917)(W${toHex(pp.ox + 70)} ${toHex(pp.oy - 70)})))${lenStr('g', nm)})`;
       t += `(\x83(\x844F)(G5002)(g${hx(String(stamp0 + i).length)} "${stamp0 + i}))`;
       if (pp.cls === 'C') t += `(\x83(\x8437)(G41002)(g5 "10,10))(A0 3(Y${hx(pp.id)} FFFF))`;
       return t + ')';

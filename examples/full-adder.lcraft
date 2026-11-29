@@ -4,7 +4,7 @@
   "name": "Full adder",
   "sheets": [
     {
-      "id": "sheet_mx14zjsz_1_862566",
+      "id": "sheet_mx1yq2lj_1_wn3rt5",
       "name": "Circuit.cct",
       "parts": [
         {
@@ -16,7 +16,8 @@
           "mirror": false,
           "ref": "A",
           "props": {
-            "value": "1"
+            "value": "1",
+            "showRef": "1"
           }
         },
         {
@@ -28,7 +29,8 @@
           "mirror": false,
           "ref": "B",
           "props": {
-            "value": "0"
+            "value": "0",
+            "showRef": "1"
           }
         },
         {
@@ -40,7 +42,8 @@
           "mirror": false,
           "ref": "Cin",
           "props": {
-            "value": "1"
+            "value": "1",
+            "showRef": "1"
           }
         },
         {
@@ -51,7 +54,9 @@
           "rotation": 0,
           "mirror": false,
           "ref": "XOR1",
-          "props": {}
+          "props": {
+            "showRef": "1"
+          }
         },
         {
           "id": "p1",
@@ -61,7 +66,9 @@
           "rotation": 0,
           "mirror": false,
           "ref": "AND1",
-          "props": {}
+          "props": {
+            "showRef": "1"
+          }
         },
         {
           "id": "p2",
@@ -71,7 +78,9 @@
           "rotation": 0,
           "mirror": false,
           "ref": "XOR2",
-          "props": {}
+          "props": {
+            "showRef": "1"
+          }
         },
         {
           "id": "p3",
@@ -81,7 +90,9 @@
           "rotation": 0,
           "mirror": false,
           "ref": "AND2",
-          "props": {}
+          "props": {
+            "showRef": "1"
+          }
         },
         {
           "id": "p4",
@@ -91,7 +102,9 @@
           "rotation": 0,
           "mirror": false,
           "ref": "OR1",
-          "props": {}
+          "props": {
+            "showRef": "1"
+          }
         },
         {
           "id": "pSum",
@@ -101,7 +114,9 @@
           "rotation": 0,
           "mirror": false,
           "ref": "Sum",
-          "props": {}
+          "props": {
+            "showRef": "1"
+          }
         },
         {
           "id": "pCout",
@@ -111,7 +126,9 @@
           "rotation": 0,
           "mirror": false,
           "ref": "Cout",
-          "props": {}
+          "props": {
+            "showRef": "1"
+          }
         }
       ],
       "wires": [
@@ -347,6 +364,6 @@
     "snap": true,
     "showPinNames": true
   },
-  "createdAt": "2026-11-29T01:04:30.467Z",
-  "updatedAt": "2026-11-29T01:04:30.467Z"
+  "createdAt": "2026-11-29T14:56:56.743Z",
+  "updatedAt": "2026-11-29T14:56:56.743Z"
 }

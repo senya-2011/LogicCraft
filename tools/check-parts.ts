@@ -14,12 +14,28 @@ import { pinWorld, uid, type PartInstance, type Wire } from '../src/core/model';
 import { patchPart, normalizeForExport } from '../src/core/edit';
 import { trimOverlap } from '../src/core/wireEdit';
 import { gateBounds } from '../src/core/parts/render';
-import { buildAdder, buildCounter } from './demos';
+import { buildAdder, buildCounter, buildNestedAdderCircuit } from './demos';
+import { newLibrary, serializeLib, parseLibFile, importLibFile, contentHash } from '../src/core/libraries';
+import { buildXorPart, buildHalfAdderPart } from './demos';
+import { autoConnectPart } from '../src/core/edit';
+import { colorFromName } from '../src/core/parts/colors';
+import { Builder } from './demos';
+import { convertIOToPorts, makeSubcircuitDef, expandAll, expandPart, updateSubcircuitDef } from '../src/core/parts/subcircuit';
+import { parseProject, resolveLibRefs, serializeProject } from '../src/core/io/project';
+import { flattenSheet } from '../src/core/sim/flatten';
+import { buildNetlist } from '../src/core/connectivity';
+import { importCct } from '../src/core/io/cct';
+import { exportCct } from '../src/core/io/cctExport';
+import type { LwSymbolDb } from '../src/core/io/lwSymbols';
+import { readFileSync } from 'node:fs';
 import { Simulator } from '../src/core/sim/engine';
 import { BUILTIN_DEFS } from '../src/core/parts/library';
 
 const defsMap = new Map(BUILTIN_DEFS.map((d) => [d.id, d]));
 let failed = 0;
+function P2(x: number, y: number) {
+  return { x, y };
+}
 function checkGate(id: string) {
   const def = defsMap.get(id)!;
   const n = def.behavior.inputs ?? def.pins.filter((p) => p.dir === 'in').length;
@@ -287,7 +303,322 @@ quad('74_30', [[['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], 'Y']], (b) => 1 - b.re
   const cs = new Simulator(cp.sheets[0], defsMap, {});
   cs.settle();
   cs.runFor(400e6); // 0.4 s at 100 Hz = 40 clock periods
-  const q = [0, 1, 2, 3].map((i) => cs.getPinValue('cnt', `Q${i}`));
-  expect('counter counts 40 clock edges (40 mod 16 = 8)', q[0] + 2 * q[1] + 4 * q[2] + 8 * q[3], 8);
+  const q = [0, 1, 2, 3].map((i) => cs.getPinValue('cnt', `Q${i}`) ?? 0);
+  expect('counter counts 40 clock edges (40 mod 16 = 8)', q[0]! + 2 * q[1]! + 4 * q[2]! + 8 * q[3]!, 8);
 }
+{ // 24-D.cct from LogicWorks: instance names are imported, "n.i." flip-flops have active-HIGH set/reset
+  const r = importCct(new Uint8Array(readFileSync('tools/fixtures/24-D.cct')), '24-D.cct');
+  const d24 = new Map([...BUILTIN_DEFS, ...r.project.customDefs].map((d) => [d.id, d]));
+  const sh = r.project.sheets[0];
+  const refs = sh.parts.map((p) => p.ref);
+  expect('names imported (S, CLK, R)', ['S', 'CLK', 'R'].every((n) => refs.includes(n)) ? 1 : 0, 1);
+  const sim = new Simulator(sh, d24, {});
+  const find = (ref: string, kind?: string) => sh.parts.find((p) => p.ref === ref && (!kind || d24.get(p.defId)!.behavior.kind === kind))!.id;
+  const probes = ['Q3', 'Q2', 'Q1', 'Q0'].map((n) => find(n, 'probe'));
+  const word = () => probes.reduce((acc, p, i) => acc + (sim.getPinValue(p, 'IN') === 1 ? 8 >> i : 0), 0);
+  const kb = find('SW1');
+  sim.settle();
+  sim.setInput(find('R'), 1); sim.settle(); sim.setInput(find('R'), 0); sim.settle();
+  expect('reset gives 0000', word(), 0);
+  for (const k of [5, 6, 9]) {
+    sim.setInput(kb, 0); sim.settle(); // Set and Reset together would be undefined (the symbol's own test vectors say so)
+    sim.setInput(find('R'), 1); sim.settle(); sim.setInput(find('R'), 0); sim.settle();
+    sim.setInput(kb, k); sim.settle();
+    expect(`keyboard ${k} sets Q3..Q0 to ${k}`, word(), k);
+  }
+  // export to .cct and back: instance names survive
+  const db = JSON.parse(readFileSync('public/lwsymbols.json', 'utf8')) as LwSymbolDb;
+  const out = exportCct(r.project, sh, db);
+  const back = importCct(out.bytes, 'rt.cct').project.sheets[0].parts.map((p) => p.ref).sort().join(',');
+  expect('instance names survive export/import', back, refs.slice().sort().join(','));
+}
+{ // user-made parts: XOR from NANDs -> half adder -> full adder, nested; the simulator expands them
+  const proj = buildNestedAdderCircuit();
+  const dm = new Map([...BUILTIN_DEFS, ...proj.customDefs].map((d) => [d.id, d]));
+  const flat = flattenSheet(proj.sheets[0], dm);
+  expect('nested parts expanded without warnings', flat.warnings.length, 0);
+  expect('expanded circuit has more parts than the drawing', flat.sheet.parts.length > proj.sheets[0].parts.length ? 1 : 0, 1);
+  const sim = new Simulator(flat.sheet, flat.defs, {});
+  for (let v = 0; v < 8; v++) {
+    const a = v & 1, b = (v >> 1) & 1, c = (v >> 2) & 1;
+    sim.setInput('swA', a); sim.setInput('swB', b); sim.setInput('swC', c); sim.settle();
+    expect(`nested adder ${a}+${b}+${c} sum`, sim.getPinValue('pSum', 'IN'), (a + b + c) & 1);
+    expect(`nested adder ${a}+${b}+${c} carry`, sim.getPinValue('pCout', 'IN'), (a + b + c) >> 1);
+  }
+  // outer nets keep their ids after expanding (the canvas colours wires by these ids)
+  const outer = buildNetlist(proj.sheets[0], dm);
+  const inner = buildNetlist(flat.sheet, flat.defs);
+  const same = outer.nets.every((n, i) => inner.nets[i] && inner.nets[i].name === n.name);
+  expect('net ids of the drawn circuit are preserved', same ? 1 : 0, 1);
+}
+{ // .lclib: dependencies travel with the file, identical libraries are not imported twice
+  const xor = buildXorPart();
+  const libA = newLibrary('Basic');
+  libA.parts.push({ ...xor, libId: libA.id });
+  const ha = buildHalfAdderPart({ ...xor, libId: libA.id });
+  const libB = newLibrary('Arithmetic');
+  libB.parts.push({ ...ha, libId: libB.id });
+  const registry = [libA, libB];
+  const text = serializeLib(libB, registry);
+  const file = parseLibFile(text);
+  expect('exported library carries its dependency', (file.deps ?? []).map((d) => d.name).join(','), 'Basic');
+  // a friend already has Basic with the same content: only Arithmetic is added
+  const r1 = importLibFile(file, [libA]);
+  expect('same dependency is not imported again', r1.report.skipped.join(',') + '|' + r1.report.added.join(','), 'Basic|Arithmetic');
+  // a friend has an edited Basic: it is added as a separate version, nothing is overwritten
+  const edited = { ...libA, parts: libA.parts.map((p) => ({ ...p, description: 'changed' })) };
+  const r2 = importLibFile(file, [edited]);
+  expect('different dependency becomes a separate version', r2.report.versioned.join(','), 'Basic');
+  expect('nothing is overwritten', r2.registry.find((l) => l.id === libA.id)!.parts[0].description, 'changed');
+  // empty registry: both arrive
+  const r3 = importLibFile(file, []);
+  expect('fresh registry gets both libraries', r3.registry.length, 2);
+  expect('hash ignores the name', contentHash({ parts: libA.parts }) === contentHash({ parts: JSON.parse(JSON.stringify(libA.parts)) }) ? 1 : 0, 1);
+}
+{ // Expand: the part is replaced by the circuit inside it and the circuit still adds correctly
+  const proj = buildNestedAdderCircuit();
+  const dm = new Map([...BUILTIN_DEFS, ...proj.customDefs].map((d) => [d.id, d]));
+  const sh = proj.sheets[0];
+  const faId = sh.parts.find((p) => p.id === 'fa1')!.id;
+  const res = expandPart(proj, sh, dm, faId);
+  expect('expand returns the new items', Array.isArray(res) && res.length > 5 ? 1 : 0, 1);
+  expect('the part is gone', sh.parts.some((p) => p.id === 'fa1') ? 1 : 0, 0);
+  expect('no ports are left on the sheet', sh.parts.some((p) => p.defId.startsWith('Port')) ? 1 : 0, 0);
+  const dm2 = new Map([...BUILTIN_DEFS, ...proj.customDefs].map((d) => [d.id, d]));
+  const flat = flattenSheet(sh, dm2);
+  const sim = new Simulator(flat.sheet, flat.defs, {});
+  for (let v = 0; v < 8; v++) {
+    const a = v & 1, b = (v >> 1) & 1, c = (v >> 2) & 1;
+    sim.setInput('swA', a); sim.setInput('swB', b); sim.setInput('swC', c); sim.settle();
+    expect(`expanded adder ${a}+${b}+${c} sum`, sim.getPinValue('pSum', 'IN'), (a + b + c) & 1);
+    expect(`expanded adder ${a}+${b}+${c} carry`, sim.getPinValue('pCout', 'IN'), (a + b + c) >> 1);
+  }
+  // updating a definition keeps its symbol when the ports are unchanged
+  const faDef = buildNestedAdderCircuit().customDefs[0];
+  const dmap = new Map([...BUILTIN_DEFS, ...faDef.inner!.defs, faDef].map((d) => [d.id, d]));
+  const upd = updateSubcircuitDef(faDef, faDef.inner!.sheet, dmap);
+  expect('unchanged ports keep the symbol', typeof upd === 'string' ? 'err' : JSON.stringify((upd as typeof faDef).pins), JSON.stringify(faDef.pins));
+}
+{ // saving without embedded libraries: small file with references, circuits come back from the library
+  const proj = buildNestedAdderCircuit();
+  const lib = newLibrary('Arith');
+  const fa = { ...proj.customDefs[0], libId: lib.id };
+  lib.parts.push(fa);
+  proj.customDefs = [fa];
+  const full = serializeProject(proj, [lib]);
+  proj.settings.embedLibs = false;
+  const small = serializeProject(proj, [lib]);
+  expect('file without libraries is smaller', small.length < full.length / 3 ? 1 : 0, 1);
+  const back = parseProject(small);
+  expect('stub has no circuit', back.customDefs[0].stub && !back.customDefs[0].inner ? 1 : 0, 1);
+  const ok = resolveLibRefs(back, [lib]);
+  expect('library installed: circuit restored', ok.missing.length === 0 && !!ok.project.customDefs[0].inner ? 1 : 0, 1);
+  const miss = resolveLibRefs(back, []);
+  expect('library missing is reported by name', miss.missing.map((m) => m.name).join(','), 'Arith');
+  expect('embedded file opens anywhere', parseProject(full).customDefs[0].inner ? 1 : 0, 1);
+}
+{ // .cct export writes user-made parts as the circuits inside them
+  const proj = buildNestedAdderCircuit();
+  const work = JSON.parse(JSON.stringify(proj)) as typeof proj;
+  const sh = work.sheets[0];
+  const w = expandAll(work, sh);
+  expect('expandAll finished without warnings', w.length, 0);
+  {
+    const dmx = new Map([...BUILTIN_DEFS, ...work.customDefs].map((d) => [d.id, d]));
+    const simx = new Simulator(sh, dmx, {});
+    let bad = 0;
+    for (let v = 0; v < 8; v++) {
+      const a = v & 1, b = (v >> 1) & 1, c = (v >> 2) & 1;
+      simx.setInput('swA', a); simx.setInput('swB', b); simx.setInput('swC', c); simx.settle();
+      if (simx.getPinValue('pSum', 'IN') !== ((a + b + c) & 1) || simx.getPinValue('pCout', 'IN') !== ((a + b + c) >> 1)) bad++;
+    }
+    expect('fully expanded adder still adds correctly', bad, 0);
+  }
+  expect('only primitives are left', sh.parts.some((p) => work.customDefs.some((d) => d.id === p.defId && d.inner)) ? 1 : 0, 0);
+  const db = JSON.parse(readFileSync('public/lwsymbols.json', 'utf8')) as LwSymbolDb;
+  const out = exportCct(work, sh, db);
+  expect('nothing skipped on export', out.stats.skippedParts, 0);
+  const back = importCct(out.bytes, 'n.cct');
+  expect('exported circuit re-imports with the same number of parts', back.stats.parts, sh.parts.length - sh.parts.filter((p) => p.defId === 'Port In').length);
+}
+{ // a circuit drawn with switches and probes becomes a part without drawing ports by hand
+  const proj = buildAdder(1, 0, 1);
+  const dm = new Map([...BUILTIN_DEFS, ...proj.customDefs].map((d) => [d.id, d]));
+  const sh = proj.sheets[0];
+  const n = convertIOToPorts(sh, dm);
+  expect('3 switches + 2 probes became ports', n, 5);
+  const made = makeSubcircuitDef(sh, dm, { name: 'FA' });
+  expect('part can be made from the converted circuit', typeof made === 'string' ? made : 'ok', 'ok');
+  if (typeof made !== 'string') {
+    expect('pins are named after the wires', made.pins.map((p) => p.name).sort().join(','), 'A,B,Cin,Cout,Sum');
+    // use it: switches and probes around the new part
+    const d = new Builder('t');
+    d.project.customDefs.push(made);
+    const sw = ['A', 'B', 'Cin'].map((nm, i) => d.part('Binary Switch', -1400, i * 300, nm, { value: '0' }, `s${nm}`));
+    const u = d.part(made.id, 0, 0, 'U', {}, 'u');
+    const ps = d.part('Binary Probe', 1200, 0, 'S', {}, 'pS');
+    const pc = d.part('Binary Probe', 1200, 300, 'C', {}, 'pC');
+    sw.forEach((s2, i) => d.wire([d.pin(s2, 'OUT'), P2(-600 + i * 60, d.pin(s2, 'OUT').y), P2(-600 + i * 60, d.pin(u, ['A', 'B', 'Cin'][i]).y), d.pin(u, ['A', 'B', 'Cin'][i])]));
+    d.wire([d.pin(u, 'Sum'), d.pin(ps, 'IN')]);
+    d.wire([d.pin(u, 'Cout'), d.pin(pc, 'IN')]);
+    const dm2 = new Map([...BUILTIN_DEFS, ...d.project.customDefs].map((x) => [x.id, x]));
+    const flat = flattenSheet(d.project.sheets[0], dm2);
+    const sim = new Simulator(flat.sheet, flat.defs, {});
+    let bad = 0;
+    for (let v = 0; v < 8; v++) {
+      const a = v & 1, b = (v >> 1) & 1, c = (v >> 2) & 1;
+      sim.setInput('sA', a); sim.setInput('sB', b); sim.setInput('sCin', c); sim.settle();
+      if (sim.getPinValue('pS', 'IN') !== ((a + b + c) & 1) || sim.getPinValue('pC', 'IN') !== ((a + b + c) >> 1)) bad++;
+    }
+    expect('part made from switches/probes adds correctly', bad, 0);
+  }
+  expect('LED colour from the library name', colorFromName('LED - Green'), '#22c55e');
+  expect('7-seg colour from the library name', colorFromName('7-Seg Disp Inv - Red'), '#ef4444');
+}
+{ // a part placed next to others is wired to their free pins
+  const d = new Builder('ac');
+  const sw = d.part('Binary Switch', 0, 0, 'S', { value: '1' }, 'sw');
+  const g = d.part('NOT', 350, 100, 'N', {}, 'not'); // its input is a little to the right of / below the switch output
+  const dm = new Map(BUILTIN_DEFS.map((x) => [x.id, x]));
+  const sh = d.project.sheets[0];
+  const n1 = autoConnectPart(sh, dm, 'not');
+  const pr = d.part('Binary Probe', 1100, 100, 'P', {}, 'pr');
+  expect('NOT is wired to the switch', n1, 1);
+  const n2 = autoConnectPart(sh, dm, 'pr');
+  expect('probe is wired to the NOT output', n2, 1);
+  const sim = new Simulator(sh, dm, {});
+  sim.settle();
+  expect('signal passes through the auto-wires (NOT of 1 = 0)', sim.getPinValue('pr', 'IN'), 0);
+  sim.setInput('sw', 0); sim.settle();
+  expect('and follows the switch', sim.getPinValue('pr', 'IN'), 1);
+  const far = d.part('Binary Probe', 9000, 9000, 'F', {}, 'far');
+  expect('a part far away is not wired', autoConnectPart(sh, dm, 'far'), 0);
+  void sw; void g; void pr; void far;
+}
+{ // ---- symbol editor (stage 3): geometry, conversion, pins, persistence ----
+  const se = await import('../src/core/parts/symbolEdit');
+  const { remapSymbolPins } = await import('../src/core/edit');
+  const near = (a: number, b: number, e = 0.5) => Math.abs(a - b) <= e;
+  // arcs: the large-arc flag follows the real angle
+  expect('arc of 90° is the short way', /A 50 50 0 0 1/.test(se.arcPath({ t: 'arc', cx: 0, cy: 0, r: 50, a1: 0, a2: 90 })), true);
+  expect('arc of 270° is the long way', /A 50 50 0 1 1/.test(se.arcPath({ t: 'arc', cx: 0, cy: 0, r: 50, a1: 0, a2: 270 })), true);
+  expect('arc through 0° (300→60) is 120°, short', /0 0 1/.test(se.arcPath({ t: 'arc', cx: 0, cy: 0, r: 50, a1: 300, a2: 60 })), true);
+  expect('full circle arc does not collapse', se.arcPath({ t: 'arc', cx: 0, cy: 0, r: 50, a1: 0, a2: 360 }).includes('A 50 50 0 1 1'), true);
+  // boxes, moving
+  const rect: import('../src/core/model').DrawPrim = { t: 'rect', x: 10, y: 20, w: 100, h: 40 };
+  const b = se.primBox(rect);
+  expect('rect box', `${b.x1},${b.y1},${b.x2},${b.y2}`, '10,20,110,60');
+  const moved = se.movePrim({ t: 'poly', pts: [[0, 0], [10, 0], [10, 10]], close: true }, 5, 7);
+  expect('poly moves', JSON.stringify((moved as { pts: unknown }).pts), '[[5,7],[15,7],[15,17]]');
+  expect('ellipse box', se.primBox({ t: 'ellipse', cx: 0, cy: 0, rx: 30, ry: 10 }).x2, 30);
+  expect('text box grows with the text', se.primBox({ t: 'text', x: 0, y: 0, text: 'abcd', size: 10 }).x2, 24);
+  expect('snap to the grid', se.snap(14) + se.snap(16) + se.snap(-4), 10 + 20 + 0);
+  // picking
+  const prims: import('../src/core/model').DrawPrim[] = [
+    { t: 'rect', x: 0, y: 0, w: 100, h: 100, fill: '#fff' },
+    { t: 'line', x1: 0, y1: 50, x2: 100, y2: 50 },
+    { t: 'circle', cx: 200, cy: 50, r: 30, fill: 'none' },
+    { t: 'arc', cx: 300, cy: 50, r: 30, a1: -90, a2: 90 },
+  ];
+  expect('click on the line picks the line (on top)', se.pickPrim(prims, 50, 52), 1);
+  expect('click inside a filled rect picks it', se.pickPrim(prims, 20, 20), 0);
+  expect('click inside an unfilled circle misses', se.pickPrim(prims, 200, 50), -1);
+  expect('click on the circle outline picks it', se.pickPrim(prims, 230, 50), 2);
+  expect('arc is picked on its drawn half', se.pickPrim(prims, 330, 50), 3);
+  expect('arc is not picked on the missing half', se.pickPrim(prims, 270, 50), -1);
+  expect('a long flat ellipse is not picked far beyond its tip', se.pickPrim([{ t: 'ellipse', cx: 0, cy: 0, rx: 100, ry: 10, fill: 'none' }], 150, 0), -1);
+  expect('and is picked on its outline', se.pickPrim([{ t: 'ellipse', cx: 0, cy: 0, rx: 100, ry: 10, fill: 'none' }], 100, 0), 0);
+  expect('a shape without fill is filled like it is drawn', se.pickPrim([{ t: 'rect', x: 0, y: 0, w: 100, h: 100 }], 50, 50), 0);
+  expect('empty space picks nothing', se.pickPrim(prims, 500, 500), -1);
+  // gate path flattening gives a real outline
+  const andDef = defsMap.get(findDefByName(project, 'AND-2')!.id)!;
+  const flat = se.flattenPath('M 0 0 L 10 0 Q 20 0 20 10 C 20 20 10 30 0 30 Z');
+  expect('flattened path has line + curve points', flat.length >= 2 + 6 + 6, true);
+  // conversion keeps pins and behaviour
+  const shaped = se.toShapeDef(andDef);
+  expect('converted body is a shape', shaped.body.kind, 'shape');
+  expect('pins are kept', shaped.pins.map((p) => p.name).join(), andDef.pins.map((p) => p.name).join());
+  expect('behaviour is kept', JSON.stringify(shaped.behavior), JSON.stringify(andDef.behavior));
+  const outline = shaped.body.kind === 'shape' ? (shaped.body.prims.find((q) => q.t === 'poly') as { pts: [number, number][] } | undefined) : undefined;
+  expect('AND outline keeps its rounded nose (many points)', (outline?.pts.length ?? 0) >= 12, true);
+  const orShape = se.toShapeDef(defsMap.get(findDefByName(project, 'OR-2')!.id)!);
+  expect('OR outline is curved too', ((orShape.body.kind === 'shape' && (orShape.body.prims[0] as { pts: unknown[] }).pts.length) || 0) >= 15, true);
+  const ap = se.arcPoints(0, 0, 0, 100, 50, 50, false, true);
+  expect('half circle arc ends at the end point', `${ap[ap.length - 1]}`, '0,100');
+  expect('half circle bulges to the right', Math.max(...ap.map((q) => q[0])) > 49, true);
+  expect('gate outline became a polygon', shaped.body.kind === 'shape' && shaped.body.prims.some((q) => q.t === 'poly'), true);
+  expect('original definition is not touched', andDef.body.kind, 'gate');
+  const nandShape = se.toShapeDef(defsMap.get(findDefByName(project, 'D Flip Flop')!.id)!);
+  expect('rect part: box + label', nandShape.body.kind === 'shape' && nandShape.body.prims.some((q) => q.t === 'text') && nandShape.body.prims.some((q) => q.t === 'rect'), true);
+  // a converted AND still works in the simulator
+  {
+    const d = new Builder('se');
+    d.project.customDefs.push({ ...shaped, id: 'part:se-and', source: 'subcircuit' });
+    const sa = d.part('Binary Switch', 0, 0, 'A', { value: '1' }, 'sa');
+    const sb = d.part('Binary Switch', 0, 200, 'B', { value: '1' }, 'sb');
+    const g = d.part('part:se-and', 400, 0, 'G', {}, 'g');
+    const pr = d.part('Binary Probe', 900, 0, 'P', {}, 'pr');
+    const sw = defsMap.get('Binary Switch') ?? findDefByName(project, 'Binary Switch')!;
+    const swOut = sw.pins[0].name;
+    const prIn = (findDefByName(project, 'Binary Probe')!).pins[0].name;
+    const gIn = shaped.pins.filter((p) => p.dir === 'in').map((p) => p.name);
+    const gOut = shaped.pins.find((p) => p.dir === 'out')!.name;
+    const link = (a: { x: number; y: number }, b: { x: number; y: number }) => d.wire([a, { x: (a.x + b.x) / 2, y: a.y }, { x: (a.x + b.x) / 2, y: b.y }, b]);
+    link(d.pin(sa, swOut), d.pin(g, gIn[0]));
+    link(d.pin(sb, swOut), d.pin(g, gIn[1]));
+    link(d.pin(g, gOut), d.pin(pr, prIn));
+    const dm = new Map([...BUILTIN_DEFS, ...d.project.customDefs].map((x) => [x.id, x]));
+    const sim = new Simulator(d.project.sheets[0], dm, {});
+    sim.settle();
+    expect('shape AND 1·1', sim.getPinValue('pr', prIn), 1);
+    sim.setInput('sb', 0); sim.settle();
+    expect('shape AND 1·0', sim.getPinValue('pr', prIn), 0);
+  }
+  // pins
+  expect('free pin name', se.uniquePinName([{ name: 'P', x: 0, y: 0, dir: 'in' }, { name: 'P2', x: 0, y: 0, dir: 'in' }]), 'P3');
+  expect('first pin name', se.uniquePinName([]), 'P');
+  expect('duplicate pin names are refused', se.validatePins([{ name: 'A', x: 0, y: 0, dir: 'in' }, { name: 'A', x: 0, y: 0, dir: 'out' }]) !== null, true);
+  expect('empty pin name is refused', se.validatePins([{ name: ' ', x: 0, y: 0, dir: 'in' }]) !== null, true);
+  expect('good pins pass', se.validatePins([{ name: 'A', x: 0, y: 0, dir: 'in' }]), null);
+  const dff = defsMap.get(findDefByName(project, 'D Flip Flop')!.id)!;
+  const renamed = se.renamePin(dff, 'CLK', 'CK');
+  expect('rename changes the pin', renamed.pins.some((p) => p.name === 'CK') && !renamed.pins.some((p) => p.name === 'CLK'), true);
+  expect('rename follows the clock reference', (renamed.behavior as { clockPin?: string }).clockPin, 'CK');
+  expect('rename does not change the original', dff.pins.some((p) => p.name === 'CLK'), true);
+  // auto symbol: inputs left, outputs right
+  const auto = se.autoSymbol({ ...dff, body: shaped.body });
+  expect('auto symbol is a box', auto.body.kind, 'rect');
+  expect('auto symbol inputs on the left, outputs on the right', auto.pins.every((p) => (p.dir === 'in' ? p.x < 0 : p.x > 0)), true);
+  const norm = se.normalizeShapeDef({ ...shaped, pins: [...shaped.pins, { name: 'FAR', x: 900, y: 700, dir: 'out' }] });
+  expect('size grows to cover far pins', norm.body.kind === 'shape' && norm.body.width >= 900 && norm.body.height >= 700, true);
+  // wires follow the pins that were moved by an edit
+  {
+    const d = new Builder('se2');
+    const q = { ...shaped, id: 'part:se2' };
+    d.project.customDefs.push(q);
+    const g = d.part('part:se2', 100, 100, 'G', {}, 'g');
+    const outName = q.pins.find((p) => p.dir === 'out')!.name;
+    const at = d.pin(g, outName);
+    d.wire([at, { x: at.x + 200, y: at.y }]);
+    const moved2 = { ...q, pins: q.pins.map((p) => (p.name === outName ? { ...p, y: p.y + 40 } : p)) };
+    remapSymbolPins(d.project.sheets[0], new Set(['g']), q, moved2);
+    const w = d.project.sheets[0].wires[0];
+    expect('wire end follows the moved pin', near(w.points[0].y, at.y + 40), true);
+    expect('wire stays orthogonal', w.points.every((pt, k) => k === 0 || near(pt.x, w.points[k - 1].x) || near(pt.y, w.points[k - 1].y)), true);
+  }
+  // styled drawing survives a library round trip
+  {
+    const styled = { ...shaped, id: 'part:styled', name: 'Styled', body: { kind: 'shape' as const, width: 200, height: 120, prims: [
+      { t: 'ellipse' as const, cx: 100, cy: 60, rx: 80, ry: 40, fill: '#e0f2fe', stroke: '#ef4444', sw: 4 },
+      { t: 'text' as const, x: 100, y: 66, text: 'Hi', size: 24, anchor: 'middle' as const, color: '#3b82f6', font: 'Georgia, serif', bold: true, italic: true },
+      { t: 'arc' as const, cx: 100, cy: 60, r: 50, a1: 200, a2: 340, stroke: '#22c55e' },
+    ] } };
+    const lib = newLibrary('Styled lib');
+    lib.parts.push({ ...styled, libId: lib.id });
+    const back = parseLibFile(serializeLib(lib, [lib]));
+    const prm = (back.parts[0].body as { prims: unknown[] }).prims;
+    expect('styled primitives are kept in .lclib', JSON.stringify(prm), JSON.stringify(styled.body.prims));
+  }
+}
+
 console.log(`total: ${tests} checks, ${failed} failures`);

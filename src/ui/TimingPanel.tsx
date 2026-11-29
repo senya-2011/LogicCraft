@@ -173,12 +173,10 @@ export function TimingPanel(props: Props) {
                   if (c.t > end) break;
                   if (first && c.t > start) {
                     pushSeg(start, c.t, value);
-                    first = false;
                   } else if (!first) {
                     pushSeg(cursor, c.t, value);
                   } else {
                     pushSeg(start, c.t, value);
-                    first = false;
                   }
                   const yy1 = yFor(value, row);
                   value = c.v;

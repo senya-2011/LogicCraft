@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PartDef, Sheet } from '../core/model';
 import { Simulator } from '../core/sim/engine';
+import { flattenSheet } from '../core/sim/flatten';
 import type { Bit } from '../core/values';
 import type { SimDisplay } from './types';
 
@@ -73,7 +74,9 @@ export function useSimulation(sheet: Sheet, defs: Map<string, PartDef>): SimApi 
 
   const build = useCallback((): Simulator => {
     const map = new Map<number, Trace>();
-    const sim = new Simulator(sheet, defs, {
+    // user-made parts are simulated through the circuit inside them
+    const flat = flattenSheet(sheet, defs);
+    const sim = new Simulator(flat.sheet, flat.defs, {
       onNetChange: (netId, value, t) => {
         const tr = map.get(netId);
         if (!tr) return;
@@ -119,8 +122,8 @@ export function useSimulation(sheet: Sheet, defs: Map<string, PartDef>): SimApi 
 
   const start = useCallback(() => {
     if (statusRef.current === 'running') return;
-    let sim = simRef.current;
-    if (!sim) sim = build();
+    const sim = simRef.current ?? build();
+    simRef.current = sim;
     setStatusBoth('running');
     lastTs.current = 0;
     cancelLoop();

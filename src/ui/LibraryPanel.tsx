@@ -22,9 +22,11 @@ interface Props {
   selected?: PendingPart | null;
   onSelect: (p: PendingPart) => void;
   onPlaceSelected: () => void;
+  /** extra entries at the bottom of the library list (import / manage libraries) */
+  extras?: { label: string; onClick: () => void }[];
 }
 
-function LibSelect({ value, options, onChange }: { value: string; options: string[]; onChange: (v: string) => void }) {
+function LibSelect({ value, options, onChange, extras = [] }: { value: string; options: string[]; onChange: (v: string) => void; extras?: { label: string; onClick: () => void }[] }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -44,6 +46,10 @@ function LibSelect({ value, options, onChange }: { value: string; options: strin
           {options.map((o) => (
             <button key={o} className={`lib-dd-item ${o === value ? 'active' : ''}`} onClick={() => { onChange(o); setOpen(false); }}>{o}</button>
           ))}
+          {extras.length > 0 && <div className="lib-dd-sep" />}
+          {extras.map((x) => (
+            <button key={x.label} className="lib-dd-item lib-dd-extra" onClick={() => { x.onClick(); setOpen(false); }}>{x.label}</button>
+          ))}
         </div>
       )}
     </div>
@@ -61,7 +67,7 @@ export function LibraryPanel(props: Props) {
   return (
     <aside className="library-panel">
       <div className="lib-title">Libraries</div>
-      <LibSelect value={selectedLib} options={['ALL LIBRARIES', ...catalog.libraries.map((l) => l.name)]} onChange={props.setSelectedLib} />
+      <LibSelect value={selectedLib} options={['ALL LIBRARIES', ...catalog.libraries.map((l) => l.name)]} onChange={props.setSelectedLib} extras={props.extras} />
 
       <div className="lib-preview">
         {props.preview && props.selected ? (

@@ -23,12 +23,25 @@ button { cursor: default; }
   padding: 0 2px;
 }
 .menu { position: relative; display: flex; }
-.menubar-right { margin-left: auto; display: flex; align-items: center; gap: 8px; padding-right: 6px; font-size: 11px; white-space: nowrap; overflow: hidden; }
-.web-download { display: flex; align-items: center; gap: 8px; }
-.web-download .wd-label { color: #444; }
-.web-download .wd-link { color: #0000c0; text-decoration: underline; }
-.web-download .wd-link.mine { font-weight: 700; }
-@media (max-width: 1100px) { .web-download .wd-link:not(.mine):not(:last-child) { display: none; } }
+.menubar-right { margin-left: auto; display: flex; align-items: center; gap: 6px; padding-right: 4px; font-size: 11px; white-space: nowrap; }
+.topright { display: flex; align-items: center; gap: 6px; position: relative; }
+.top-btn, .top-update { display: inline-flex; align-items: center; gap: 5px; height: 17px; padding: 0 8px; font-size: 11px; color: #000; text-decoration: none; background: var(--face); border-top: 1px solid var(--white); border-left: 1px solid var(--white); border-right: 1px solid var(--shadow); border-bottom: 1px solid var(--shadow); cursor: pointer; }
+.top-btn:hover { background: #d4d0c8; }
+.top-btn:active { border-top-color: var(--shadow); border-left-color: var(--shadow); border-right-color: var(--white); border-bottom-color: var(--white); }
+.top-btn.primary { background: #1f7a3a; color: #fff; border-top-color: #4ade80; border-left-color: #4ade80; border-right-color: #14532d; border-bottom-color: #14532d; font-weight: 600; }
+.top-btn.primary:hover { background: #17692f; }
+.top-update { background: #fde68a; border-color: #b45309; color: #78350f; font-weight: 600; animation: toppulse 2.4s ease-in-out infinite; }
+@keyframes toppulse { 50% { background: #fcd34d; } }
+.top-drop { position: relative; }
+.top-split { display: flex; }
+.top-split .top-btn.primary:first-child { border-right-color: #14532d; }
+.top-btn.caret { padding: 0 5px; margin-left: 1px; }
+.top-menu { position: absolute; right: 0; top: 19px; z-index: 600; min-width: 190px; background: var(--face); border-top: 1px solid var(--white); border-left: 1px solid var(--white); border-right: 1px solid var(--shadow); border-bottom: 1px solid var(--shadow); box-shadow: 2px 2px 0 rgba(0,0,0,.35); padding: 2px; display: flex; flex-direction: column; }
+.top-menu a { padding: 4px 10px; color: #000; text-decoration: none; font-size: 11px; }
+.top-menu a:hover { background: var(--navy); color: #fff; }
+.top-menu a.rec { font-weight: 700; }
+.top-menu hr { border: none; border-top: 1px solid var(--shadow); border-bottom: 1px solid var(--white); margin: 2px; }
+@media (max-width: 760px) { .top-btn span, .top-update { display: none; } }
 .menu-title {
   border: none; background: transparent; padding: 3px 8px 2px; height: 20px;
   font-size: 11px; color: #000;
@@ -263,3 +276,24 @@ button { cursor: default; }
 .busy-overlay svg { width: min(300px, 70vw); height: auto; }
 .busy-overlay img { width: min(280px, 66vw); height: auto; }
 @media (prefers-color-scheme: dark) { .busy-overlay { background: rgba(16,23,32,.92); } }
+
+/* -------- user libraries dialog -------- */
+.libmgr { display: flex; gap: 10px; min-height: 320px; }
+.libmgr-left { width: 200px; display: flex; flex-direction: column; gap: 6px; }
+.libmgr-list { flex: 1; background: #fff; border: 1px solid #808080; overflow: auto; padding: 3px; display: flex; flex-direction: column; }
+.libmgr-list .lib-item { text-align: left; }
+.libmgr-right { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.libmgr-parts { flex: 1; background: #fff; border: 1px solid #808080; overflow: auto; padding: 4px; max-height: 300px; }
+.libmgr-part { display: flex; align-items: center; gap: 8px; padding: 4px; border-bottom: 1px solid #e5e5e5; }
+.libmgr-part-fields { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.libmgr-part-btns { display: flex; flex-direction: column; gap: 3px; }
+.libmgr-btns { display: flex; gap: 6px; }
+
+.libmgr-new { display: flex; gap: 4px; align-items: center; }
+.libmgr-new .classic-input { min-width: 0; }
+.libmgr-confirm { align-self: center; font-size: 11px; max-width: 260px; }
+.makepart-help { background: #fffbe6; border: 1px solid #d6c870; padding: 4px 8px; margin-bottom: 6px; }
+.makepart-help p { margin: 4px 0; }
+
+.lib-dd-sep { border-top: 1px solid var(--shadow); border-bottom: 1px solid var(--white); margin: 2px 0; }
+.lib-dd-extra { color: #0000a0; }
