@@ -1,13 +1,12 @@
 # Changelog
 
-## 0.1.3
-
-- (describe the changes)
-
 ## Unreleased
 
-- English is the default interface language (Russian is a menu switch away).
-- Release notes and changelog are in English.
+## 0.1.3
+
+- English is the default interface language (Russian is one click away in the Help menu); the page title and description are English too.
+- Release descriptions and the changelog are in English.
+- Fix: the release tag is now created on the commit with the bumped version, so the website's About dialog and the built app show the same, correct version number.
 
 ## 0.1.2
 
