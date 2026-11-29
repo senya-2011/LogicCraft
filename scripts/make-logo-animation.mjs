@@ -79,10 +79,7 @@ writeFileSync(new URL('../branding/logo-animated.svg', import.meta.url), svg);
 const htmlUrl = new URL('../index.html', import.meta.url);
 let html = readFileSync(htmlUrl, 'utf-8');
 const splash = `${SPLASH_START}<div id="splash"><svg viewBox="90 170 1170 690" width="320" role="img" aria-label="LogicCraft">${circuit('sp')}</svg><img src="./wordmark.png" alt="LogicCraft" width="300" /></div>${SPLASH_END}`;
-if (html.includes(SPLASH_START)) {
-  html = html.replace(new RegExp(`${SPLASH_START}[\\s\\S]*?${SPLASH_END}`), splash);
-} else {
-  html = html.replace(/<div id="splash">[\s\S]*?<\/div><\/div>/, splash);
-}
+if (!html.includes(SPLASH_START)) throw new Error('в index.html нет маркеров <!--LC-SPLASH-->');
+html = html.replace(new RegExp(`${SPLASH_START}[\\s\\S]*?${SPLASH_END}`), splash);
 writeFileSync(htmlUrl, html);
 console.log('готово: branding/logo-animated.svg, index.html');
