@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- (describe the changes)
+
 ## Unreleased
 
 - English is the default interface language (Russian is a menu switch away).
