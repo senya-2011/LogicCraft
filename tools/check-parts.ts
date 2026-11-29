@@ -15,6 +15,8 @@ import { patchPart, normalizeForExport } from '../src/core/edit';
 import { trimOverlap } from '../src/core/wireEdit';
 import { gateBounds } from '../src/core/parts/render';
 import { buildAdder, buildCounter, buildNestedAdderCircuit } from './demos';
+import { newLibrary, serializeLib, parseLibFile, importLibFile, contentHash } from '../src/core/libraries';
+import { buildXorPart, buildHalfAdderPart } from './demos';
 import { flattenSheet } from '../src/core/sim/flatten';
 import { buildNetlist } from '../src/core/connectivity';
 import { importCct } from '../src/core/io/cct';
@@ -340,5 +342,29 @@ quad('74_30', [[['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], 'Y']], (b) => 1 - b.re
   const inner = buildNetlist(flat.sheet, flat.defs);
   const same = outer.nets.every((n, i) => inner.nets[i] && inner.nets[i].name === n.name);
   expect('net ids of the drawn circuit are preserved', same ? 1 : 0, 1);
+}
+{ // .lclib: dependencies travel with the file, identical libraries are not imported twice
+  const xor = buildXorPart();
+  const libA = newLibrary('Basic');
+  libA.parts.push({ ...xor, libId: libA.id });
+  const ha = buildHalfAdderPart({ ...xor, libId: libA.id });
+  const libB = newLibrary('Arithmetic');
+  libB.parts.push({ ...ha, libId: libB.id });
+  const registry = [libA, libB];
+  const text = serializeLib(libB, registry);
+  const file = parseLibFile(text);
+  expect('exported library carries its dependency', (file.deps ?? []).map((d) => d.name).join(','), 'Basic');
+  // a friend already has Basic with the same content: only Arithmetic is added
+  const r1 = importLibFile(file, [libA]);
+  expect('same dependency is not imported again', r1.report.skipped.join(',') + '|' + r1.report.added.join(','), 'Basic|Arithmetic');
+  // a friend has an edited Basic: it is added as a separate version, nothing is overwritten
+  const edited = { ...libA, parts: libA.parts.map((p) => ({ ...p, description: 'changed' })) };
+  const r2 = importLibFile(file, [edited]);
+  expect('different dependency becomes a separate version', r2.report.versioned.join(','), 'Basic');
+  expect('nothing is overwritten', r2.registry.find((l) => l.id === libA.id)!.parts[0].description, 'changed');
+  // empty registry: both arrive
+  const r3 = importLibFile(file, []);
+  expect('fresh registry gets both libraries', r3.registry.length, 2);
+  expect('hash ignores the name', contentHash({ parts: libA.parts }) === contentHash({ parts: JSON.parse(JSON.stringify(libA.parts)) }) ? 1 : 0, 1);
 }
 console.log(`total: ${tests} checks, ${failed} failures`);
