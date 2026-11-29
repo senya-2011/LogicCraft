@@ -157,6 +157,8 @@ export class Simulator {
     for (const part of this.parts.values()) {
       this.evaluate(part, true);
     }
+    // a pulled-up net with nothing driving it reads 1 from the start
+    for (const id of this.pulledUp) this.schedule(0, () => this.updateNet(id));
     this.settleAtZero();
   }
 

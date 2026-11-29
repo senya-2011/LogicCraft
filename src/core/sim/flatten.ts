@@ -61,6 +61,8 @@ export function flattenSheet(sheet: Sheet, defs: Map<string, PartDef>): FlatResu
         };
         out.wires.push(nw);
       }
+      // explicit links of the inner circuit (circuits read from library files are connected this way)
+      for (const l of inner.sheet.links ?? []) out.links!.push({ a: { part: `${childPrefix}${l.a.part}`, pin: l.a.pin }, b: { part: `${childPrefix}${l.b.part}`, pin: l.b.pin } });
       // join every Port of the inner circuit with the pin of the same name on the outer part
       placedInner.forEach((ip, k) => {
         const idef = outDefs.get(ip.defId);
@@ -68,7 +70,7 @@ export function flattenSheet(sheet: Sheet, defs: Map<string, PartDef>): FlatResu
         const name = portName(inner.sheet.parts[k]);
         const outerPin = def.pins.find((pin) => pin.name === name);
         if (!outerPin) {
-          if (name) warnings.push(`${part.ref}: у порта «${name}» нет вывода с таким именем`);
+          warnings.push(name ? `${part.ref}: у порта «${name}» нет вывода с таким именем` : `${part.ref}: у порта внутри нет имени`);
           return;
         }
         out.links!.push({ a: { part: placed.id, pin: outerPin.name }, b: { part: ip.id, pin: idef.pins[0].name } });

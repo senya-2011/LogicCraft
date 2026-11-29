@@ -49,6 +49,9 @@ export interface ClfDevice {
   outerPins?: string[];
 }
 
+/** tag of the property block `(\x83 (g "Name") ...)` that holds the name of a Port instance */
+const NAME_PROP = '\x83';
+
 const num = (a: string): number[] => a.trim().split(/\s+/).map(parseHex);
 
 function collect(n: SexpNode, tag: string, out: SexpNode[] = []): SexpNode[] {
@@ -111,7 +114,7 @@ export function parseClfDevices(text: string): ClfDevice[] {
         if (!w || !x) continue;
         const [px, py] = num(w.atoms);
         const [cls, idx] = x.atoms.trim().split(/\s+/);
-        const nameProp = k.kids.find((q) => q.tag === '' && q.kids.some((g) => g.tag === 'g'));
+        const nameProp = k.kids.find((q) => q.tag === NAME_PROP && q.kids.some((g) => g.tag === 'g'));
         instances.push({ id: k.atoms.trim(), cls: cls.toUpperCase(), idx: idx ?? '1', x: px, y: py, name: nameProp?.kids.find((g) => g.tag === 'g')?.raw });
       } else if (k.tag === 'B') {
         const pinsRef: { inst: string; pin: number }[] = [];
