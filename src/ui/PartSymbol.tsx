@@ -57,20 +57,24 @@ function pinLineAndBubble(def: PartDef, pin: PinDef, color: string, zoom = 1, IN
     <line x1={pin.x} y1={pin.y} x2={edge.x} y2={edge.y} stroke={color} strokeWidth={2.2} strokeLinecap="round" />
   );
   const bubble = pin.inverted ? (
-    <circle cx={edge.x} cy={edge.y} r={4 / Math.max(0.04, zoom)} fill={fillC} stroke={INK} strokeWidth={1.2} />
+    <circle cx={edge.x} cy={edge.y} r={Math.max(14, 5 / Math.max(0.04, zoom))} fill={fillC} stroke={INK} strokeWidth={2} />
   ) : null;
-  // clock wedge on the inside of the body
+  // clock wedge: a chevron pointing into the body, whichever side the pin is on
   let clock: React.ReactNode = null;
   if (pin.clock) {
-    const inward = edge.x <= pin.x ? 1 : -1;
-    clock = (
-      <polyline
-        points={`${edge.x} ${edge.y - 7 / Math.max(0.04, zoom)} ${edge.x + 11 * inward / Math.max(0.04, zoom)} ${edge.y} ${edge.x} ${edge.y + 7 / Math.max(0.04, zoom)}`}
-        fill="none"
-        stroke={INK}
-        strokeWidth={2}
-      />
-    );
+    const bb = bodyBox(def);
+    const k = 1 / Math.max(0.04, zoom);
+    const w = Math.max(18, 8 * k); // half width of the chevron
+    const h = Math.max(24, 11 * k); // depth
+    const left = pin.x <= bb.x + 1 || edge.x <= bb.x + 1;
+    const right = !left && (pin.x >= bb.x + bb.w - 1 || edge.x >= bb.x + bb.w - 1);
+    const top = !left && !right && (pin.y <= bb.y + 1 || edge.y <= bb.y + 1);
+    let pts: string;
+    if (left) pts = `${edge.x} ${edge.y - w} ${edge.x + h} ${edge.y} ${edge.x} ${edge.y + w}`;
+    else if (right) pts = `${edge.x} ${edge.y - w} ${edge.x - h} ${edge.y} ${edge.x} ${edge.y + w}`;
+    else if (top) pts = `${edge.x - w} ${edge.y} ${edge.x} ${edge.y + h} ${edge.x + w} ${edge.y}`;
+    else pts = `${edge.x - w} ${edge.y} ${edge.x} ${edge.y - h} ${edge.x + w} ${edge.y}`;
+    clock = <polyline points={pts} fill="none" stroke={INK} strokeWidth={2.2} strokeLinejoin="miter" />;
   }
   return (
     <g>
@@ -103,6 +107,11 @@ export function hexKeyAt(def: PartDef, local: { x: number; y: number }): number 
   return row * 4 + col;
 }
 
+/** text next to a pin: the bubble already shows inversion, so a trailing "/" becomes an overline */
+function pinText(pin: PinDef): string {
+  return pin.label ?? (pin.name.length > 1 ? pin.name.replace(/\/$/, '') : pin.name);
+}
+
 /** Largest font size (<= max) at which `text` fits inside `width` with a small margin. */
 function fitFont(text: string, width: number, max: number): number {
   const chars = Math.max(1, text.length);
@@ -127,6 +136,15 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
   const rectBody = def.body.kind === 'rect';
   const cx = bb.x + bb.w / 2;
   const cy = bb.y + bb.h / 2;
+
+  // names of boxes with pins on the top/bottom edge go under the part: inside they would hit the pin names
+  const titleBelow =
+    def.body.kind === 'rect' &&
+    !!def.body.label &&
+    def.pins.some((p) => p.y < ((def.body as { y?: number }).y ?? 0) || p.y > ((def.body as { y?: number }).y ?? 0) + (def.body as { height: number }).height);
+
+  // many pins on the top/bottom edge (counters, registers): smaller names so neighbours do not touch
+  const crowdedEdges = def.pins.filter((p) => p.y <= bodyBox(def).y + 1 || p.y >= bodyBox(def).y + bodyBox(def).h - 1).length > 4;
 
   const displayNodes: React.ReactNode[] = [];
 
@@ -313,7 +331,7 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
         {body.kind === 'rect' && (
           <>
             <rect x={body.x ?? 0} y={body.y ?? 0} width={body.width} height={body.height} rx={body.rounded ? 12 : 2} fill={fillC} stroke={ink} strokeWidth={2.4} />
-            {body.label && !(showNames && def.pins.length > 8) && (
+            {body.label && !titleBelow && (
               <text x={(body.x ?? 0) + body.width / 2} y={(body.y ?? 0) + 55} textAnchor="middle" fontSize={fitFont(body.label, body.width, 66)} fontWeight={600} fill="#334155">
                 {body.label}
               </text>
@@ -368,6 +386,7 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
           let tx = edge.x;
           let ty = edge.y;
           let anchor: 'start' | 'middle' | 'end' = 'start';
+          let outside = false;
           if (body.kind === 'gate') {
             // gates: names sit inside the body with a gap from the edge / bubble
             const gap = pin.inverted ? 26 : 16;
@@ -378,20 +397,27 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
           if (body.kind === 'rect' || body.kind === 'shape') {
             const bx = body.kind === 'rect' ? body.x ?? 0 : 0;
             const by = body.kind === 'rect' ? body.y ?? 0 : 0;
-            if (pin.x < bx) {
-              tx = bx + 24;
+            // names keep clear of inversion bubbles and clock wedges drawn on the edge
+            const pad = pin.inverted ? 34 : pin.clock ? 46 : 24;
+            const bw = body.width ?? 0;
+            const bh = body.height ?? 0;
+            if (pin.x <= bx + 1) {
+              tx = bx + pad;
               anchor = 'start';
-            } else if (pin.x > bx + (body.width ?? 0)) {
-              tx = bx + (body.width ?? 0) - 24;
+            } else if (pin.x >= bx + bw - 1) {
+              tx = bx + bw - pad;
               anchor = 'end';
-            } else if (pin.y < by) {
-              tx = pin.x;
-              ty = by + 36;
-              anchor = 'middle';
-            } else if (pin.y > by + (body.height ?? 0)) {
-              tx = pin.x;
-              ty = by + (body.height ?? 0) - 24;
-              anchor = 'middle';
+            } else if (pin.y <= by + 1) {
+              // top / bottom pins: the name goes outside the body, beside the pin, so it cannot hit the labels inside
+              tx = pin.x + 20;
+              ty = by - 16;
+              anchor = 'start';
+              outside = true;
+            } else if (pin.y >= by + bh - 1) {
+              tx = pin.x + 20;
+              ty = by + bh + 46;
+              anchor = 'start';
+              outside = true;
             }
           }
           return (
@@ -400,13 +426,14 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
               {showNames && !hide && (
                 <text
                   x={tx}
-                  y={ty + (pin.y < 0 || pin.y > (body.height ?? 0) ? 0 : 6)}
+                  y={ty + (outside ? 0 : 6)}
                   textAnchor={anchor}
-                  fontSize={body.kind === 'gate' ? 56 : pin.y < 0 || pin.y > (body.height ?? 0) ? 42 : 62}
+                  fontSize={body.kind === 'gate' ? 56 : outside ? (crowdedEdges ? 34 : 46) : Math.max(44, Math.min(62, (body.width ?? 300) * 0.2))}
                   fontFamily="ui-sans-serif, system-ui"
                   fill={live && v === 1 ? '#b91c1c' : '#334155'}
+                  textDecoration={pin.label === undefined && pin.name.endsWith('/') && pin.inverted ? 'overline' : undefined}
                 >
-                  {pin.name}
+                  {pinText(pin)}
                 </text>
               )}
             </g>
@@ -426,6 +453,11 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
             })}
       </g>
 
+      {titleBelow && def.body.kind === 'rect' && (
+        <text x={(bbox.x1 + bbox.x2) / 2} y={bbox.y2 + 62} textAnchor="middle" fontSize={46} fontFamily="ui-sans-serif, system-ui" fill="#64748b" stroke="#fff" strokeWidth={6} paintOrder="stroke" pointerEvents="none">
+          {def.body.label}
+        </text>
+      )}
       {/* reference / value labels, always upright */}
       <text x={bbox.x1} y={bbox.y1 - 46} fontSize={60} fontFamily="ui-sans-serif, system-ui" fontWeight={600} fill="#475569" stroke="#fff" strokeWidth={8} paintOrder="stroke">
         {part.ref}

@@ -280,6 +280,37 @@ function builtinFit(sym: ParsedSymbol, matched: PartDef | undefined): { def: Par
   return { def: matched, dx, dy };
 }
 
+const TIGHT_KINDS = ['dff', 'jkff', 'tff', 'latch', 'reg', 'counter', 'shift', 'mux', 'decoder', 'adder', 'comparator', 'ic'];
+
+/**
+ * Box symbols of the original libraries: pins sit exactly on the body edge, and an inverted pin
+ * (bubble) sits 70 units outside it. Derived from the symmetry of the flip-flop symbols
+ * (D and CLK are 140 from the top and bottom edges).
+ */
+function tightBody(sym: ParsedSymbol, matched: PartDef | undefined): { x: number; y: number; width: number; height: number } | null {
+  if (!matched || !TIGHT_KINDS.includes(matched.behavior.kind) || sym.pins.length < 3) return null;
+  const nonInverting = /\bn\.i\./i.test(sym.name);
+  const pins = sym.pins.map((p) => ({ ...p, bub: !!p.inverted && !(nonInverting && /^(S|R)\/?$/i.test(p.name)) }));
+  const xs = pins.map((p) => p.x);
+  const ys = pins.map((p) => p.y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const midX = (minX + maxX) / 2;
+  const left = pins.filter((p) => p.x <= minX + 1);
+  const right = pins.filter((p) => p.x > midX && p.y > minY + 1 && p.y < maxY - 1);
+  const top = pins.filter((p) => p.y <= minY + 1 && p.x > minX + 1 && p.x < maxX - 1);
+  const bottom = pins.filter((p) => p.y >= maxY - 1 && p.x > minX + 1 && p.x < maxX - 1);
+  if (!left.length || !right.length) return null;
+  const x1 = Math.max(...left.map((p) => (p.bub ? p.x + 70 : p.x)));
+  const x2 = Math.min(...right.map((p) => (p.bub ? p.x - 70 : p.x)));
+  const y1 = top.length ? Math.max(...top.map((p) => (p.bub ? p.y + 70 : p.y))) : minY - 70;
+  const y2 = bottom.length ? Math.min(...bottom.map((p) => (p.bub ? p.y - 70 : p.y))) : maxY + 70;
+  if (x2 - x1 < 100 || y2 - y1 < 100) return null;
+  return { x: x1, y: y1, width: x2 - x1, height: y2 - y1 };
+}
+
 function inferBody(sym: ParsedSymbol, matched: PartDef | undefined): BodyDef {
   const xs = sym.pins.map((p) => p.x);
   const ys = sym.pins.map((p) => p.y);
@@ -316,11 +347,13 @@ function inferBody(sym: ParsedSymbol, matched: PartDef | undefined): BodyDef {
       label: sym.name,
     };
   }
+  const tight = tightBody(sym, matched);
+  if (tight) return { kind: 'rect', ...tight, label: sym.name };
   const bx = minX + 70;
   const by = minY - 70;
   const bw = Math.max(100, maxX - minX - 140);
   const bh = Math.max(100, maxY - minY + 140);
-  return { kind: 'rect', x: bx, y: by, width: bw, height: bh, label: sym.name.length > 18 ? `${sym.name.slice(0, 17)}…` : sym.name };
+  return { kind: 'rect', x: bx, y: by, width: bw, height: bh, label: sym.name };
 }
 
 function makeDef(sym: ParsedSymbol, project: Project, matched: PartDef | undefined): PartDef {
