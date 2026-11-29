@@ -2,10 +2,10 @@
 
 All notable changes are documented here. The release workflow extracts the
 section that matches the version (`scripts/release.sh`), so keep the headings
-exactly `## X.Y.Z`. The `Unreleased` section is moved into the released one by
+exactly `## X.Y.Z`. New entries go under an `## Unreleased` heading, which is renamed to the version by
 `npm run bump X.Y.Z`.
 
-## Unreleased
+## 0.1.4
 
 ### Added
 
