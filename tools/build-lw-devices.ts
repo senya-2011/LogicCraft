@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { parseClfDevices } from '../src/core/io/clfLogic';
 import { buildDeviceDef } from '../src/core/io/clfBuild';
 import type { PartDef } from '../src/core/model';
+import { lwLogicDef } from '../src/core/parts/lwLogic';
 
 const LIBS = ['7400DEVS.CLF', 'DemoLib.clf'];
 const out: { version: 1; libs: { name: string; devices: PartDef[] }[]; unsupported: { lib: string; name: string; reason: string }[] } = { version: 1, libs: [], unsupported: [] };
@@ -21,6 +22,17 @@ for (const lib of LIBS) {
   }
   out.libs.push({ name: lib, devices });
   console.log(lib, devices.length, 'devices converted');
+}
+// exact "Simulation Logic" parts (pins and polarity of the original symbols)
+{
+  const db = JSON.parse(readFileSync('public/lwsymbols.json', 'utf-8')) as { symbols: { name: string; lib: string; pins: { name: string; io: number }[] }[] };
+  const devices: PartDef[] = [];
+  for (const sym of db.symbols.filter((x) => x.lib === 'Simulation Logic.clf')) {
+    const d = lwLogicDef(sym, 'lw:Simulation Logic.clf', 'Simulation Logic.clf');
+    if (d) devices.push(d);
+  }
+  out.libs.push({ name: 'Simulation Logic.clf', devices });
+  console.log('Simulation Logic.clf', devices.length, 'parts with the original pins and polarity');
 }
 const json = JSON.stringify(out);
 writeFileSync('public/lwdevices.json', json);

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Real logic from the original libraries.** The circuits stored inside `7400DEVS.CLF` and `DemoLib.clf` (49 + 2 chips, including the PLA tables and pull-ups) are read and simulated; 24 compared chips agree with independent models. The standard "Simulation Logic" parts (counters, registers, shift registers, adders, decoders, latches, flip-flops) now have the original pins and polarities (e.g. counter CLR active high, EN active low) and pass the original test vectors: `npm run check:vectors` → 25 ok, 0 failed, 4 skipped. Not readable from `.clf`: the behaviour of flat primitives lives in the original program (verified by test vectors instead); DISCRETE/SPICE parts only carry analog metadata.
+
 - Parts have no visible name by default: the text appears only when you set it (Part Info → Reference, or the "Show the name next to the part" checkbox, or a label). Names imported from LogicWorks stay visible. The name label can still be dragged.
 - A new part placed next to others is wired automatically to their free pins (output ↔ input) within a short distance.
 - Library list: "＋ Import library…" and "⚙ Libraries…" at the bottom; resize handle, bubbles and dots keep a sensible size when zoomed out.

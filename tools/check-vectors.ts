@@ -4,9 +4,10 @@
 import { readFileSync } from 'node:fs';
 import { createEmptyProject, pinWorld, uid, type PartInstance } from '../src/core/model';
 import { BUILTIN_DEFS, findDefByName } from '../src/core/parts/library';
+import { lwLogicDef } from '../src/core/parts/lwLogic';
 import { Simulator } from '../src/core/sim/engine';
 
-interface Sym { name: string; lib: string; block: string }
+interface Sym { name: string; lib: string; block: string; pins: { name: string; io: number }[] }
 const db = JSON.parse(readFileSync('public/lwsymbols.json', 'utf-8')) as { symbols: Sym[] };
 const project = createEmptyProject('v');
 const strict = process.argv.includes('--strict');
@@ -40,7 +41,8 @@ for (const sym of db.symbols) {
   const lines = tv.split(/[\r\n]+/).filter((l) => l.length);
   const cols = lines[0].split('\t').slice(1).map(parseCol);
   if (cols.some((c) => !c)) { skipped++; continue; }
-  const def = findDefByName(project, sym.name);
+  const lwd = lwLogicDef({ name: sym.name, pins: (sym as unknown as { pins: { name: string; io: number }[] }).pins }, 'lw:v', 'v');
+  const def = lwd ?? findDefByName(project, sym.name);
   if (!def || /\bn\.i\./i.test(sym.name)) { console.log(`skip  ${sym.name}: ${def ? 'n.i. (covered by the 24-D fixture)' : 'no model'}`); skipped++; continue; }
   const pinByNorm = new Map(def.pins.map((p) => [norm(p.name), p]));
   // vectors sometimes name an active-low pin without the slash (LD for LD/) or the other way round

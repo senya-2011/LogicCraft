@@ -137,6 +137,15 @@ export interface Behavior {
   outActiveLow?: boolean;
   /** programmable logic array: per output a list of product terms (OR of ANDs over the input bits) */
   pla?: { nIn: number; outs: { mask: number; val: number }[][] };
+  /** counters of the original library: pin names, EN is active LOW, CO is an active-low ripple carry */
+  loadPin?: string;
+  upPin?: string;
+  carryPin?: string;
+  enableActiveLow?: boolean;
+  /** shift register serial input */
+  serialIn?: string;
+  /** decoder: EN/ enables on a HIGH level ("Non Inv." variants) */
+  enableActiveHigh?: boolean;
   /** configurable */
   updown?: boolean;
   load?: boolean;

@@ -173,6 +173,12 @@ export class Simulator {
     this.time = 0;
   }
 
+  /** is the asynchronous clear active? (the original libraries clear on a HIGH level, 'inv CLR' variants on LOW) */
+  private clearOn(b: PartDef['behavior'], read: (n: string) => Bit): boolean {
+    if (!b.clearPin) return false;
+    return read(b.clearPin) === (b.clearActiveHigh ? L1 : L0);
+  }
+
   private evaluate(part: SimPart, initial = false): void {
     this.noteDelta();
     const def = part.def;
@@ -321,7 +327,14 @@ export class Simulator {
         if (initial) part.state.q = LX;
         let q = (part.state.q as Bit) ?? LX;
         const en = read(b.enablePin ?? 'EN');
-        if (en === L1) q = read('D');
+        const set = b.setPin ? read(b.setPin) : L1;
+        const clr = b.clearPin ? read(b.clearPin) : L1;
+        const clrActive = b.clearPin ? clr === (b.clearActiveHigh ? L1 : L0) : false;
+        const setActive = b.setPin ? set === (b.setActiveHigh ? L1 : L0) : false;
+        if (clrActive && setActive) q = LX;
+        else if (clrActive) q = L0;
+        else if (setActive) q = L1;
+        else if (en === L1) q = read('D');
         else if (en === LX) q = LX;
         part.state.q = q;
         drive('Q', q);
@@ -335,8 +348,7 @@ export class Simulator {
           for (let i = 0; i < bits; i++) part.state[`q${i}`] = L0;
           part.prevClock = read(b.clockPin ?? 'CLK');
         }
-        const clr = b.clearPin ? read(b.clearPin) : L1;
-        if (b.clearPin && clr === L0) {
+        if (this.clearOn(b, read)) {
           for (let i = 0; i < bits; i++) part.state[`q${i}`] = L0;
         } else {
           const clk = read(b.clockPin ?? 'CLK');
@@ -355,21 +367,22 @@ export class Simulator {
           for (let i = 0; i < bits; i++) part.state[`q${i}`] = L0;
           part.prevClock = read(b.clockPin ?? 'CLK');
         }
-        const clr = b.clearPin ? read(b.clearPin) : L1;
-        if (b.clearPin && clr === L0) {
+        const has = (n: string) => def.pins.some((p) => p.name === n);
+        const ldName = b.loadPin ?? (has('LD/') ? 'LD/' : undefined);
+        const enName = b.enablePin ?? (has('EN') ? 'EN' : undefined);
+        const upName = b.upPin ?? (has('UP') ? 'UP' : undefined);
+        const enOn = (): boolean => (enName ? (b.enableActiveLow ? read(enName) === L0 : read(enName) !== L0) : true);
+        const upOn = (): boolean => (upName ? read(upName) !== L0 : true);
+        if (this.clearOn(b, read)) {
           for (let i = 0; i < bits; i++) part.state[`q${i}`] = L0;
         } else {
           const clk = read(b.clockPin ?? 'CLK');
           if (part.prevClock === L0 && clk === L1) {
-            const ldPin = def.pins.find((p) => p.name === 'LD/');
-            const ld = ldPin ? read('LD/') === L0 : false;
-            const enPin = def.pins.find((p) => p.name === 'EN');
-            const en = enPin ? read('EN') !== L0 : true;
+            const ld = ldName ? read(ldName) === L0 : false;
             if (ld) {
-              for (let i = 0; i < bits; i++) if (def.pins.some((p) => p.name === `D${i}`)) part.state[`q${i}`] = read(`D${i}`);
-            } else if (en) {
-              const upPin = def.pins.find((p) => p.name === 'UP');
-              const up = upPin ? read('UP') !== L0 : true;
+              for (let i = 0; i < bits; i++) if (has(`D${i}`)) part.state[`q${i}`] = read(`D${i}`);
+            } else if (enOn()) {
+              const up = upOn();
               const anyUnknown = Array.from({ length: bits }, (_, i) => part.state[`q${i}`]).some((v) => v !== L0 && v !== L1);
               if (anyUnknown) {
                 for (let i = 0; i < bits; i++) part.state[`q${i}`] = LX; // counting from an unknown value stays unknown
@@ -383,7 +396,17 @@ export class Simulator {
           part.prevClock = clk;
         }
         for (let i = 0; i < bits; i++) drive(`Q${i}`, (part.state[`q${i}`] as Bit) ?? LX);
-        if (def.pins.some((p) => p.name === 'RCO')) {
+        if (b.carryPin && has(b.carryPin)) {
+          // ripple carry out, active low: low while counting is enabled and the counter is at its end
+          const cur = Array.from({ length: bits }, (_, i) => (part.state[`q${i}`] as Bit) ?? LX);
+          if (cur.some((v) => v !== L0 && v !== L1)) drive(b.carryPin, LX);
+          else {
+            const n = cur.reduce<number>((acc, v, i) => acc + (v === L1 ? 1 << i : 0), 0);
+            const atEnd = upOn() ? n === (1 << bits) - 1 : n === 0;
+            drive(b.carryPin, enOn() && atEnd ? L0 : L1);
+          }
+        }
+        if (has('RCO')) {
           const all = Array.from({ length: bits }, (_, i) => (part.state[`q${i}`] as Bit) ?? LX);
           drive('RCO', reduceAnd(all));
         }
@@ -396,17 +419,16 @@ export class Simulator {
           for (let i = 0; i < bits; i++) part.state[`q${i}`] = L0;
           part.prevClock = read(b.clockPin ?? 'CLK');
         }
-        const clr = b.clearPin ? read(b.clearPin) : L1;
-        if (b.clearPin && clr === L0) {
+        if (this.clearOn(b, read)) {
           for (let i = 0; i < bits; i++) part.state[`q${i}`] = L0;
         } else {
           const clk = read(b.clockPin ?? 'CLK');
           if (part.prevClock === L0 && clk === L1) {
-            const shPin = def.pins.find((p) => p.name === 'SH/LD');
-            const shift = shPin ? read('SH/LD') === L1 : true;
+            const shName = b.loadPin ?? (def.pins.some((p) => p.name === 'SH/LD') ? 'SH/LD' : undefined);
+            const shift = shName ? read(shName) === L1 : true;
             if (shift) {
               for (let i = bits - 1; i > 0; i--) part.state[`q${i}`] = (part.state[`q${i - 1}`] as Bit) ?? LX;
-              part.state.q0 = read('SI');
+              part.state.q0 = read(b.serialIn ?? 'SI');
             } else {
               for (let i = 0; i < bits; i++) if (def.pins.some((p) => p.name === `D${i}`)) part.state[`q${i}`] = read(`D${i}`);
             }
@@ -440,7 +462,8 @@ export class Simulator {
         for (let i = 0; i < selects; i++) sels.push(read(`S${i}`));
         const valid = sels.every((s) => s === L0 || s === L1);
         // EN/ (active low): a high level switches every output to its inactive level
-        const enDec = def.pins.some((p) => p.name === 'EN/') ? read('EN/') : L0;
+        const enRaw = def.pins.some((p) => p.name === 'EN/') ? read('EN/') : L0;
+        const enDec: Bit = b.enableActiveHigh && enRaw !== LX ? bitNot(enRaw) : enRaw;
         const idx = valid && enDec === L0 ? sels.reduce<number>((a, s, i) => a + (s === L1 ? 1 << i : 0), 0) : -1;
         if (enDec === LX) {
           for (let i = 0; i < n; i++) if (def.pins.some((p) => p.name === `Q${i}`)) drive(`Q${i}`, LX);
@@ -456,10 +479,10 @@ export class Simulator {
       }
       case 'adder': {
         const bits = b.bits ?? 4;
-        let carry = read('CI');
+        let carry = def.pins.some((p) => p.name === 'CI') ? read('CI') : L0;
         for (let i = 0; i < bits; i++) {
           const a = read(`A${i}`);
-          const bb = read(`B${i}`);
+          const bb = def.pins.some((p) => p.name === `B${i}`) ? read(`B${i}`) : L0; // incrementers have no B
           const s1 = bitXor(a, bb);
           const sum = bitXor(s1, carry);
           const c1 = bitAnd(a, bb);
@@ -467,7 +490,7 @@ export class Simulator {
           carry = bitOr(c1, c2);
           drive(`S${i}`, sum);
         }
-        drive('CO', carry);
+        if (def.pins.some((p) => p.name === 'CO')) drive('CO', carry);
         break;
       }
       case 'comparator': {
