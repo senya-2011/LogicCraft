@@ -33,6 +33,7 @@ import { LibraryPanel, type PendingPart } from './ui/LibraryPanel';
 import { TimingPanel } from './ui/TimingPanel';
 import { StatusBar } from './ui/StatusBar';
 import { ClassicDialog } from './ui/ClassicDialog';
+import { WebDownload } from './ui/WebDownload';
 import { PartInfoDialog } from './ui/PartInfoDialog';
 import type { Tool, View } from './ui/types';
 import {
@@ -853,7 +854,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <ClassicMenu menus={menus} onAction={handleAction} onItemContext={(id) => { const r = recent[Number(id.slice('file.recent.'.length))]; if (r) setRecent(removeRecent(r.path)); }} canUndo={menuStates.canUndo} canRedo={menuStates.canRedo} disabledIds={new Set([...(sim.status === 'running' ? ['sim.step'] : []), ...menuDisabled])} checks={{ 'options.lang.en': getLang() === 'en', 'options.lang.ru': getLang() === 'ru', 'options.grid': project.settings.showGrid, 'options.pinNames': project.settings.showPinNames, 'options.levelColors': levelColors, 'view.drawToolbar': showDrawBar, 'view.simToolbar': showSimBar, 'view.statusbar': showStatus, 'window.timing': timingOpen, 'window.library': showLibrary, 'sim.runStop': sim.status === 'running', 'sim.addAuto': autoAdd, [`window.doc.${activeDocRef.current}`]: true }} />
+      <ClassicMenu right={isTauri ? undefined : <WebDownload />} menus={menus} onAction={handleAction} onItemContext={(id) => { const r = recent[Number(id.slice('file.recent.'.length))]; if (r) setRecent(removeRecent(r.path)); }} canUndo={menuStates.canUndo} canRedo={menuStates.canRedo} disabledIds={new Set([...(sim.status === 'running' ? ['sim.step'] : []), ...menuDisabled])} checks={{ 'options.lang.en': getLang() === 'en', 'options.lang.ru': getLang() === 'ru', 'options.grid': project.settings.showGrid, 'options.pinNames': project.settings.showPinNames, 'options.levelColors': levelColors, 'view.drawToolbar': showDrawBar, 'view.simToolbar': showSimBar, 'view.statusbar': showStatus, 'window.timing': timingOpen, 'window.library': showLibrary, 'sim.runStop': sim.status === 'running', 'sim.addAuto': autoAdd, [`window.doc.${activeDocRef.current}`]: true }} />
       <Toolbars tool={tool} onTool={onTool} onAction={handleAction} timeNs={sim.time} running={sim.status === 'running'} paused={sim.status === 'paused'} speed={sim.speed} onSpeed={sim.setSpeed} autoAdd={autoAdd} showDraw={showDrawBar} showSim={showSimBar} />
       <div className="main">
         <div className="workspace-col">

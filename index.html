@@ -7,10 +7,22 @@
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png" />
     <link rel="icon" href="./favicon.ico" sizes="any" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <meta name="description" content="LogicCraft — редактор схем и симулятор цифровой логики в стиле LogicWorks 4: работает в браузере, есть приложения для macOS, Windows и Linux." />
+    <meta property="og:title" content="LogicCraft" />
+    <meta property="og:description" content="Редактор схем и симулятор цифровой логики в стиле LogicWorks 4." />
+    <meta property="og:image" content="./icon-512.png" />
+    <style>
+      #splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #fff; font: 14px system-ui, sans-serif; color: #444; }
+      #splash img { width: 128px; height: 128px; }
+      #splash .bar { width: 120px; height: 4px; background: #e5e7eb; border-radius: 2px; overflow: hidden; }
+      #splash .bar::after { content: ''; display: block; height: 100%; width: 40%; background: #22c55e; animation: splash 1s ease-in-out infinite alternate; }
+      @keyframes splash { from { margin-left: 0; } to { margin-left: 60%; } }
+      @media (prefers-color-scheme: dark) { #splash { background: #101720; color: #cbd5e1; } }
+    </style>
     <title>LogicCraft — схемотехника и логическое моделирование</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div id="splash"><img src="./icon-192.png" alt="LogicCraft" /><div>LogicCraft</div><div class="bar"></div></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

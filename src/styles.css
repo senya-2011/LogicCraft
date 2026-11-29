@@ -23,6 +23,12 @@ button { cursor: default; }
   padding: 0 2px;
 }
 .menu { position: relative; display: flex; }
+.menubar-right { margin-left: auto; display: flex; align-items: center; gap: 8px; padding-right: 6px; font-size: 11px; white-space: nowrap; overflow: hidden; }
+.web-download { display: flex; align-items: center; gap: 8px; }
+.web-download .wd-label { color: #444; }
+.web-download .wd-link { color: #0000c0; text-decoration: underline; }
+.web-download .wd-link.mine { font-weight: 700; }
+@media (max-width: 1100px) { .web-download .wd-link:not(.mine):not(:last-child) { display: none; } }
 .menu-title {
   border: none; background: transparent; padding: 3px 8px 2px; height: 20px;
   font-size: 11px; color: #000;

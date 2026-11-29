@@ -329,3 +329,28 @@ export async function fetchLatestRelease(): Promise<{ tag: string; url: string }
     return null;
   }
 }
+
+
+export interface ReleaseAsset {
+  name: string;
+  url: string;
+}
+
+/** Published assets of the latest GitHub release (empty when offline). */
+export async function fetchLatestAssets(): Promise<{ tag: string; page: string; assets: ReleaseAsset[] } | null> {
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 6000);
+    const res = await fetch('https://api.github.com/repos/senya-2011/LogicCraft/releases/latest', { signal: ctl.signal, headers: { Accept: 'application/vnd.github+json' } });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const j = await res.json();
+    if (typeof j.tag_name !== 'string' || !Array.isArray(j.assets)) return null;
+    const assets: ReleaseAsset[] = j.assets
+      .filter((a: { name?: unknown; browser_download_url?: unknown }) => typeof a.name === 'string' && typeof a.browser_download_url === 'string')
+      .map((a: { name: string; browser_download_url: string }) => ({ name: a.name, url: a.browser_download_url }));
+    return { tag: j.tag_name, page: typeof j.html_url === 'string' ? j.html_url : `${REPO_URL}/releases`, assets };
+  } catch {
+    return null;
+  }
+}

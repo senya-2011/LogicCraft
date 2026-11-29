@@ -19,7 +19,7 @@ function splitShortcut(text: string): { label: string; shortcut?: string } {
   return { label: a, shortcut: b };
 }
 
-export function ClassicMenu({ menus, onAction, canUndo, canRedo, checks = {}, disabledIds, onItemContext }: { onItemContext?: (id: string) => void; menus: MenuDef[]; onAction: (id: string) => void; canUndo: boolean; canRedo: boolean; checks?: Record<string, boolean>; disabledIds?: Set<string> }) {
+export function ClassicMenu({ menus, onAction, canUndo, canRedo, checks = {}, disabledIds, onItemContext, right }: { right?: React.ReactNode; onItemContext?: (id: string) => void; menus: MenuDef[]; onAction: (id: string) => void; canUndo: boolean; canRedo: boolean; checks?: Record<string, boolean>; disabledIds?: Set<string> }) {
   useLang();
   const [open, setOpen] = useState<number | null>(null);
   const [ctx, setCtx] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -77,6 +77,7 @@ export function ClassicMenu({ menus, onAction, canUndo, canRedo, checks = {}, di
           )}
         </div>
       ))}
+      {right && <div className="menubar-right">{right}</div>}
       {ctx && (
         <div className="context-menu recent-ctx" style={{ position: 'fixed', left: ctx.x, top: ctx.y, zIndex: 900 }}>
           <button onClick={() => { onItemContext?.(ctx.id); setCtx(null); setOpen(null); }}>{t('Remove from recent')}</button>
