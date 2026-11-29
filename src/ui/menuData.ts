@@ -35,7 +35,18 @@ export interface DocItem {
   name: string;
 }
 
-export function buildMenus(recent: RecentItem[] = [], docs: DocItem[] = []): MenuDef[] {
+export function buildMenus(recent: RecentItem[] = [], docs: DocItem[] = [], web = false): MenuDef[] {
+  const menus = buildMenusRaw(recent, docs);
+  if (!web) return menus;
+  // a browser tab cannot close itself: no Exit in the web version
+  return menus.map((m) => {
+    const entries = m.entries.filter((e) => !('id' in e && e.id === 'file.exit'));
+    while (entries.length && 'sep' in entries[entries.length - 1]) entries.pop();
+    return { ...m, entries };
+  });
+}
+
+function buildMenusRaw(recent: RecentItem[], docs: DocItem[]): MenuDef[] {
   return [
     {
       label: '&File',

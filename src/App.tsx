@@ -51,6 +51,7 @@ import {
   fetchLatestRelease,
   readFileAt,
   getRecent,
+  addRecentWeb,
   addRecent,
   removeRecent,
   type OpenedFile,
@@ -147,7 +148,7 @@ export default function App() {
   const docNames = docsRef.current.map((d) => ({ id: d.id, name: d.id === activeDocRef.current ? project.name : d.state?.present.name ?? 'Circuit.cct' }));
   const docNamesKey = docNames.map((d) => `${d.id}:${d.name}`).join('|');
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const menus = useMemo(() => buildMenus(recent, docNames), [recent, docNamesKey, docsTick]);
+  const menus = useMemo(() => buildMenus(recent, docNames, !isTauri), [recent, docNamesKey, docsTick]);
   const shortcutMap = useMemo(() => {
     const m = new Map<string, string>();
     for (const menu of menus) for (const en of menu.entries) if ('id' in en && en.shortcut) m.set(en.shortcut.toUpperCase().replace('CTRL+SHIFT+', 'Ctrl+Shift+').replace(/^CTRL\+/, 'Ctrl+'), en.id);
@@ -546,6 +547,7 @@ export default function App() {
         notify(`Opened ${f.name}`);
       }
       if (f.path) setRecent(addRecent(f.path));
+      else if (!isTauri) void addRecentWeb(f.name, f.bytes).then(setRecent);
     },
     [showProject, notify],
   );
@@ -592,8 +594,10 @@ export default function App() {
   const saveAs = useCallback(async () => {
     try {
       const name = safeFileName(project.name, '.lcraft');
-      const path = await saveTextAs(name, serializeProject(project));
+      const text = serializeProject(project);
+      const path = await saveTextAs(name, text);
       if (path) {
+        if (!isTauri) void addRecentWeb(path, new TextEncoder().encode(text)).then(setRecent);
         setProjectPath(path);
         doc.markSaved();
         notify(`Saved ${path.split(/[\\/]/).pop()}`);

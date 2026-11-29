@@ -189,6 +189,12 @@ export async function openManyFiles(): Promise<OpenedFile[]> {
 }
 
 export async function readFileAt(path: string): Promise<OpenedFile> {
+  if (path.startsWith(WEB_PREFIX)) {
+    const name = path.slice(WEB_PREFIX.length);
+    const bytes = await idbGet(name);
+    if (!bytes) throw new Error('file is no longer stored');
+    return { name, bytes };
+  }
   const bytes = await invoke<number[]>('read_binary_file', { path });
   return { path, name: path.split(/[\\/]/).pop() ?? 'file', bytes: new Uint8Array(bytes) };
 }
@@ -198,6 +204,64 @@ export interface RecentFile {
   name: string;
 }
 const RECENT_KEY = 'logiccraft.recent';
+/** In the browser there are no file paths: recent files keep a copy of their bytes in IndexedDB. */
+const WEB_PREFIX = 'idb:';
+const WEB_LIMIT = 8 * 1024 * 1024;
+
+function idb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('logiccraft', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('recent');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function idbGet(name: string): Promise<Uint8Array | null> {
+  try {
+    const db = await idb();
+    return await new Promise((resolve) => {
+      const r = db.transaction('recent').objectStore('recent').get(name);
+      r.onsuccess = () => resolve(r.result ? new Uint8Array(r.result as ArrayBuffer) : null);
+      r.onerror = () => resolve(null);
+    });
+  } catch {
+    return null;
+  }
+}
+async function idbPut(name: string, bytes: Uint8Array): Promise<void> {
+  try {
+    const db = await idb();
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction('recent', 'readwrite');
+      tx.objectStore('recent').put(bytes.slice().buffer, name);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch {
+    /* storage unavailable: the entry just will not open later */
+  }
+}
+async function idbDelete(name: string): Promise<void> {
+  try {
+    const db = await idb();
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction('recent', 'readwrite');
+      tx.objectStore('recent').delete(name);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch {
+    /* ignore */
+  }
+}
+
+function saveRecent(list: RecentFile[]): void {
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+  } catch {
+    /* ignore */
+  }
+}
 
 export function getRecent(): RecentFile[] {
   try {
@@ -211,24 +275,28 @@ export function getRecent(): RecentFile[] {
 export function addRecent(path: string): RecentFile[] {
   const name = path.split(/[\\/]/).pop() ?? path;
   const list = [{ path, name }, ...getRecent().filter((r) => r.path !== path)].slice(0, 10);
-  try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify(list));
-  } catch {
-    /* ignore */
-  }
+  saveRecent(list);
+  return list;
+}
+
+/** Browser version: remember a file (name + bytes) so it can be reopened from File > Recent. */
+export async function addRecentWeb(name: string, bytes: Uint8Array): Promise<RecentFile[]> {
+  if (bytes.length > WEB_LIMIT) return getRecent();
+  await idbPut(name, bytes);
+  const path = WEB_PREFIX + name;
+  const old = getRecent();
+  const list = [{ path, name }, ...old.filter((r) => r.path !== path)].slice(0, 10);
+  for (const r of old.slice(9)) if (r.path.startsWith(WEB_PREFIX)) void idbDelete(r.path.slice(WEB_PREFIX.length));
+  saveRecent(list);
   return list;
 }
 
 export function removeRecent(path: string): RecentFile[] {
+  if (path.startsWith(WEB_PREFIX)) void idbDelete(path.slice(WEB_PREFIX.length));
   const list = getRecent().filter((r) => r.path !== path);
-  try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify(list));
-  } catch {
-    /* ignore */
-  }
+  saveRecent(list);
   return list;
 }
-
 
 export const REPO_URL = 'https://github.com/senya-2011/LogicCraft';
 
