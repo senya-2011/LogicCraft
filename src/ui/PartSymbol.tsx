@@ -150,6 +150,14 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
 
   const displayNodes: React.ReactNode[] = [];
 
+  if (def.behavior.kind === 'port') {
+    displayNodes.push(
+      <text key="port" x={140} y={64} textAnchor="middle" fontSize={46} fontWeight={600} fontFamily="ui-sans-serif, system-ui" fill={ink}>
+        {part.props.name ?? 'P'}
+      </text>,
+    );
+  }
+
   if (def.behavior.kind === 'probe') {
     const v = live ? inVal : undefined;
     const pcx = rectBody ? bb.x + bb.w / 2 : 90;

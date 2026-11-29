@@ -14,7 +14,9 @@ import { pinWorld, uid, type PartInstance, type Wire } from '../src/core/model';
 import { patchPart, normalizeForExport } from '../src/core/edit';
 import { trimOverlap } from '../src/core/wireEdit';
 import { gateBounds } from '../src/core/parts/render';
-import { buildAdder, buildCounter } from './demos';
+import { buildAdder, buildCounter, buildNestedAdderCircuit } from './demos';
+import { flattenSheet } from '../src/core/sim/flatten';
+import { buildNetlist } from '../src/core/connectivity';
 import { importCct } from '../src/core/io/cct';
 import { exportCct } from '../src/core/io/cctExport';
 import type { LwSymbolDb } from '../src/core/io/lwSymbols';
@@ -319,5 +321,24 @@ quad('74_30', [[['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], 'Y']], (b) => 1 - b.re
   const out = exportCct(r.project, sh, db);
   const back = importCct(out.bytes, 'rt.cct').project.sheets[0].parts.map((p) => p.ref).sort().join(',');
   expect('instance names survive export/import', back, refs.slice().sort().join(','));
+}
+{ // user-made parts: XOR from NANDs -> half adder -> full adder, nested; the simulator expands them
+  const proj = buildNestedAdderCircuit();
+  const dm = new Map([...BUILTIN_DEFS, ...proj.customDefs].map((d) => [d.id, d]));
+  const flat = flattenSheet(proj.sheets[0], dm);
+  expect('nested parts expanded without warnings', flat.warnings.length, 0);
+  expect('expanded circuit has more parts than the drawing', flat.sheet.parts.length > proj.sheets[0].parts.length ? 1 : 0, 1);
+  const sim = new Simulator(flat.sheet, flat.defs, {});
+  for (let v = 0; v < 8; v++) {
+    const a = v & 1, b = (v >> 1) & 1, c = (v >> 2) & 1;
+    sim.setInput('swA', a); sim.setInput('swB', b); sim.setInput('swC', c); sim.settle();
+    expect(`nested adder ${a}+${b}+${c} sum`, sim.getPinValue('pSum', 'IN'), (a + b + c) & 1);
+    expect(`nested adder ${a}+${b}+${c} carry`, sim.getPinValue('pCout', 'IN'), (a + b + c) >> 1);
+  }
+  // outer nets keep their ids after expanding (the canvas colours wires by these ids)
+  const outer = buildNetlist(proj.sheets[0], dm);
+  const inner = buildNetlist(flat.sheet, flat.defs);
+  const same = outer.nets.every((n, i) => inner.nets[i] && inner.nets[i].name === n.name);
+  expect('net ids of the drawn circuit are preserved', same ? 1 : 0, 1);
 }
 console.log(`total: ${tests} checks, ${failed} failures`);

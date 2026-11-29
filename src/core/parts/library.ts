@@ -945,8 +945,33 @@ const icDefs: PartDef[] = [
 /* Registry                                                           */
 /* ------------------------------------------------------------------ */
 
+/** Port In / Out / InOut: the inputs and outputs of a user-made part when it is drawn as a circuit. */
+function portDefs(): PartDef[] {
+  const mk = (id: string, pinX: number, shape: [number, number][], desc: string): PartDef => ({
+    id,
+    name: id,
+    category: 'Порты',
+    prefix: 'PORT',
+    pins: [{ name: 'P', x: pinX, y: 50, dir: 'passive', hideName: true }],
+    body: { kind: 'shape', width: 280, height: 100, prims: [{ t: 'poly', pts: shape, close: true, fill: '#e0f2fe' }] },
+    behavior: { kind: 'port' },
+    defaults: { name: 'P1' },
+    description: desc,
+    keywords: ['port', 'порт'],
+    source: 'builtin',
+  });
+  return [
+    // the signal enters the circuit: pin on the right
+    mk('Port In', 280, [[0, 10], [220, 10], [270, 50], [220, 90], [0, 90]], 'Вход самодельной детали'),
+    // the signal leaves the circuit: pin on the left
+    mk('Port Out', 0, [[60, 10], [280, 10], [280, 90], [60, 90], [10, 50]], 'Выход самодельной детали'),
+    mk('Port InOut', 280, [[40, 10], [220, 10], [270, 50], [220, 90], [40, 90], [10, 50]], 'Двунаправленный вывод самодельной детали'),
+  ];
+}
+
 export const BUILTIN_DEFS: PartDef[] = [
   ...gateDefs,
+  ...portDefs(),
   ...ioDefs,
   ...powerDefs(),
   ...ffDefs,
@@ -964,6 +989,7 @@ export const CATEGORY_ORDER = [
   'Ввод / вывод',
   'Микросхемы 74xx',
   'Питание',
+  'Порты',
 ];
 
 export function getDef(project: Project, defId: string): PartDef | undefined {

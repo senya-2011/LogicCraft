@@ -106,6 +106,22 @@ export function buildNetlist(sheet: Sheet, defs: Map<string, PartDef>): Netlist 
     }
   }
 
+  // explicit pin-to-pin links (expanded user-made parts)
+  if (sheet.links?.length) {
+    const byId = new Map(sheet.parts.map((p) => [p.id, p]));
+    const pinPoint = (ref: { part: string; pin: string }): Point | null => {
+      const part = byId.get(ref.part);
+      const def = part ? defs.get(part.defId) : undefined;
+      const pin = def?.pins.find((q) => q.name === ref.pin);
+      return part && pin ? pinWorld(part, pin) : null;
+    };
+    for (const l of sheet.links) {
+      const a = pinPoint(l.a);
+      const b = pinPoint(l.b);
+      if (a && b) uf.union(addPoint(a), addPoint(b));
+    }
+  }
+
   // T-junctions: a wire vertex lying on another wire's segment connects.
   for (const [k, p] of points) {
     for (const s of segs) {

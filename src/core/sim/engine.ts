@@ -469,6 +469,8 @@ export class Simulator {
         this.evaluateIC(part, read, drive, initial);
         break;
       }
+      case 'port': // joined to the outer pin by flatten.ts, nothing to compute
+      case 'subcircuit': // its pins are joined to the inner ports; the inner parts do the work
       case 'unknown':
       default:
         break;

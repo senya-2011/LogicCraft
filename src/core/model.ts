@@ -100,6 +100,8 @@ export type DeviceKind =
   | 'rom'
   | 'keyboard'
   | 'ic'
+  | 'port'
+  | 'subcircuit'
   | 'unknown';
 
 export interface Behavior {
@@ -136,6 +138,13 @@ export interface Behavior {
   load?: boolean;
 }
 
+/** The circuit inside a user-made part (see src/core/sim/flatten.ts). Ports are `Port In/Out/InOut` parts named by props.name. */
+export interface InnerCircuit {
+  sheet: Sheet;
+  /** custom definitions used inside (builtin ones are looked up by id) */
+  defs: PartDef[];
+}
+
 export interface PartDef {
   id: string;
   name: string;
@@ -147,6 +156,10 @@ export interface PartDef {
   description?: string;
   keywords?: string[];
   defaults?: Record<string, string>;
+  /** circuit inside a user-made part */
+  inner?: InnerCircuit;
+  /** id of the library this part belongs to */
+  libId?: string;
   /** where this definition came from */
   source?: 'builtin' | 'imported' | 'subcircuit';
   /** for imported symbols: original library / unit */
@@ -188,8 +201,15 @@ export interface LabelItem {
   size?: number;
 }
 
+/** explicit electrical connection between two pins (used by the simulator when it expands user-made parts) */
+export interface PinLink {
+  a: { part: string; pin: string };
+  b: { part: string; pin: string };
+}
+
 export interface Sheet {
   id: string;
+  links?: PinLink[];
   name: string;
   parts: PartInstance[];
   wires: Wire[];
