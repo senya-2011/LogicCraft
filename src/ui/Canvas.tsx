@@ -53,6 +53,8 @@ interface CanvasProps {
   levelColors?: boolean;
   onProbe?: (netId: number | null, name: string) => void;
   onWirePicked: (id: string, p: Point, segment: boolean) => void;
+  onPushInto?: (partId: string) => void;
+  onExpand?: (partId: string) => void;
   onDeleteBranch: (id: string, p: Point) => void;
   onSetWireColor: (ids: string[], color: string | undefined, wholeNet: boolean) => void;
   sim: SimDisplay;
@@ -174,6 +176,8 @@ export function Canvas(props: CanvasProps) {
     onTextRequest,
     onRenameWire,
     onWirePicked,
+    onPushInto,
+    onExpand,
     onProbe,
     levelColors,
     onDeleteBranch,
@@ -1191,6 +1195,13 @@ export function Canvas(props: CanvasProps) {
           {menu.hit?.kind === 'part' && (
             <>
               <button onClick={() => { onEditPart(menu.hit!.kind === 'part' ? menu.hit!.part.id : ''); setMenu(null); }}>{t('Properties')}</button>
+              {defs.get(menu.hit.part.defId)?.inner && (
+                <>
+                  <button onClick={() => { onPushInto?.(menu.hit!.kind === 'part' ? menu.hit!.part.id : ''); setMenu(null); }}>{t('Push Into')}</button>
+                  <button onClick={() => { onExpand?.(menu.hit!.kind === 'part' ? menu.hit!.part.id : ''); setMenu(null); }}>{t('Expand into circuit')}</button>
+                  <hr />
+                </>
+              )}
               <button onClick={() => { onRotateSelection(); setMenu(null); }}>{t('Rotate (R)')}</button>
               <button onClick={() => { onMirrorSelection(); setMenu(null); }}>{t('Mirror (M)')}</button>
               <hr />

@@ -143,7 +143,8 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
   const titleBelow =
     def.body.kind === 'rect' &&
     !!def.body.label &&
-    def.pins.some((p) => p.y < ((def.body as { y?: number }).y ?? 0) || p.y > ((def.body as { y?: number }).y ?? 0) + (def.body as { height: number }).height);
+    (def.behavior.kind === 'subcircuit' ||
+    def.pins.some((p) => p.y < ((def.body as { y?: number }).y ?? 0) || p.y > ((def.body as { y?: number }).y ?? 0) + (def.body as { height: number }).height));
 
   // many pins on the top/bottom edge (counters, registers): smaller names so neighbours do not touch
   const crowdedEdges = def.pins.filter((p) => p.y <= bodyBox(def).y + 1 || p.y >= bodyBox(def).y + bodyBox(def).h - 1).length > 4;

@@ -3,7 +3,7 @@ import type { PartDef, PartInstance } from '../core/model';
 import { t } from '../i18n';
 import { ClassicDialog } from './ClassicDialog';
 
-export function PartInfoDialog({ part, def, onClose, onApply }: { part: PartInstance; def?: PartDef; onClose: () => void; onApply: (patch: Partial<PartInstance>) => void }) {
+export function PartInfoDialog({ part, def, onClose, onApply, onPushInto, onExpand }: { part: PartInstance; def?: PartDef; onClose: () => void; onApply: (patch: Partial<PartInstance>) => void; onPushInto?: () => void; onExpand?: () => void }) {
   const [refName, setRef] = useState(part.ref);
   const [label, setLabel] = useState(part.label ?? '');
   const [value, setValue] = useState(part.props.value ?? '');
@@ -39,6 +39,13 @@ export function PartInfoDialog({ part, def, onClose, onApply }: { part: PartInst
       <fieldset className="groupbox">
         <legend>Part</legend>
         <div className="form-row"><label>{t('Type')}</label><div className="form-value">{def?.name ?? part.defId}</div></div>
+        {def?.inner && (
+          <div className="form-row">
+            <label>{t('Inside')}</label>
+            <button type="button" className="win-btn" onClick={() => { onClose(); onPushInto?.(); }}>{t('Open inside')}</button>
+            <button type="button" className="win-btn" onClick={() => { onClose(); onExpand?.(); }}>{t('Expand into circuit')}</button>
+          </div>
+        )}
         <div className="form-row"><label>{t('Reference')}</label><input className="classic-input" value={refName} onChange={(e) => setRef(e.target.value)} /></div>
         <div className="form-row"><label>{t('Value / label')}</label><input className="classic-input" value={label} onChange={(e) => setLabel(e.target.value)} /></div>
       </fieldset>
