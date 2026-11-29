@@ -24,7 +24,7 @@ jobs:
       version: ${{ steps.v.outputs.version }}
       ref: ${{ steps.ref.outputs.ref }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && github.ref_name || github.ref }}
 
@@ -81,7 +81,7 @@ jobs:
             args: --bundles deb,appimage
     runs-on: ${{ matrix.platform }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.ref }}
 
