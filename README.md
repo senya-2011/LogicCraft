@@ -1,42 +1,135 @@
-<p align="center"><img src="branding/logo-animated.svg" alt="LogicCraft" width="420" /></p>
+<p align="center"><img src="branding/logo-animated.svg" alt="LogicCraft" width="440" /></p>
+
+<p align="center">
+  <b>English</b> · <a href="README.ru.md">Русский</a>
+</p>
 
 # LogicCraft
 
-![Схема NAND с симуляцией и диаграммой Timing](docs/screenshots/nand-simulation.png)
+**LogicCraft is a free schematic editor and digital-logic simulator.** Draw a circuit from gates, flip-flops, counters and chips, click the switches and watch the signal travel along the wires right away: a red wire is 1, a blue wire is 0. A Timing diagram sits underneath, like on a real logic analyzer.
 
-Редактор схем и симулятор цифровой логики (Rust + Tauri + React/TypeScript) с интерфейсом классического LogicWorks 4. Работает как приложение для **macOS, Windows и Linux** (всё собирается GitHub Actions) и как **веб-версия** в браузере. Текущая версия указана в [CHANGELOG.md](CHANGELOG.md) и в Help → About. Цель проекта — полный паритет с LogicWorks 4, а затем веб-версия и остальные платформы. Приложение учебное.
+It is a modern replacement for the classic **LogicWorks 4**: the same familiar interface, the same part libraries and `.cct` files, but it runs on macOS, Windows, Linux and right in the browser. It is an educational project: handy for digital-design courses, and student circuits made in LogicWorks open without any rework.
 
-## Что уже есть
+**Why it exists**
 
-Главное окно и меню Simulation (скриншоты обновляются командой `npm run screenshots`):
+- The original LogicWorks only runs on old versions of Windows. LogicCraft runs anywhere, including without installation (the web version).
+- Circuits move in both directions: `.cct` can be opened and saved (the export is readable by the real LogicWorks 4), and the native `.lcraft` format additionally keeps colors and sizes.
+- Open source: you can study how the simulator works and add your own parts and models.
 
-![Главное окно](docs/screenshots/main.png)
+## Try it
 
-![Меню Simulation](docs/screenshots/menu-simulation.png)
+- **In the browser:** <https://senya-2011.github.io/LogicCraft/> (the site is updated with every release).
+- **Desktop app:** the latest release on the [Releases](https://github.com/senya-2011/LogicCraft/releases/latest) page (macOS, Windows, Linux).
+- **Examples:** the [`examples/`](examples) folder (a full adder and a counter). Open a file with File → Open.
 
+## What it looks like
 
-- Интерфейс как у оригинала: меню File, Edit, View, Schematic, Simulation, Window, Help; два тулбара с оригинальными иконками; палитра библиотек справа; окно Timing снизу. EN и RU (Help → English / Русский).
-- Схема: детали из библиотек `.clf` (10 библиотек, 523 детали), ортогональные провода, T-соединения, имена цепей, поворот и отражение, копирование (вставка по курсору), Zap, пробник сигнала. Детали получают имена по типу (`NAND1`, `NOT2`, `XOR1`), инвертор и буфер рисуются равносторонним треугольником.
-- Вид деталей: размер (в процентах), заливка, контур и цвет индикации у каждой детали (двойной клик → Part Info → Appearance). По умолчанию всё как в оригинале. Провода, подключённые к детали, следуют за выводами при смене размера.
-- Индикаторы: 7-сегментный (выводы `0..6` = сегменты a–g, `dot`), Hex и ASCII, LED; цвет настраивается.
-- Провода: клик выделяет весь провод (с подсветкой), Ctrl/Cmd-клик или правый клик — один участок; перетаскивание сегментов и вершин, «ступеньки» (Alt), начало провода из узла, пина или с провода; провод, заканчивающийся на узле, не дублирует существующий; удаление участка до узла или всего провода; цвет провода или всей цепи (в меню правого клика по целому проводу стоит «Whole net»); имя цепи — двойной клик или правый клик.
-- Симуляция: переключатели, кнопки, hex-клавиатура и пробы работают без запуска; Run, Pause, Step, Reset; триггеры и защёлки стартуют в неизвестном состоянии (X), Clear Unknowns; индикатор неустойчивости.
-- Timing: диаграмма, масштаб, автодобавление сигналов.
-- Файлы: свой формат `.lcraft` (JSON; хранит цвета, размеры, свои определения деталей; старые `.lwlab` открываются), импорт `.cct`, **экспорт `.cct` для LogicWorks 4** (с настройками вида по умолчанию: размер и цвета в `.cct` не попадают, провода возвращаются на штатные позиции выводов), экспорт SVG и PNG (с цветами и названиями цепей).
-- Несколько документов: File → Open принимает несколько файлов сразу, открытые документы перечислены в меню Window; File → список недавних файлов (правый клик по пункту → «Remove from recent», внизу «Clear recent files»). Список недавних работает в приложении (в браузере у файлов нет путей).
-- Help → About: версия, ссылка на GitHub и проверка новой версии (запрос к GitHub; без интернета строка просто не показывается).
-- Логика деталей проверена скриптом `tools/check-parts.ts` (589 проверок: вентили, триггеры, счётчики, мультиплексоры, сумматоры, часть микросхем 74xx, размеры деталей и экспорт, обрезка проводов, форма инвертора).
+A full adder: switches A=1, B=0, Cin=1, wires colored by signal level, probes show Sum=0 and Cout=1.
 
-## Чего нет (заглушки)
+![Full adder](docs/screenshots/adder.png)
 
-Всё, что ещё не сделано, имеет номер `T-NNN` в [docs/TASKS.md](docs/TASKS.md) (с приоритетами P0–P3). В программе такие пункты открывают диалог «Not implemented yet» с номером.
+A 0…F counter: clock generator, counter, hex display. The Timing diagram at the bottom shows CLK and Q0…Q3.
 
-| Где в программе | Задача |
+![Counter with the Timing diagram](docs/screenshots/counter.png)
+
+The menus follow the original (File, Edit, View, Schematic, Simulation, Window, Help):
+
+![Simulation menu](docs/screenshots/menu-simulation.png)
+
+## Features
+
+- **Original-style interface:** menus, two toolbars with the original icons, a library palette on the right, the Timing window at the bottom. English and Russian (Help → English / Русский).
+- **Parts:** 10 `.clf` libraries, 523 parts. Parts are named by type (`NAND1`, `NOT2`, `XOR1`); inverters and buffers are drawn as equilateral triangles.
+- **Wires:** a click selects the whole wire with a glow, Ctrl/Cmd-click or right-click picks a single piece. Drag segments and vertices, jogs (Alt), start a wire from a junction, a pin or another wire. A wire that ends on a junction does not duplicate the existing one. Color a wire or a whole net, name a net (double-click).
+- **Part appearance:** size, fill, outline and display color for every part (double-click → Part Info → Appearance). Defaults match the original.
+- **Displays:** 7-segment (pins `0..6` = segments a–g and `dot`), Hex, ASCII, LED.
+- **Simulation:** switches, buttons, the hex keyboard and probes work instantly, without starting a run. Run, Pause, Step, Reset. Flip-flops and latches start in the unknown state (X); Clear Unknowns and an instability indicator are available.
+- **Timing:** diagram, zoom, signals added automatically.
+- **Files:** `.lcraft` (native format: JSON that keeps colors, sizes and custom parts; old `.lwlab` files still open), `.cct` import and export, SVG and PNG export. A `.cct` gets the default size and colors, and wires return to the standard pin positions.
+- **Several documents:** File → Open accepts several files at once, open documents are listed in the Window menu, and there is a recent-files list (right-click an entry to remove it).
+- **Splash and loading indicator:** an animated logo (a signal runs through NOT + OR → AND → a lamp). It is shown at startup and during long operations, and it always plays to the end of a cycle.
+- **Help → About:** version, a GitHub link and a new-version check (needs internet; offline the line is simply not shown).
+- **Checks:** `tools/check-parts.ts` runs 606 automated checks of part logic and the demo circuits.
+
+## Installing a release
+
+Download a file from the Releases page (or use the "Download app" links in the top-right corner of the web version): macOS Apple Silicon (M1 and newer) — `...aarch64.dmg`, Intel Mac — `...x64.dmg`, Windows — `.msi` or `.exe`, Linux — `.AppImage` or `.deb`.
+
+**macOS.** The app is ad-hoc signed (no Apple Developer certificate), so macOS asks for confirmation on first launch: drag LogicCraft to Applications, then right-click the app → Open → Open (or System Settings → Privacy & Security → "Open Anyway"). If macOS says the file is "damaged", remove the quarantine flag that the browser adds:
+
+```bash
+xattr -cr /Applications/LogicCraft.app
+```
+
+**Windows.** SmartScreen may show "Unknown publisher": More info → Run anyway.
+
+**Linux.** AppImage: `chmod +x LogicCraft-*.AppImage && ./LogicCraft-*.AppImage` (needs WebKitGTK 4.1). Or `sudo apt install ./LogicCraft-*.deb`. The Linux build was added to the release workflow recently and has not been tested on real distributions yet.
+
+## Keyboard shortcuts
+
+Letter keys work on any keyboard layout (English, Russian, …).
+
+| Key | Action |
 |---|---|
-| Edit → Draw Bus, Schematic → New Breakout (шины) | T-001 |
-| Schematic → Push Into / Pop Up / Attach / Detach / Discard Sub-circuit (серые, иерархия) | T-002 |
-| Window → Cascade, Tile (несколько документов открываются и переключаются из меню Window, но без каскада и плиток) | T-003 |
-| Schematic → Sheet Size (рамка листа, листы) | T-004 |
+| V / W / T | Select / wire / text |
+| R / M | Rotate / mirror the selection |
+| F | Show everything (Reduce to fit) |
+| Space | Run / stop the simulation |
+| S / Shift+S | Single step / reset the simulation |
+| Ctrl(Cmd)+N / O / S | New / open / save |
+| Ctrl(Cmd)+Z / Shift+Z | Undo / redo |
+| Ctrl(Cmd)+C / V / X / D | Copy / paste / cut / duplicate |
+| Ctrl(Cmd)+A | Select all |
+| Delete / Backspace | Delete the selection |
+| Esc | Cancel placement or the tool, then clear the selection |
+| Ctrl(Cmd)+wheel | Zoom; the wheel scrolls |
+
+Other shortcuts are shown in the menus.
+
+## Web version
+
+The same interface runs in a browser with no installation and no backend. Differences from the app: there is no Exit item; files are opened through the browser dialog and saved as downloads; "Recent files" keep a copy inside the browser (IndexedDB, up to 8 MB per file) instead of file paths. The top-right corner shows links to the latest release for macOS, Windows and Linux.
+
+The site is published to GitHub Pages automatically (`.github/workflows/pages.yml`) **when a release is published**, not on every push to `main`, so the site always shows a stable version. One-time repository setup: **Settings → Pages → Source: GitHub Actions**, and **Settings → Environments → github-pages → Deployment branches and tags → Add rule → Tag → `v*`** (otherwise deploying from a release tag is rejected). To republish without a new release: Actions → Web → Run workflow (run it on the release tag).
+
+## Running from source
+
+**Requirements:** Node.js 20+, Rust (stable, 1.90+; `rustup`), on macOS the Xcode Command Line Tools (`xcode-select --install`), on Windows the Microsoft C++ Build Tools and WebView2, on Linux the WebKitGTK packages from the [Tauri guide](https://tauri.app/start/prerequisites/).
+
+```bash
+npm install
+npm run tauri dev        # native window (the Dock shows the bare binary's icon; the real icon appears in a built .app)
+npm run dev              # frontend only, in the browser (http://127.0.0.1:5173)
+npm run check            # types and 606 part-logic checks
+npm run examples         # regenerate examples/*.lcraft
+npm run screenshots      # regenerate the README screenshots (needs Google Chrome)
+npm run tauri build -- --debug --bundles app   # an .app bundle for testing
+```
+
+The app reads and writes only files with the extensions `.cct`, `.lcraft`, `.lwlab`, `.json`, `.clf`, `.svg`, `.png`.
+
+## Version and releases
+
+The **version number** is shown in Help → About and comes from `package.json`. It lives in `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `src-tauri/Cargo.lock`; you never edit them by hand:
+
+```bash
+npm run bump 0.2.0      # sets the version in all files and adds a "## 0.2.0" section to CHANGELOG.md
+```
+
+**Releasing through GitHub.** After `git push origin main`, open Actions → Release → Run workflow and enter the version. The action runs `bump`, commits the change to `main`, builds macOS (Apple Silicon and Intel), Windows (`.msi`, `.exe`) and Linux (`.deb`, `.AppImage`) and creates a **draft release** `vX.Y.Z`. Then open Releases and press Publish release: the tag is created and the GitHub Pages site is updated. Add your changes to the version's section in `CHANGELOG.md` before starting. To make a branch show the current number, pull `main` (`git merge origin/main`): the release workflow commits the new number there.
+
+**Local builds (Mac and web):** `npm run release` puts a macOS archive, a web archive, `RELEASE_NOTES.md` and `SHA256SUMS.txt` into `build/release/vX.Y.Z/`; `bash scripts/release.sh --dmg` adds a `.dmg`. Windows and Linux builds cannot be made on a Mac; Actions builds them.
+
+## What is missing (stubs)
+
+Everything not done yet has a `T-NNN` number in [docs/TASKS.md](docs/TASKS.md) (priorities P0–P3). Such menu items open a "Not implemented yet" dialog with the number.
+
+| Where in the app | Task |
+|---|---|
+| Edit → Draw Bus, Schematic → New Breakout (buses) | T-001 |
+| Schematic → Push Into / Pop Up / Attach / Detach / Discard Sub-circuit (hierarchy) | T-002 |
+| Window → Cascade, Tile (documents open and switch, but no cascade or tiles) | T-003 |
+| Schematic → Sheet Size (sheet border, sheets) | T-004 |
 | Simulation → Simulation Params | T-005 |
 | Simulation → Stick Signals | T-007 |
 | Simulation → Import / Export / Print Timing, Timing Print Setup | T-008 |
@@ -45,120 +138,39 @@
 | Help → LogicWorks Online, Technical Support | T-012 |
 | File → Print Setup | T-013 |
 | Simulation → Add as Group | T-014 |
-| Иконка 11 второго тулбара и поле счётчика справа | T-043 |
-| File → Export LogicWorks .cct: не кодируются поворот и отражение деталей | T-041 |
-| Задержки по деталям, pull-up, модели деталей 7400DEVS/SPICE/DISCRETE, детекторы, тестовые векторы | T-017, T-018, T-019, T-020, T-042 |
-| Диалоги оригинала (info-диалоги, Orientation, Preferences, мастера листа и рамки, атрибуты, Export Wizard, Delay/Clock Parameters, Timing Options, PLA, Librarian, редактор символов), контекстные меню, точные подсказки тулбаров | T-027…T-040 |
+| Icon 11 of the second toolbar and the counter field on the right | T-043 |
+| `.cct` export does not encode part rotation and mirroring | T-041 |
+| Per-part delays, pull-up, part models 7400DEVS/SPICE/DISCRETE, detectors, test vectors | T-017, T-018, T-019, T-020, T-042 |
+| Original dialogs (info dialogs, Orientation, Preferences, sheet and border wizards, attributes, Export Wizard, Delay/Clock Parameters, Timing Options, PLA, Librarian, symbol editor), context menus, exact toolbar tooltips | T-027…T-040 |
 
-Известное ограничение: окно LogicWorks в Parallels иногда рисует схему в чёрно-жёлтых цветах (это его собственное состояние отображения, оно же затрагивает и оригинальные файлы), к экспорту это не относится.
+Known limitation: the LogicWorks window in Parallels sometimes draws a circuit in black and yellow (that is its own display state; it also affects original files), which has nothing to do with the export.
 
-## Горячие клавиши
+## LIBS libraries
 
-Буквенные клавиши работают при любой раскладке (английской, русской).
+At startup the Rust side looks for the `LIBS` folder: the `LOGICCRAFT_LIBS` variable; then `./LIBS`, `./resources/LIBS`, `./src-tauri/resources/LIBS`; then next to the executable; then the app resources. `src-tauri/src/clf.rs` reads `.clf` files and hands the part list to the frontend.
 
-| Клавиша | Действие |
-|---|---|
-| V / W / T | Выбор / провод / текст |
-| R / M | Повернуть / отразить выделенное |
-| F | Показать всё (Reduce to fit) |
-| Пробел | Run / Stop симуляции |
-| S / Shift+S | Один шаг / сброс симуляции |
-| Ctrl(Cmd)+N / O / S | Новый / открыть / сохранить |
-| Ctrl(Cmd)+Z / Shift+Z | Отмена / повтор |
-| Ctrl(Cmd)+C / V / X / D | Копировать / вставить / вырезать / дублировать |
-| Ctrl(Cmd)+A | Выделить всё |
-| Delete / Backspace | Удалить выделенное |
-| Esc | Отменить размещение или инструмент, затем снять выделение |
-| Ctrl(Cmd)+колесо | Масштаб; колесо — прокрутка |
-
-Остальные сочетания показаны в меню.
-
-## Установка готовых сборок
-
-Скачайте файл со страницы Releases (или по ссылкам «Download app» в правом верхнем углу веб-версии): macOS Apple Silicon (M1 и новее) — `...aarch64.dmg`, Mac на Intel — `...x64.dmg`, Windows — `.msi` или `.exe`, Linux — `.AppImage` (сделайте исполняемым: `chmod +x`) или `.deb`.
-
-**macOS.** Приложение подписано без сертификата разработчика (ad-hoc), поэтому при первом запуске macOS спросит подтверждение: перетащите LogicCraft в «Программы», затем правый клик по приложению → «Открыть» → «Открыть» (или Настройки → Конфиденциальность и безопасность → «Всё равно открыть»). Если вместо этого пишет, что файл «повреждён», снимите карантин, который ставит браузер:
-
-```bash
-xattr -cr /Applications/LogicCraft.app
-```
-
-**Linux.** AppImage: `chmod +x LogicCraft-*.AppImage && ./LogicCraft-*.AppImage`; нужен WebKitGTK 4.1 (в современных дистрибутивах есть). Или `sudo apt install ./LogicCraft-*.deb`. Сборка под Linux добавлена в релизный workflow недавно и ещё не проверена на реальных дистрибутивах.
-
-**Windows.** SmartScreen может показать «Неопознанный издатель»: «Подробнее» → «Выполнить в любом случае».
-
-## Веб-версия
-
-Тот же интерфейс работает в браузере без установки, бэкенд не нужен. Отличия от приложения: нет пункта Exit; файлы открываются через диалог браузера и сохраняются скачиванием; «Недавние файлы» хранят копию в браузере (IndexedDB, до 8 МБ на файл), а не пути на диске. Работают открытие нескольких файлов, импорт и экспорт `.cct`, экспорт SVG и PNG. В правом верхнем углу показаны ссылки «Download app» на последний релиз для macOS, Windows и Linux (берутся из GitHub Releases).
-
-Публикация на GitHub Pages делается автоматически (`.github/workflows/pages.yml`) **при публикации релиза** (кнопка Publish release), а не при каждом пуше в `main`: на сайте всегда стабильная версия. Один раз настройте в репозитории: **Settings → Pages → Build and deployment → Source: GitHub Actions**, а также **Settings → Environments → github-pages → Deployment branches and tags → Add rule → Tag → `v*`** (иначе деплой с тега релиза будет отклонён). Адрес: `https://senya-2011.github.io/LogicCraft/`. Если нужно перевыложить сайт без нового релиза: Actions → Web → Run workflow (запускайте на теге релиза). Локально: `npm run dev` (разработка) или `npm run web:build && npm run preview` (как на хостинге).
-
-## Запуск из исходников
-
-**Требования:** Node.js 20+, Rust (stable, 1.90+; `rustup`), на macOS — Xcode Command Line Tools (`xcode-select --install`), на Windows — Microsoft C++ Build Tools и WebView2, на Linux — пакеты WebKitGTK из [инструкции Tauri](https://tauri.app/start/prerequisites/). Для чтения диска и записи файлов приложение разрешает только расширения `.cct`, `.lcraft`, `.lwlab`, `.json`, `.clf`, `.svg`, `.png`.
-
-```bash
-npm install
-npm run tauri dev        # нативное окно (в Dock у него иконка бинарника; настоящая иконка видна у собранного .app)
-npm run dev              # только фронтенд в браузере (http://127.0.0.1:5173)
-```
-
-Пакет `.app` для проверки иконки и установки (без инсталлятора):
-
-```bash
-npm run tauri build -- --debug --bundles app
-```
-
-Проверки типов и логики деталей:
-
-```bash
-npm run check
-```
-
-## Версия и релиз
-
-**Номер версии** показывается в Help → About и берётся из `package.json` (подставляется при сборке). Чтобы получить номер последнего релиза в рабочей ветке, подтяните `main` (`git pull origin main` или `git merge origin/main`): релизный workflow коммитит новый номер в `main`, а ветки без этого коммита показывают старый. **Где хранится номер версии** (всё должно совпадать): `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`. Руками их менять не нужно:
-
-```bash
-npm run bump 0.2.0      # проставит номер во всех файлах и добавит раздел «## 0.2.0» в CHANGELOG.md
-```
-
-**Релиз через GitHub (macOS, Windows, Linux, без ручной загрузки файлов).** После `git push origin main` откройте на GitHub Actions → Release → Run workflow и введите номер версии. Action сам выполнит `bump`, закоммитит изменение в `main`, соберёт macOS (Apple Silicon и Intel), Windows (`.msi`, `.exe`) и Linux (`.deb`, `.AppImage`) и создаст **черновик релиза** `vX.Y.Z` со всеми установщиками. Остаётся открыть Releases и нажать Publish release (тег создастся при публикации). Перед запуском допишите изменения в раздел версии в `CHANGELOG.md`. Если репозиторий защищён правилами ветки `main`, которые запрещают пуш из Actions, поднимайте версию локально (`npm run bump`), пушьте и запускайте workflow с тем же номером.
-
-**Локальная сборка (Mac и веб):**
-
-```bash
-npm run release                 # build/release/vX.Y.Z/: macOS (.zip), веб (.zip), RELEASE_NOTES.md, SHA256SUMS.txt
-bash scripts/release.sh --dmg   # плюс .dmg (в обычном Terminal)
-```
-
-Windows (`.msi`/`.exe`) и Linux на Mac не собираются: их собирает Actions (или соответствующая машина: `npm ci && npx tauri build`). Веб-версия публикуется на GitHub Pages автоматически; архив `LogicCraft-web-vX.Y.Z.zip` из `npm run release` нужен только для размещения на своём сервере.
-
-## Библиотеки LIBS
-
-При старте Rust ищет папку `LIBS`: переменная `LOGICCRAFT_LIBS`; затем `./LIBS`, `./resources/LIBS`, `./src-tauri/resources/LIBS`; затем рядом с исполняемым файлом; затем ресурсы приложения. Модуль `src-tauri/src/clf.rs` читает `.clf` и отдаёт список деталей фронтенду.
-
-## Архитектура
+## Architecture
 
 ```
-src-tauri/            Rust: Tauri-команды (файлы только .cct/.lcraft/.json/.clf/.svg/.png), парсер .clf
-src/core/             модель схемы, геометрия, связи, провода (wireEdit), симулятор (sim/engine), импорт/экспорт .cct (io/)
-src/ui/               интерфейс: Canvas, меню, тулбары, Timing, палитра, диалоги
-src/i18n.ts           словарь EN/RU
-tools/                скрипты проверки логики деталей и экспорта .cct
-branding/             логотип и иконки всех размеров (favicon, .ico, .icns, png 16–1024), см. branding/README.md
-`.github/workflows/`  release.yml (сборки macOS/Windows/Linux и черновик релиза), pages.yml (веб-версия на GitHub Pages)
-scripts/              release.sh (релизные сборки), bump-version.mjs (номер версии), screenshots.mjs (скриншоты для README)
-docs/                 TASKS.md (задачи), PARITY.md (анализ), ORIGINAL_UI.md (меню оригинала), cct-format.md
-public/               каталог LIBS и символы для веб-режима
+src-tauri/            Rust: Tauri commands (file read/write), .clf parser
+src/core/             schematic model, geometry, connectivity, wires (wireEdit), simulator (sim/engine), .cct import/export (io/)
+src/ui/               interface: Canvas, menus, toolbars, Timing, palette, dialogs, loading splash
+src/i18n.ts           EN/RU dictionary
+tools/                part-logic checks, demo circuits (demos.ts)
+examples/             ready-made .lcraft circuits
+branding/             logo, animation and icons of all sizes (favicon, .ico, .icns, png 16–1024)
+.github/workflows/    release.yml (macOS, Windows, Linux and a draft release), pages.yml (the GitHub Pages site)
+scripts/              release.sh, bump-version.mjs, screenshots.mjs, make-logo-animation.mjs
+docs/                 TASKS.md (tasks), PARITY.md (analysis), ORIGINAL_UI.md (original menus), cct-format.md
+public/               the LIBS catalog and symbols for the web mode
 ```
 
-Реверс оригинала (диалоги, строки, форматы) лежит в соседней папке `../reverse` и служит источником данных для задач `T-027…T-040`.
+The reverse-engineering of the original (dialogs, strings, formats) lives in the sibling folder `../reverse` and is the data source for tasks `T-027…T-040`.
 
-## Иконка и логотип
+## Icon and logo
 
-Исходник — `branding/logo-source.png` (с прозрачным фоном). Анимированный логотип (сигнал проходит по схеме NOT + OR → AND → лампочка) — `branding/logo-animated.svg`, он же используется как заставка загрузки веб-версии; пересоздаётся командой `node scripts/make-logo-animation.mjs`; готовые размеры и инструкция по пересозданию иконок приложения (`npm run tauri icon branding/logo-source.png`) — в [branding/README.md](branding/README.md). Для веб-версии копии лежат в `public/`.
+The source is `branding/logo-source.png` (transparent background). The animated logo `branding/logo-animated.svg` is generated by `node scripts/make-logo-animation.mjs`; the same animation is used as the splash screen and loading indicator. Ready-made sizes and instructions for regenerating the app icons (`npm run tauri icon branding/logo-source.png`) are in [branding/README.md](branding/README.md).
 
-## История версий
+## Changelog
 
-См. [CHANGELOG.md](CHANGELOG.md).
+See [CHANGELOG.md](CHANGELOG.md).
