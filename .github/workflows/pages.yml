@@ -1,12 +1,16 @@
 name: Web (GitHub Pages)
 
-# Веб-версия публикуется на GitHub Pages при каждом пуше в main (и вручную: Actions -> Web -> Run workflow).
+# Веб-версия публикуется на GitHub Pages только при публикации релиза (кнопка Publish release),
+# то есть выкладывается стабильная версия, а не каждый коммит в main. Вручную: Actions -> Web -> Run workflow
+# (соберёт выбранную ветку/тег; из ветки, не из main, деплой запретит защита окружения).
 # Один раз включите: Settings -> Pages -> Build and deployment -> Source: GitHub Actions.
+# И разрешите деплой с тегов: Settings -> Environments -> github-pages -> Deployment branches and tags ->
+# Add rule -> Tag, шаблон v*  (иначе деплой с тега vX.Y.Z будет отклонён).
 # Адрес: https://<владелец>.github.io/<репозиторий>/
 
 on:
-  push:
-    branches: [main]
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:

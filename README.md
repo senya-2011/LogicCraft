@@ -91,7 +91,7 @@ xattr -cr /Applications/LogicCraft.app
 
 Тот же интерфейс работает в браузере без установки, бэкенд не нужен. Отличия от приложения: нет пункта Exit; файлы открываются через диалог браузера и сохраняются скачиванием; «Недавние файлы» хранят копию в браузере (IndexedDB, до 8 МБ на файл), а не пути на диске. Работают открытие нескольких файлов, импорт и экспорт `.cct`, экспорт SVG и PNG. В правом верхнем углу показаны ссылки «Download app» на последний релиз для macOS, Windows и Linux (берутся из GitHub Releases).
 
-Публикация на GitHub Pages делается автоматически (`.github/workflows/pages.yml`) при каждом пуше в `main`. Один раз включите в репозитории **Settings → Pages → Build and deployment → Source: GitHub Actions**; адрес будет `https://senya-2011.github.io/LogicCraft/`. Локально: `npm run dev` (разработка) или `npm run web:build && npm run preview` (как на хостинге).
+Публикация на GitHub Pages делается автоматически (`.github/workflows/pages.yml`) **при публикации релиза** (кнопка Publish release), а не при каждом пуше в `main`: на сайте всегда стабильная версия. Один раз настройте в репозитории: **Settings → Pages → Build and deployment → Source: GitHub Actions**, а также **Settings → Environments → github-pages → Deployment branches and tags → Add rule → Tag → `v*`** (иначе деплой с тега релиза будет отклонён). Адрес: `https://senya-2011.github.io/LogicCraft/`. Если нужно перевыложить сайт без нового релиза: Actions → Web → Run workflow (запускайте на теге релиза). Локально: `npm run dev` (разработка) или `npm run web:build && npm run preview` (как на хостинге).
 
 ## Запуск из исходников
 
