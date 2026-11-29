@@ -964,7 +964,7 @@ export default function App() {
         if (old.libId) setUserLibs((ls) => ls.map((l) => (l.id === old.libId ? { ...l, parts: l.parts.map((q) => (q.id === old.id ? next : q)) } : l)));
         notify(`Symbol of “${next.name}” saved`);
       } else {
-        const copy: PartDef = { ...nd, id: `part:${uid('def')}`, source: 'subcircuit', libId: undefined, category: 'Мои детали' };
+        const copy: PartDef = { ...nd, id: `part:${uid('def')}`, source: old.source, libId: undefined, category: 'Мои детали' };
         updateProject((d) => {
           d.customDefs.push(copy);
           for (const sh of d.sheets) {

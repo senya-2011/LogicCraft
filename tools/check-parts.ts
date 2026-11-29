@@ -517,7 +517,7 @@ quad('74_30', [[['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], 'Y']], (b) => 1 - b.re
   const prims: import('../src/core/model').DrawPrim[] = [
     { t: 'rect', x: 0, y: 0, w: 100, h: 100, fill: '#fff' },
     { t: 'line', x1: 0, y1: 50, x2: 100, y2: 50 },
-    { t: 'circle', cx: 200, cy: 50, r: 30 },
+    { t: 'circle', cx: 200, cy: 50, r: 30, fill: 'none' },
     { t: 'arc', cx: 300, cy: 50, r: 30, a1: -90, a2: 90 },
   ];
   expect('click on the line picks the line (on top)', se.pickPrim(prims, 50, 52), 1);
@@ -526,6 +526,9 @@ quad('74_30', [[['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], 'Y']], (b) => 1 - b.re
   expect('click on the circle outline picks it', se.pickPrim(prims, 230, 50), 2);
   expect('arc is picked on its drawn half', se.pickPrim(prims, 330, 50), 3);
   expect('arc is not picked on the missing half', se.pickPrim(prims, 270, 50), -1);
+  expect('a long flat ellipse is not picked far beyond its tip', se.pickPrim([{ t: 'ellipse', cx: 0, cy: 0, rx: 100, ry: 10, fill: 'none' }], 150, 0), -1);
+  expect('and is picked on its outline', se.pickPrim([{ t: 'ellipse', cx: 0, cy: 0, rx: 100, ry: 10, fill: 'none' }], 100, 0), 0);
+  expect('a shape without fill is filled like it is drawn', se.pickPrim([{ t: 'rect', x: 0, y: 0, w: 100, h: 100 }], 50, 50), 0);
   expect('empty space picks nothing', se.pickPrim(prims, 500, 500), -1);
   // gate path flattening gives a real outline
   const andDef = defsMap.get(findDefByName(project, 'AND-2')!.id)!;

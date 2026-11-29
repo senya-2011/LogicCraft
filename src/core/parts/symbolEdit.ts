@@ -85,7 +85,7 @@ export function hitDistance(p: DrawPrim, x: number, y: number): number {
     const t = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0;
     return Math.hypot(x - (ax + t * dx), y - (ay + t * dy));
   };
-  const filled = (p as { fill?: string }).fill !== undefined && (p as { fill?: string }).fill !== 'none';
+  const filled = (p.t === 'rect' || p.t === 'circle' || p.t === 'ellipse' || p.t === 'poly') && (p as { fill?: string }).fill !== 'none';
   switch (p.t) {
     case 'line':
       return segDist(p.x1, p.y1, p.x2, p.y2);
@@ -110,9 +110,14 @@ export function hitDistance(p: DrawPrim, x: number, y: number): number {
       return filled && d <= p.r ? 0 : Math.abs(d - p.r);
     }
     case 'ellipse': {
-      const k = Math.hypot((x - p.cx) / (p.rx || 1), (y - p.cy) / (p.ry || 1));
-      const d = Math.abs(k - 1) * Math.min(p.rx, p.ry);
-      return filled && k <= 1 ? 0 : d;
+      if (filled && Math.hypot((x - p.cx) / (p.rx || 1), (y - p.cy) / (p.ry || 1)) <= 1) return 0;
+      let d = Infinity;
+      for (let k = 0; k < 64; k++) {
+        const a = (k / 64) * 2 * Math.PI;
+        const b2 = ((k + 1) / 64) * 2 * Math.PI;
+        d = Math.min(d, segDist(p.cx + p.rx * Math.cos(a), p.cy + p.ry * Math.sin(a), p.cx + p.rx * Math.cos(b2), p.cy + p.ry * Math.sin(b2)));
+      }
+      return d;
     }
     case 'arc': {
       const ang = norm360((Math.atan2(y - p.cy, x - p.cx) * 180) / Math.PI);
@@ -181,6 +186,7 @@ export function flattenPath(d: string): [number, number][] {
   const num = () => Number(tokens[i++]);
   while (i < tokens.length) {
     if (/[A-Za-z]/.test(tokens[i])) cmd = tokens[i++];
+    else if (!cmd || cmd.toUpperCase() === 'Z') break;
     const rel = cmd === cmd.toLowerCase();
     const up = cmd.toUpperCase();
     if (up === 'Z') continue;

@@ -3,6 +3,14 @@ import { useSyncExternalStore } from 'react';
 export type Lang = 'en' | 'ru';
 
 const RU: Record<string, string> = {
+  'Part': 'Деталь',
+  'Pins': 'Выводы',
+  'Redo': 'Повторить',
+  'Undo': 'Отменить',
+  'Size': 'Размер',
+  'Pins of a part with a circuit inside cannot be added or removed': 'У детали со схемой внутри нельзя добавлять и удалять выводы (они связаны с портами)',
+  'Pins of a part with a circuit inside cannot be renamed': 'У детали со схемой внутри нельзя переименовывать выводы (имя связано с портом)',
+  'A pin has no name': 'У вывода нет имени',
   'Fit': 'Вписать',
   'Edit &Symbol…': 'Редактировать &символ…',
   'Symbol Editor': 'Редактор символа',

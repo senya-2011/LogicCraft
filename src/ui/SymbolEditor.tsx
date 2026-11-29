@@ -10,6 +10,7 @@ interface Snap {
   prims: DrawPrim[];
   pins: PinDef[];
   name: string;
+  bd: PartDef;
 }
 
 const TOOLS: { id: Tool; label: string; key: string; tip: string }[] = [
@@ -40,6 +41,8 @@ export function SymbolEditor({ def, onSave, onClose }: { def: PartDef; onSave: (
   const [tool, setTool] = useState<Tool>('select');
   const [sel, setSel] = useState<Sel>(null);
   const [error, setError] = useState('');
+  /** the pins of a part with a circuit inside are tied to its ports by name: they can be moved but not added, removed or renamed */
+  const locked = !!def.inner || def.behavior.kind === 'subcircuit';
   const [draft, setDraft] = useState<DrawPrim | null>(null);
   const [polyPts, setPolyPts] = useState<[number, number][]>([]);
   const [hover, setHover] = useState<[number, number] | null>(null);
@@ -48,18 +51,21 @@ export function SymbolEditor({ def, onSave, onClose }: { def: PartDef; onSave: (
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<{ x: number; y: number; moved: boolean; base: Snap } | null>(null);
   const [, bump] = useState(0);
+  const typing = useRef(false);
+  const typed = (fn: () => void) => { if (!typing.current) { commit(); typing.current = true; } fn(); };
 
-  const current = (): Snap => ({ prims: clone(prims), pins: clone(pins), name });
+  const current = (): Snap => ({ prims: clone(prims), pins: clone(pins), name, bd: behaviorDef });
   const commit = useCallback(() => {
-    undo.current.push({ prims: clone(prims), pins: clone(pins), name });
+    undo.current.push(current());
     if (undo.current.length > 100) undo.current.shift();
     redo.current = [];
     bump((n) => n + 1);
-  }, [prims, pins, name]);
+  }, [prims, pins, name, behaviorDef]);
   const apply = (s: Snap) => {
     setPrims(s.prims);
     setPins(s.pins);
     setName(s.name);
+    setBehaviorDef(s.bd);
     setSel(null);
   };
   const doUndo = () => {
@@ -140,6 +146,8 @@ export function SymbolEditor({ def, onSave, onClose }: { def: PartDef; onSave: (
       setSel({ k: 'prim', i: prims.length });
       setTool('select');
     } else if (tool === 'pin') {
+      if (locked) { setError(t('Pins of a part with a circuit inside cannot be added or removed')); setTool('select'); return; }
+      setError('');
       commit();
       const cx = (symbolBounds(prims, []).x1 + symbolBounds(prims, []).x2) / 2;
       const pin: PinDef = { name: uniquePinName(pins), x, y, dir: x < cx ? 'in' : 'out' };
@@ -162,6 +170,7 @@ export function SymbolEditor({ def, onSave, onClose }: { def: PartDef; onSave: (
     setHover([x, y]);
     const d = drag.current;
     if (!d) return;
+    if (e.buttons === 0) { onUp(); return; }
     if (tool === 'select') {
       const dx = x - d.x;
       const dy = y - d.y;
@@ -205,6 +214,7 @@ export function SymbolEditor({ def, onSave, onClose }: { def: PartDef; onSave: (
 
   const remove = () => {
     if (!sel) return;
+    if (sel.k === 'pin' && locked) { setError(t('Pins of a part with a circuit inside cannot be added or removed')); return; }
     commit();
     if (sel.k === 'prim') setPrims((ps) => ps.filter((_, i) => i !== sel.i));
     else setPins((ps) => ps.filter((p) => p.name !== sel.name));
@@ -240,10 +250,11 @@ export function SymbolEditor({ def, onSave, onClose }: { def: PartDef; onSave: (
     const el = e.target as HTMLElement;
     if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
     const mod = e.metaKey || e.ctrlKey;
+    const key = /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key.toLowerCase();
     let used = true;
-    if (mod && e.key.toLowerCase() === 'z') (e.shiftKey ? doRedo : doUndo)();
-    else if (mod && e.key.toLowerCase() === 'y') doRedo();
-    else if (mod && e.key.toLowerCase() === 'd') duplicate();
+    if (mod && key === 'z') (e.shiftKey ? doRedo : doUndo)();
+    else if (mod && key === 'y') doRedo();
+    else if (mod && key === 'd') duplicate();
     else if (e.key === 'Delete' || e.key === 'Backspace') remove();
     else if (e.key === 'Enter' && tool === 'poly') finishPoly(true);
     else if (e.key === 'Escape') {
@@ -255,7 +266,7 @@ export function SymbolEditor({ def, onSave, onClose }: { def: PartDef; onSave: (
       else used = false;
     } else if (e.key.startsWith('Arrow')) nudge(e.key === 'ArrowLeft' ? -10 : e.key === 'ArrowRight' ? 10 : 0, e.key === 'ArrowUp' ? -10 : e.key === 'ArrowDown' ? 10 : 0);
     else if (!mod) {
-      const tl = TOOLS.find((x) => x.key === e.key.toUpperCase());
+      const tl = TOOLS.find((x) => x.key.toLowerCase() === key);
       if (tl) setTool(tl.id);
       else used = false;
     } else used = false;
@@ -312,7 +323,7 @@ export function SymbolEditor({ def, onSave, onClose }: { def: PartDef; onSave: (
   };
 
   const num = (v: number, on: (n: number) => void, step = 10, min?: number) => (
-    <input className="classic-input" type="number" step={step} min={min} style={{ width: 70 }} value={Math.round(v * 100) / 100} onChange={(e) => edit(() => on(Number(e.target.value)))} />
+    <input className="classic-input" type="number" step={step} min={min} style={{ width: 70 }} value={Math.round(v * 100) / 100} onChange={(e) => { if (e.target.value.trim() !== '' && Number.isFinite(Number(e.target.value))) edit(() => on(Number(e.target.value))); }} />
   );
   const colorRow = (label: string, value: string | undefined, fallback: string, on: (v: string | undefined) => void, allowNone = false) => (
     <div className="form-row">
@@ -386,7 +397,7 @@ export function SymbolEditor({ def, onSave, onClose }: { def: PartDef; onSave: (
         <div style={{ flex: 1, minWidth: 280, maxHeight: 440, overflow: 'auto' }}>
           <fieldset className="groupbox">
             <legend>{t('Part')}</legend>
-            <div className="form-row"><label>{t('Name')}</label><input className="classic-input" value={name} onChange={(e) => setName(e.target.value)} onFocus={commit} /></div>
+            <div className="form-row"><label>{t('Name')}</label><input className="classic-input" value={name} onChange={(e) => typed(() => setName(e.target.value))} onBlur={() => { typing.current = false; }} /></div>
             <div className="form-row">
               <button className="win-btn" onClick={resetAuto} title={t('Redraw as a plain box with the pins on the sides')}>{t('Auto symbol')}</button>
               <button className="win-btn" onClick={remove} disabled={!sel}>{t('Delete')}</button>
@@ -405,6 +416,7 @@ export function SymbolEditor({ def, onSave, onClose }: { def: PartDef; onSave: (
                 <input className="classic-input" data-testid="se-pin-name" defaultValue={selPin.name} key={selPin.name} onBlur={(e) => {
                   const v = e.target.value.trim();
                   if (!v || v === selPin.name) return;
+                  if (locked) { setError(t('Pins of a part with a circuit inside cannot be renamed')); e.target.value = selPin.name; return; }
                   if (pins.some((q) => q.name === v)) { setError(`Pin name “${v}” is used twice`); e.target.value = selPin.name; return; }
                   setError('');
                   edit(() => { const nd = renamePin({ ...behaviorDef, pins }, selPin.name, v); setBehaviorDef(nd); setPins(nd.pins); setSel({ k: 'pin', name: v }); });
@@ -427,7 +439,7 @@ export function SymbolEditor({ def, onSave, onClose }: { def: PartDef; onSave: (
               <legend>{t(p.t === 'text' ? 'Text' : 'Shape')}: {p.t}</legend>
               {p.t === 'text' ? (
                 <>
-                  <div className="form-row"><label>{t('Text')}</label><input className="classic-input" data-testid="se-text" value={p.text} onFocus={commit} onChange={(e) => setPrim(i, { text: e.target.value })} /></div>
+                  <div className="form-row"><label>{t('Text')}</label><input className="classic-input" data-testid="se-text" value={p.text} onBlur={() => { typing.current = false; }} onChange={(e) => typed(() => setPrim(i, { text: e.target.value }))} /></div>
                   <div className="form-row"><label>{t('Size')}</label>{num(p.size ?? 20, (v) => setPrim(i, { size: Math.max(6, v) }), 2, 6)}
                     <select className="classic-input" value={p.anchor ?? 'start'} onChange={(e) => edit(() => setPrim(i, { anchor: e.target.value as 'start' | 'middle' | 'end' }))}>
                       <option value="start">{t('Left')}</option><option value="middle">{t('Centre')}</option><option value="end">{t('Right')}</option>
