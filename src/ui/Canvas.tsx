@@ -183,11 +183,16 @@ export function Canvas(props: CanvasProps) {
         const wx = (sx - v.x) / v.zoom;
         const wy = (sy - v.y) / v.zoom;
         const z = Math.min(4, Math.max(0.02, v.zoom * Math.exp(-e.deltaY * 0.01)));
-        onViewRef.current({ zoom: z, x: sx - wx * z, y: sy - wy * z });
+        // keep the ref current: trackpad pinch fires many events before React re-renders
+        const nv = { zoom: z, x: sx - wx * z, y: sy - wy * z };
+        viewRef.current = nv;
+        onViewRef.current(nv);
       } else {
         const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
         const dy = e.shiftKey ? 0 : e.deltaY;
-        onViewRef.current({ ...v, x: v.x - dx, y: v.y - dy });
+        const nv = { ...v, x: v.x - dx, y: v.y - dy };
+        viewRef.current = nv;
+        onViewRef.current(nv);
       }
     };
     el.addEventListener('wheel', handler, { passive: false });
