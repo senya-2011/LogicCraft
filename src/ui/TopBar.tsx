@@ -81,8 +81,8 @@ export function TopBar() {
           </div>
           {open && (
             <div className="top-menu">
-              {items.filter((i) => i !== mine).map((i) => (
-                <a key={i.label} href={i.href} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>{i.label}</a>
+              {items.map((i) => (
+                <a key={i.label} href={i.href} target="_blank" rel="noopener noreferrer" className={i === mine ? 'rec' : undefined} onClick={() => setOpen(false)}>{i === mine ? '★ ' : ''}{i.label}</a>
               ))}
               <hr />
               <a href={rel?.page ?? latestUrl} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>{t('All releases')}</a>
