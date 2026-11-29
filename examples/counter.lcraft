@@ -1,0 +1,283 @@
+{
+  "format": "logiccraft-web",
+  "version": 1,
+  "name": "Counter",
+  "sheets": [
+    {
+      "id": "sheet_mx14s6h4_2_08o61n",
+      "name": "Circuit.cct",
+      "parts": [
+        {
+          "id": "cnt",
+          "defId": "Counter-4",
+          "x": 0,
+          "y": 0,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "CNT",
+          "props": {}
+        },
+        {
+          "id": "clk",
+          "defId": "Clock",
+          "x": -1300,
+          "y": -10,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "CLK",
+          "props": {
+            "freq": "4"
+          }
+        },
+        {
+          "id": "swEN",
+          "defId": "Binary Switch",
+          "x": -1800,
+          "y": 250,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "EN",
+          "props": {
+            "value": "1"
+          }
+        },
+        {
+          "id": "swUP",
+          "defId": "Binary Switch",
+          "x": -1800,
+          "y": 470,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "UP",
+          "props": {
+            "value": "1"
+          }
+        },
+        {
+          "id": "swLD",
+          "defId": "Binary Switch",
+          "x": -1800,
+          "y": 690,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "LD",
+          "props": {
+            "value": "1"
+          }
+        },
+        {
+          "id": "swCLR",
+          "defId": "Binary Switch",
+          "x": -700,
+          "y": -700,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "CLR",
+          "props": {
+            "value": "0"
+          }
+        },
+        {
+          "id": "hex",
+          "defId": "Hex Display",
+          "x": 1000,
+          "y": 40,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "HEX",
+          "props": {}
+        }
+      ],
+      "wires": [
+        {
+          "id": "w0",
+          "points": [
+            {
+              "x": -1030,
+              "y": 60
+            },
+            {
+              "x": -70,
+              "y": 60
+            }
+          ],
+          "netName": "CLK"
+        },
+        {
+          "id": "w1",
+          "points": [
+            {
+              "x": -1600,
+              "y": 330
+            },
+            {
+              "x": -300,
+              "y": 330
+            },
+            {
+              "x": -300,
+              "y": 140
+            },
+            {
+              "x": -70,
+              "y": 140
+            }
+          ]
+        },
+        {
+          "id": "w2",
+          "points": [
+            {
+              "x": -1600,
+              "y": 550
+            },
+            {
+              "x": -240,
+              "y": 550
+            },
+            {
+              "x": -240,
+              "y": 220
+            },
+            {
+              "x": -70,
+              "y": 220
+            }
+          ]
+        },
+        {
+          "id": "w3",
+          "points": [
+            {
+              "x": -1600,
+              "y": 770
+            },
+            {
+              "x": -180,
+              "y": 770
+            },
+            {
+              "x": -180,
+              "y": 300
+            },
+            {
+              "x": -70,
+              "y": 300
+            }
+          ]
+        },
+        {
+          "id": "w4",
+          "points": [
+            {
+              "x": -500,
+              "y": -620
+            },
+            {
+              "x": 140,
+              "y": -620
+            },
+            {
+              "x": 140,
+              "y": -70
+            }
+          ]
+        },
+        {
+          "id": "w5",
+          "points": [
+            {
+              "x": 350,
+              "y": 60
+            },
+            {
+              "x": 550,
+              "y": 60
+            },
+            {
+              "x": 550,
+              "y": 90
+            },
+            {
+              "x": 930,
+              "y": 90
+            }
+          ],
+          "netName": "Q0"
+        },
+        {
+          "id": "w6",
+          "points": [
+            {
+              "x": 350,
+              "y": 130
+            },
+            {
+              "x": 600,
+              "y": 130
+            },
+            {
+              "x": 930,
+              "y": 130
+            }
+          ],
+          "netName": "Q1"
+        },
+        {
+          "id": "w7",
+          "points": [
+            {
+              "x": 350,
+              "y": 200
+            },
+            {
+              "x": 650,
+              "y": 200
+            },
+            {
+              "x": 650,
+              "y": 170
+            },
+            {
+              "x": 930,
+              "y": 170
+            }
+          ],
+          "netName": "Q2"
+        },
+        {
+          "id": "w8",
+          "points": [
+            {
+              "x": 350,
+              "y": 270
+            },
+            {
+              "x": 700,
+              "y": 270
+            },
+            {
+              "x": 700,
+              "y": 210
+            },
+            {
+              "x": 930,
+              "y": 210
+            }
+          ],
+          "netName": "Q3"
+        }
+      ],
+      "labels": []
+    }
+  ],
+  "customDefs": [],
+  "settings": {
+    "grid": 10,
+    "showGrid": true,
+    "snap": true,
+    "showPinNames": true
+  },
+  "createdAt": "2026-11-29T00:58:46.600Z",
+  "updatedAt": "2026-11-29T00:58:46.600Z"
+}

@@ -33,6 +33,7 @@ import { LibraryPanel, type PendingPart } from './ui/LibraryPanel';
 import { TimingPanel } from './ui/TimingPanel';
 import { StatusBar } from './ui/StatusBar';
 import { ClassicDialog } from './ui/ClassicDialog';
+import { useWithBusy } from './ui/BusyOverlay';
 import { WebDownload } from './ui/WebDownload';
 import { PartInfoDialog } from './ui/PartInfoDialog';
 import type { Tool, View } from './ui/types';
@@ -91,7 +92,27 @@ const BUILTIN_CATALOG: Catalog = {
   ],
 };
 
+/** bounding box of everything on the first sheet (null for an empty sheet) */
+function contentBounds(p: Project): { x1: number; y1: number; x2: number; y2: number } | null {
+  const sheet = p.sheets[0];
+  const defMap = new Map([...BUILTIN_DEFS, ...p.customDefs].map((d) => [d.id, d]));
+  const boxes: { x1: number; y1: number; x2: number; y2: number }[] = [];
+  for (const part of sheet.parts) {
+    const def = defMap.get(part.defId);
+    if (def) boxes.push(partBBox(part, def));
+  }
+  for (const w of sheet.wires) for (const pt of w.points) boxes.push({ x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y });
+  if (!boxes.length) return null;
+  return {
+    x1: Math.min(...boxes.map((b) => b.x1)),
+    y1: Math.min(...boxes.map((b) => b.y1)),
+    x2: Math.max(...boxes.map((b) => b.x2)),
+    y2: Math.max(...boxes.map((b) => b.y2)),
+  };
+}
+
 export default function App() {
+  const withBusy = useWithBusy();
   const doc = useDocument(createEmptyProject('Circuit.cct'));
   const project = doc.project;
   const [sheetIdx, setSheetIdx] = useState(0);
@@ -190,7 +211,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    loadCatalog().then((c) => {
+    loadCatalog().finally(() => window.dispatchEvent(new Event('lc-ready'))).then((c) => {
       if (c.libraries.length) {
         setCatalog(c);
         const pref = c.libraries.find((l) => l.name.toLowerCase() === 'simulation gates.clf');
@@ -467,8 +488,9 @@ export default function App() {
       setProjectPath(path);
       projectPathRef.current = path;
       setPending(null);
-      if (fit) {
-        setFitBox({ x1: fit.x1 - 200, y1: fit.y1 - 200, x2: fit.x2 + 200, y2: fit.y2 + 200 });
+      const box = fit ?? contentBounds(p);
+      if (box) {
+        setFitBox({ x1: box.x1 - 200, y1: box.y1 - 200, x2: box.x2 + 200, y2: box.y2 + 200 });
         setFitRequest((n) => n + 1);
       } else fitPage();
       setDocsTick((n) => n + 1);
@@ -566,17 +588,19 @@ export default function App() {
   const openFile = useCallback(async () => {
     try {
       const files = await openManyFiles();
-      files.forEach((f, i) => {
-        try {
-          openLoadedFile(f, files.length === 1 && i === 0);
-        } catch (e) {
-          notify(`${f.name}: ${e instanceof Error ? e.message : 'Open failed'}`, true);
-        }
+      await withBusy(async () => {
+        files.forEach((f, i) => {
+          try {
+            openLoadedFile(f, files.length === 1 && i === 0);
+          } catch (e) {
+            notify(`${f.name}: ${e instanceof Error ? e.message : 'Open failed'}`, true);
+          }
+        });
       });
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Open failed', true);
     }
-  }, [openLoadedFile, notify]);
+  }, [openLoadedFile, notify, withBusy]);
 
   const openRecent = useCallback(
     async (i: number) => {
@@ -689,9 +713,9 @@ export default function App() {
           })();
           break;
         }
-        case 'file.exportSvg': void exportSvg(); break;
-        case 'file.exportPng': void exportPng(); break;
-        case 'file.exportCct': void exportCctFile(); break;
+        case 'file.exportSvg': void withBusy(exportSvg); break;
+        case 'file.exportPng': void withBusy(exportPng); break;
+        case 'file.exportCct': void withBusy(exportCctFile); break;
         case 'file.print':
           try { printSheet(project, sheet, defs); } catch (e) { notify(e instanceof Error ? e.message : 'Print failed', true); }
           break;
@@ -784,7 +808,7 @@ export default function App() {
         case 'sim.runStop': if (sim.status === 'running') sim.halt(); else sim.start(); break;
         default:
           if (id === 'file.recentClear') { recent.forEach((r) => removeRecent(r.path)); setRecent([]); }
-          else if (id.startsWith('file.recent.')) void openRecent(Number(id.slice('file.recent.'.length)));
+          else if (id.startsWith('file.recent.')) void withBusy(() => openRecent(Number(id.slice('file.recent.'.length))));
           else if (id.startsWith('window.doc.')) switchDoc(id.slice('window.doc.'.length));
           else if (id.startsWith('stub:')) {
             const [, task, label] = id.split(':');
@@ -792,7 +816,7 @@ export default function App() {
           } else notify(`Not implemented: ${id}`);
       }
     },
-    [newProject, openFile, importFile, save, saveAs, exportSvg, exportPng, exportCctFile, notify, doc, project, sheet, defs, copySelection, deleteSelection, pasteClipboard, duplicateSelection, selectAll, fitContent, updateProject, sim, closeDoc, openRecent, switchDoc, recent],
+    [newProject, openFile, importFile, save, saveAs, exportSvg, exportPng, exportCctFile, notify, doc, project, sheet, defs, copySelection, deleteSelection, pasteClipboard, duplicateSelection, selectAll, fitContent, updateProject, sim, closeDoc, openRecent, switchDoc, recent, withBusy, exportSvg, exportPng, exportCctFile],
   );
 
   const onTool = useCallback((t: Tool) => {

@@ -75,6 +75,13 @@ const word = readFileSync(new URL('../branding/wordmark.png', import.meta.url)).
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="90 170 1170 940" width="600" role="img" aria-label="LogicCraft: NOT and OR feed an AND gate that lights a lamp">${circuit('lc')}<image href="data:image/png;base64,${word}" x="80" y="860" width="1100" height="250"/></svg>\n`;
 writeFileSync(new URL('../branding/logo-animated.svg', import.meta.url), svg);
 
+// 1b) разметка для индикатора занятости внутри приложения (src/ui/BusyOverlay.tsx)
+const overlay = `<svg viewBox="90 170 1170 690" role="img" aria-label="LogicCraft">${circuit('bz')}</svg><img src="./wordmark.png" alt="LogicCraft" />`;
+writeFileSync(
+  new URL('../src/ui/logoAnimation.generated.ts', import.meta.url),
+  `// Сгенерировано scripts/make-logo-animation.mjs, руками не править.\nexport const LOGO_CYCLE_MS = ${T * 1000};\nexport const LOGO_ANIM_HTML = ${JSON.stringify(overlay)};\n`,
+);
+
 // 2) заставка в index.html
 const htmlUrl = new URL('../index.html', import.meta.url);
 let html = readFileSync(htmlUrl, 'utf-8');
@@ -82,4 +89,4 @@ const splash = `${SPLASH_START}<div id="splash"><svg viewBox="90 170 1170 690" w
 if (!html.includes(SPLASH_START)) throw new Error('в index.html нет маркеров <!--LC-SPLASH-->');
 html = html.replace(new RegExp(`${SPLASH_START}[\\s\\S]*?${SPLASH_END}`), splash);
 writeFileSync(htmlUrl, html);
-console.log('готово: branding/logo-animated.svg, index.html');
+console.log('готово: branding/logo-animated.svg, index.html, src/ui/logoAnimation.generated.ts');

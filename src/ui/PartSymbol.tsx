@@ -386,7 +386,7 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
               anchor = 'end';
             } else if (pin.y < by) {
               tx = pin.x;
-              ty = by + 32;
+              ty = by + 36;
               anchor = 'middle';
             } else if (pin.y > by + (body.height ?? 0)) {
               tx = pin.x;
@@ -402,7 +402,7 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
                   x={tx}
                   y={ty + (pin.y < 0 || pin.y > (body.height ?? 0) ? 0 : 6)}
                   textAnchor={anchor}
-                  fontSize={body.kind === 'gate' ? 56 : 80}
+                  fontSize={body.kind === 'gate' ? 56 : pin.y < 0 || pin.y > (body.height ?? 0) ? 42 : 62}
                   fontFamily="ui-sans-serif, system-ui"
                   fill={live && v === 1 ? '#b91c1c' : '#334155'}
                 >

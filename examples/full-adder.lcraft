@@ -1,0 +1,336 @@
+{
+  "format": "logiccraft-web",
+  "version": 1,
+  "name": "Full adder",
+  "sheets": [
+    {
+      "id": "sheet_mx14s6h3_1_annhv3",
+      "name": "Circuit.cct",
+      "parts": [
+        {
+          "id": "swA",
+          "defId": "Binary Switch",
+          "x": -1400,
+          "y": -410,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "A",
+          "props": {
+            "value": "1"
+          }
+        },
+        {
+          "id": "swB",
+          "defId": "Binary Switch",
+          "x": -1400,
+          "y": -270,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "B",
+          "props": {
+            "value": "0"
+          }
+        },
+        {
+          "id": "swC",
+          "defId": "Binary Switch",
+          "x": -1400,
+          "y": -640,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "Cin",
+          "props": {
+            "value": "1"
+          }
+        },
+        {
+          "id": "p0",
+          "defId": "XOR-2",
+          "x": -600,
+          "y": -400,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "XOR1",
+          "props": {}
+        },
+        {
+          "id": "p1",
+          "defId": "AND-2",
+          "x": -600,
+          "y": 800,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "AND1",
+          "props": {}
+        },
+        {
+          "id": "p2",
+          "defId": "XOR-2",
+          "x": 300,
+          "y": -330,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "XOR2",
+          "props": {}
+        },
+        {
+          "id": "p3",
+          "defId": "AND-2",
+          "x": 300,
+          "y": 400,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "AND2",
+          "props": {}
+        },
+        {
+          "id": "p4",
+          "defId": "OR-2",
+          "x": 1200,
+          "y": 600,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "OR1",
+          "props": {}
+        },
+        {
+          "id": "pSum",
+          "defId": "Binary Probe",
+          "x": 1100,
+          "y": -260,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "Sum",
+          "props": {}
+        },
+        {
+          "id": "pCout",
+          "defId": "Binary Probe",
+          "x": 2000,
+          "y": 670,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "Cout",
+          "props": {}
+        }
+      ],
+      "wires": [
+        {
+          "id": "w5",
+          "points": [
+            {
+              "x": -1200,
+              "y": -330
+            },
+            {
+              "x": -600,
+              "y": -330
+            }
+          ],
+          "netName": "A"
+        },
+        {
+          "id": "w6",
+          "points": [
+            {
+              "x": -800,
+              "y": -330
+            },
+            {
+              "x": -800,
+              "y": 870
+            },
+            {
+              "x": -600,
+              "y": 870
+            }
+          ]
+        },
+        {
+          "id": "w7",
+          "points": [
+            {
+              "x": -1200,
+              "y": -190
+            },
+            {
+              "x": -600,
+              "y": -190
+            }
+          ],
+          "netName": "B"
+        },
+        {
+          "id": "w8",
+          "points": [
+            {
+              "x": -900,
+              "y": -190
+            },
+            {
+              "x": -900,
+              "y": 1010
+            },
+            {
+              "x": -600,
+              "y": 1010
+            }
+          ]
+        },
+        {
+          "id": "w9",
+          "points": [
+            {
+              "x": -1200,
+              "y": -560
+            },
+            {
+              "x": 200,
+              "y": -560
+            },
+            {
+              "x": 200,
+              "y": -260
+            },
+            {
+              "x": 300,
+              "y": -260
+            }
+          ],
+          "netName": "Cin"
+        },
+        {
+          "id": "w10",
+          "points": [
+            {
+              "x": 200,
+              "y": -260
+            },
+            {
+              "x": 200,
+              "y": 610
+            },
+            {
+              "x": 300,
+              "y": 610
+            }
+          ]
+        },
+        {
+          "id": "w11",
+          "points": [
+            {
+              "x": -40,
+              "y": -260
+            },
+            {
+              "x": 100,
+              "y": -260
+            },
+            {
+              "x": 100,
+              "y": 470
+            },
+            {
+              "x": 300,
+              "y": 470
+            }
+          ]
+        },
+        {
+          "id": "w12",
+          "points": [
+            {
+              "x": 100,
+              "y": -120
+            },
+            {
+              "x": 300,
+              "y": -120
+            }
+          ]
+        },
+        {
+          "id": "w13",
+          "points": [
+            {
+              "x": 860,
+              "y": -190
+            },
+            {
+              "x": 1100,
+              "y": -190
+            }
+          ],
+          "netName": "Sum"
+        },
+        {
+          "id": "w14",
+          "points": [
+            {
+              "x": 860,
+              "y": 540
+            },
+            {
+              "x": 960,
+              "y": 540
+            },
+            {
+              "x": 960,
+              "y": 670
+            },
+            {
+              "x": 1200,
+              "y": 670
+            }
+          ]
+        },
+        {
+          "id": "w15",
+          "points": [
+            {
+              "x": -40,
+              "y": 940
+            },
+            {
+              "x": 1100,
+              "y": 940
+            },
+            {
+              "x": 1100,
+              "y": 810
+            },
+            {
+              "x": 1200,
+              "y": 810
+            }
+          ]
+        },
+        {
+          "id": "w16",
+          "points": [
+            {
+              "x": 1760,
+              "y": 740
+            },
+            {
+              "x": 2000,
+              "y": 740
+            }
+          ],
+          "netName": "Cout"
+        }
+      ],
+      "labels": []
+    }
+  ],
+  "customDefs": [],
+  "settings": {
+    "grid": 10,
+    "showGrid": true,
+    "snap": true,
+    "showPinNames": true
+  },
+  "createdAt": "2026-11-29T00:58:46.599Z",
+  "updatedAt": "2026-11-29T00:58:46.599Z"
+}

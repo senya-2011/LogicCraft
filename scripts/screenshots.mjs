@@ -1,5 +1,5 @@
 // Снимает актуальные скриншоты в docs/screenshots/ (нужен Google Chrome и собранный dist).
-//   npm run build && node scripts/screenshots.mjs
+//   npm run build && npm run examples && node scripts/screenshots.mjs
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import puppeteer from 'puppeteer-core';
@@ -10,41 +10,62 @@ mkdirSync('docs/screenshots', { recursive: true });
 
 const server = spawn('npx', ['vite', 'preview', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 2500));
-const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, defaultViewport: { width: 1280, height: 860, deviceScaleFactor: 1 } });
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, defaultViewport: { width: 1280, height: 760, deviceScaleFactor: 1.5 } });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 try {
   const page = await browser.newPage();
   await page.evaluateOnNewDocument(() => localStorage.setItem('lc.lang', 'en'));
-  const click = async (title) => {
-    const ok = await page.evaluate((t) => {
-      const b = [...document.querySelectorAll('button')].find((x) => x.title === t);
-      if (b) b.click();
-      return !!b;
-    }, title);
-    if (!ok) console.warn('кнопка не найдена:', title);
+  const url = `http://127.0.0.1:${PORT}/`;
+
+  const openMenu = async (title) => {
+    await page.mouse.click(5, 400); // close anything open
+    await wait(80);
+    await page.evaluate((t) => [...document.querySelectorAll('.menu-title')].find((b) => b.textContent.includes(t))?.click(), title);
+    await wait(120);
   };
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const menuItem = async (text) => {
+    const ok = await page.evaluate((t) => { const b = [...document.querySelectorAll('.menu-item')].find((x) => x.textContent.includes(t)); b?.click(); return !!b; }, text);
+    await wait(250);
+    return ok;
+  };
+  const openExample = async (file) => {
+    await openMenu('File');
+    const [chooser] = await Promise.all([page.waitForFileChooser(), menuItem('Open')]);
+    await chooser.accept([file]);
+    await wait(1200);
+  };
+  const levelColors = async () => {
+    for (const m of ['Schematic', 'Simulation', 'View', 'Edit', 'File']) {
+      await openMenu(m);
+      if (await menuItem('Color Wires by Signal Level')) return;
+    }
+  };
+  const run = () => page.evaluate(() => document.querySelector('button[title="Run / stop simulation"]')?.click());
 
-  // 1) главное окно
-  await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'networkidle0' });
-  await wait(500);
-  await page.screenshot({ path: 'docs/screenshots/main.png' });
+  // 1) полный сумматор: A=1, B=0, Cin=1 -> Sum=0, Cout=1
+  await page.goto(url, { waitUntil: 'networkidle0' });
+  await wait(3700); // заставка (доигрывает цикл до конца)
+  await openExample('examples/full-adder.lcraft');
+  await levelColors();
+  await page.mouse.click(5, 400);
+  await wait(300);
+  await page.screenshot({ path: 'docs/screenshots/adder.png' });
 
-  // 2) импортированная схема, симуляция идёт, сигналы в Timing
-  await page.goto(`http://127.0.0.1:${PORT}/?sample=nand`, { waitUntil: 'networkidle0' });
-  await wait(800);
-  await click('Reduce to fit');
+  // 2) счётчик 0..F с индикатором, диаграмма Timing
+  await page.goto(url, { waitUntil: 'networkidle0' });
+  await wait(3700);
+  await openExample('examples/counter.lcraft');
+  await levelColors();
+  await run();
+  await wait(2400);
+  await run();
   await wait(300);
-  await click('Run / stop simulation');
-  await wait(2500);
-  await click('Run / stop simulation');
-  await wait(300);
-  await page.screenshot({ path: 'docs/screenshots/nand-simulation.png' });
+  await page.screenshot({ path: 'docs/screenshots/counter.png' });
 
   // 3) меню Simulation
-  await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'networkidle0' });
-  await wait(400);
-  await page.evaluate(() => [...document.querySelectorAll('.menu-title')].find((b) => b.textContent.includes('Simulation'))?.click());
-  await wait(300);
+  await page.goto(url, { waitUntil: 'networkidle0' });
+  await wait(3700);
+  await openMenu('Simulation');
   await page.screenshot({ path: 'docs/screenshots/menu-simulation.png', clip: { x: 0, y: 0, width: 640, height: 480 } });
 } finally {
   await browser.close();

@@ -17,7 +17,8 @@
     "release:mac": "bash scripts/release.sh mac",
     "screenshots": "npm run build && node scripts/screenshots.mjs",
     "check": "tsc --noEmit && esbuild tools/check-parts.ts --bundle --platform=node --format=esm --outfile=build/check.mjs --log-level=error && node build/check.mjs",
-    "bump": "node scripts/bump-version.mjs"
+    "bump": "node scripts/bump-version.mjs",
+    "examples": "esbuild tools/make-examples.ts --bundle --platform=node --format=esm --outfile=build/make-examples.mjs --log-level=error && node build/make-examples.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.9.0",

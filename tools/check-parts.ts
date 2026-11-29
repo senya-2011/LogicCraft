@@ -14,6 +14,7 @@ import { pinWorld, uid, type PartInstance, type Wire } from '../src/core/model';
 import { patchPart, normalizeForExport } from '../src/core/edit';
 import { trimOverlap } from '../src/core/wireEdit';
 import { gateBounds } from '../src/core/parts/render';
+import { buildAdder, buildCounter } from './demos';
 import { Simulator } from '../src/core/sim/engine';
 import { BUILTIN_DEFS } from '../src/core/parts/library';
 
@@ -273,5 +274,20 @@ quad('74_30', [[['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], 'Y']], (b) => 1 - b.re
   const g = gateBounds({ kind: 'gate', shape: 'not', width: 560, height: 280 }, pins);
   expect('inverter between pins', g.left > 0 && g.right < 240 ? 1 : 0, 1);
   expect('inverter equilateral', Math.round((g.bottom - g.top) * 0.866 - (g.right - g.left)), 0);
+}
+{ // demo circuits (README / examples): full adder for all inputs, counter really counts
+  const sim = new Simulator(buildAdder().sheets[0], defsMap, {});
+  for (let v = 0; v < 8; v++) {
+    const a = v & 1, b = (v >> 1) & 1, c = (v >> 2) & 1;
+    sim.setInput('swA', a); sim.setInput('swB', b); sim.setInput('swC', c); sim.settle();
+    expect(`adder ${a}+${b}+${c} sum`, sim.getPinValue('pSum', 'IN'), (a + b + c) & 1);
+    expect(`adder ${a}+${b}+${c} carry`, sim.getPinValue('pCout', 'IN'), (a + b + c) >> 1);
+  }
+  const cp = buildCounter('100');
+  const cs = new Simulator(cp.sheets[0], defsMap, {});
+  cs.settle();
+  cs.runFor(400e6); // 0.4 s at 100 Hz = 40 clock periods
+  const q = [0, 1, 2, 3].map((i) => cs.getPinValue('cnt', `Q${i}`));
+  expect('counter counts 40 clock edges (40 mod 16 = 8)', q[0] + 2 * q[1] + 4 * q[2] + 8 * q[3], 8);
 }
 console.log(`total: ${tests} checks, ${failed} failures`);

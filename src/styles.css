@@ -256,3 +256,10 @@ button { cursor: default; }
 .lib-dd-list { position: absolute; top: 100%; left: 0; right: 0; z-index: 400; max-height: 60vh; overflow-y: auto; background: #fff; border: 1px solid #000; box-shadow: 2px 2px 0 rgba(0,0,0,.3); }
 .lib-dd-item { display: block; width: 100%; text-align: left; border: none; background: transparent; padding: 2px 6px; font-size: 11px; }
 .lib-dd-item:hover, .lib-dd-item.active { background: var(--navy); color: #fff; }
+
+/* -------- loading overlay with the animated logo -------- */
+.busy-overlay { position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(255,255,255,.92); transition: opacity .45s ease; }
+.busy-overlay.hide { opacity: 0; pointer-events: none; }
+.busy-overlay svg { width: min(300px, 70vw); height: auto; }
+.busy-overlay img { width: min(280px, 66vw); height: auto; }
+@media (prefers-color-scheme: dark) { .busy-overlay { background: rgba(16,23,32,.92); } }
