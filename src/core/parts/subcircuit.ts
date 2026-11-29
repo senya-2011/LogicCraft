@@ -1,4 +1,5 @@
-import { clone, uid, type PartDef, type PinDef, type Sheet } from '../model';
+import { clone, partBBox, pinWorld, uid, type BBox, type PartDef, type PinDef, type Point, type Project, type Sheet } from '../model';
+import { pointOnSegment, simplifyPath } from '../geometry';
 import { BUILTIN_MAP } from './library';
 import { portName } from '../sim/flatten';
 
@@ -84,4 +85,153 @@ export function makeSubcircuitDef(sheet: Sheet, defs: Map<string, PartDef>, opts
     libId: opts.libId,
     inner: { sheet: inner, defs: clone(usedCustomDefs(sheet, defs)) },
   };
+}
+
+/**
+ * New definition after the circuit inside a part was edited. The symbol is kept when the ports did not
+ * change (so a customised symbol survives); otherwise it is regenerated from the ports.
+ */
+export function updateSubcircuitDef(old: PartDef, sheet: Sheet, defs: Map<string, PartDef>): PartDef | string {
+  const ports = listPorts(sheet, defs);
+  if (!ports.length) return 'В схеме не осталось портов.';
+  const names = new Set<string>();
+  for (const p of ports) {
+    if (!p.name) return 'У одного из портов нет имени.';
+    if (names.has(p.name)) return `Имя порта «${p.name}» повторяется.`;
+    names.add(p.name);
+  }
+  const same =
+    ports.length === old.pins.length &&
+    ports.every((p) => {
+      const pin = old.pins.find((q) => q.name === p.name);
+      return !!pin && (p.dir === 'in' ? pin.dir === 'in' : pin.dir !== 'in');
+    });
+  const inner = clone(sheet);
+  const innerDefs = clone(usedCustomDefs(sheet, defs));
+  if (same) return { ...old, inner: { sheet: inner, defs: innerDefs } };
+  const width = old.body.kind === 'rect' ? old.body.width : 220;
+  const { pins, height } = autoSymbolPins(ports, width);
+  return { ...old, pins, body: { kind: 'rect', width, height, label: old.name, rounded: false }, inner: { sheet: inner, defs: innerDefs } };
+}
+
+/**
+ * Replace a user-made part on `sheet` by the circuit inside it. The inner circuit is placed where the
+ * part was; the Port parts disappear and the wires that were attached to the part's pins are joined to
+ * the places where the ports were. Returns ids of the new items (to select them) or an error text.
+ */
+export function expandPart(project: Project, sheet: Sheet, defs: Map<string, PartDef>, partId: string): string[] | string {
+  const part = sheet.parts.find((p) => p.id === partId);
+  const def = part ? defs.get(part.defId) : undefined;
+  if (!part || !def?.inner) return 'Эта деталь не содержит схемы.';
+  const inner = clone(def.inner);
+  const innerDefs = new Map<string, PartDef>([...defs, ...inner.defs.map((d): [string, PartDef] => [d.id, d])]);
+
+  // position: centre of the inner circuit goes to the centre of the part
+  const boxes: BBox[] = [];
+  for (const ip of inner.sheet.parts) {
+    const d = innerDefs.get(ip.defId);
+    if (d && d.behavior.kind !== 'port') boxes.push(partBBox(ip, d));
+  }
+  for (const w of inner.sheet.wires) for (const q of w.points) boxes.push({ x1: q.x, y1: q.y, x2: q.x, y2: q.y });
+  const innerBox = boxes.length
+    ? { x1: Math.min(...boxes.map((b) => b.x1)), y1: Math.min(...boxes.map((b) => b.y1)), x2: Math.max(...boxes.map((b) => b.x2)), y2: Math.max(...boxes.map((b) => b.y2)) }
+    : { x1: 0, y1: 0, x2: 0, y2: 0 };
+  const pb = partBBox(part, def);
+  const dx = Math.round((pb.x1 + pb.x2) / 2 - (innerBox.x1 + innerBox.x2) / 2 / 1);
+  const dy = Math.round((pb.y1 + pb.y2) / 2 - (innerBox.y1 + innerBox.y2) / 2);
+  const gx = Math.round(dx / 10) * 10;
+  const gy = Math.round(dy / 10) * 10;
+  const move = (p: Point): Point => ({ x: p.x + gx, y: p.y + gy });
+
+  const ns = uid('x');
+  const created: string[] = [];
+  const portSpots: { name: string; point: Point; left: boolean }[] = [];
+  for (const ip of inner.sheet.parts) {
+    const d = innerDefs.get(ip.defId);
+    if (d?.behavior.kind === 'port') {
+      portSpots.push({ name: portName(ip), point: move(pinWorld(ip, d.pins[0])), left: d.id === 'Port In' });
+      continue;
+    }
+    const id = uid('part');
+    sheet.parts.push({ ...ip, id, x: ip.x + gx, y: ip.y + gy, ref: `${part.ref}.${ip.ref}`, props: { ...ip.props } });
+    created.push(id);
+  }
+  for (const w of inner.sheet.wires) {
+    const id = uid('w');
+    sheet.wires.push({ ...w, id, net: w.net ? `${ns}:${w.net}` : undefined, points: w.points.map(move) });
+    created.push(id);
+  }
+  // The part goes away first, so its pins are not obstacles any more.
+  sheet.parts = sheet.parts.filter((p) => p.id !== partId);
+  // join each pin to its port; the route must not touch anything else, otherwise it would short two nets
+  const obstaclePins: Point[] = [];
+  for (const q of sheet.parts) {
+    const qd = defs.get(q.defId) ?? innerDefs.get(q.defId);
+    if (qd) for (const pn of qd.pins) obstaclePins.push(pinWorld(q, pn));
+  }
+  const bad: string[] = [];
+  portSpots.forEach((sp) => {
+    const pin = def.pins.find((q) => q.name === sp.name);
+    if (!pin) return;
+    const a = pinWorld(part, pin);
+    const route = findCleanRoute(a, sp.point, sp.left, sheet, obstaclePins);
+    if (!route) bad.push(sp.name);
+    const pts = route ?? simplifyPath([a, { x: sp.point.x, y: a.y }, sp.point]);
+    if (pts.length >= 2) {
+      const id = uid('w');
+      sheet.wires.push({ id, points: pts });
+      created.push(id);
+    }
+  });
+  if (bad.length) created.push(`warn:${bad.join(',')}`);
+  for (const d of inner.defs) if (!project.customDefs.some((c) => c.id === d.id) && !BUILTIN_MAP.has(d.id)) project.customDefs.push(d);
+  return created;
+}
+
+
+/** true when the polyline touches no other wire or pin except at its two ends */
+function routeIsClean(route: Point[], a: Point, b: Point, sheet: Sheet, pins: Point[]): boolean {
+  const at = (p: Point, q: Point) => Math.abs(p.x - q.x) < 0.5 && Math.abs(p.y - q.y) < 0.5;
+  for (let i = 0; i + 1 < route.length; i++) {
+    const p = route[i];
+    const q = route[i + 1];
+    for (const pin of pins) {
+      if (at(pin, a) || at(pin, b)) continue;
+      if (pointOnSegment(pin, p, q, 0.8)) return false;
+    }
+    for (const w of sheet.wires) {
+      for (let j = 0; j + 1 < w.points.length; j++) {
+        const u = w.points[j];
+        const v = w.points[j + 1];
+        // another wire's vertex on our segment, or our (inner) vertex on its segment: a T-junction
+        for (const vert of [u, v]) if (!at(vert, a) && !at(vert, b) && pointOnSegment(vert, p, q, 0.8)) return false;
+        if (i > 0 && pointOnSegment(p, u, v, 0.8)) return false;
+        if (i + 2 < route.length && pointOnSegment(q, u, v, 0.8)) return false;
+        // collinear overlap of positive length
+        const horiz = Math.abs(p.y - q.y) < 0.5 && Math.abs(u.y - v.y) < 0.5 && Math.abs(p.y - u.y) < 0.5;
+        const vert2 = Math.abs(p.x - q.x) < 0.5 && Math.abs(u.x - v.x) < 0.5 && Math.abs(p.x - u.x) < 0.5;
+        if (horiz) {
+          const lo = Math.max(Math.min(p.x, q.x), Math.min(u.x, v.x));
+          const hi = Math.min(Math.max(p.x, q.x), Math.max(u.x, v.x));
+          if (hi - lo > 0.5 && !(at(u, a) || at(v, a) || at(u, b) || at(v, b))) return false;
+        } else if (vert2) {
+          const lo = Math.max(Math.min(p.y, q.y), Math.min(u.y, v.y));
+          const hi = Math.min(Math.max(p.y, q.y), Math.max(u.y, v.y));
+          if (hi - lo > 0.5 && !(at(u, a) || at(v, a) || at(u, b) || at(v, b))) return false;
+        }
+      }
+    }
+  }
+  return true;
+}
+
+/** an orthogonal route from the part's pin `a` to the port point `b` that leaves the port from its outer side */
+function findCleanRoute(a: Point, b: Point, left: boolean, sheet: Sheet, pins: Point[]): Point[] | null {
+  const base = left ? Math.min(a.x, b.x) : Math.max(a.x, b.x);
+  for (let k = 1; k <= 120; k++) {
+    const mx = base + (left ? -1 : 1) * 30 * k;
+    const route = simplifyPath([a, { x: mx, y: a.y }, { x: mx, y: b.y }, b]);
+    if (routeIsClean(route, a, b, sheet, pins)) return route;
+  }
+  return null;
 }

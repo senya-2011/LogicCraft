@@ -17,6 +17,7 @@ import { gateBounds } from '../src/core/parts/render';
 import { buildAdder, buildCounter, buildNestedAdderCircuit } from './demos';
 import { newLibrary, serializeLib, parseLibFile, importLibFile, contentHash } from '../src/core/libraries';
 import { buildXorPart, buildHalfAdderPart } from './demos';
+import { expandPart, updateSubcircuitDef } from '../src/core/parts/subcircuit';
 import { flattenSheet } from '../src/core/sim/flatten';
 import { buildNetlist } from '../src/core/connectivity';
 import { importCct } from '../src/core/io/cct';
@@ -366,5 +367,29 @@ quad('74_30', [[['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], 'Y']], (b) => 1 - b.re
   const r3 = importLibFile(file, []);
   expect('fresh registry gets both libraries', r3.registry.length, 2);
   expect('hash ignores the name', contentHash({ parts: libA.parts }) === contentHash({ parts: JSON.parse(JSON.stringify(libA.parts)) }) ? 1 : 0, 1);
+}
+{ // Expand: the part is replaced by the circuit inside it and the circuit still adds correctly
+  const proj = buildNestedAdderCircuit();
+  const dm = new Map([...BUILTIN_DEFS, ...proj.customDefs].map((d) => [d.id, d]));
+  const sh = proj.sheets[0];
+  const faId = sh.parts.find((p) => p.id === 'fa1')!.id;
+  const res = expandPart(proj, sh, dm, faId);
+  expect('expand returns the new items', Array.isArray(res) && res.length > 5 ? 1 : 0, 1);
+  expect('the part is gone', sh.parts.some((p) => p.id === 'fa1') ? 1 : 0, 0);
+  expect('no ports are left on the sheet', sh.parts.some((p) => p.defId.startsWith('Port')) ? 1 : 0, 0);
+  const dm2 = new Map([...BUILTIN_DEFS, ...proj.customDefs].map((d) => [d.id, d]));
+  const flat = flattenSheet(sh, dm2);
+  const sim = new Simulator(flat.sheet, flat.defs, {});
+  for (let v = 0; v < 8; v++) {
+    const a = v & 1, b = (v >> 1) & 1, c = (v >> 2) & 1;
+    sim.setInput('swA', a); sim.setInput('swB', b); sim.setInput('swC', c); sim.settle();
+    expect(`expanded adder ${a}+${b}+${c} sum`, sim.getPinValue('pSum', 'IN'), (a + b + c) & 1);
+    expect(`expanded adder ${a}+${b}+${c} carry`, sim.getPinValue('pCout', 'IN'), (a + b + c) >> 1);
+  }
+  // updating a definition keeps its symbol when the ports are unchanged
+  const faDef = buildNestedAdderCircuit().customDefs[0];
+  const dmap = new Map([...BUILTIN_DEFS, ...faDef.inner!.defs, faDef].map((d) => [d.id, d]));
+  const upd = updateSubcircuitDef(faDef, faDef.inner!.sheet, dmap);
+  expect('unchanged ports keep the symbol', typeof upd === 'string' ? 'err' : JSON.stringify((upd as typeof faDef).pins), JSON.stringify(faDef.pins));
 }
 console.log(`total: ${tests} checks, ${failed} failures`);
