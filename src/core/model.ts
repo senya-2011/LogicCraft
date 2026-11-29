@@ -101,6 +101,8 @@ export type DeviceKind =
   | 'keyboard'
   | 'ic'
   | 'port'
+  | 'pla'
+  | 'pullup'
   | 'subcircuit'
   | 'unknown';
 
@@ -133,6 +135,8 @@ export interface Behavior {
   selects?: number;
   /** decoder outputs are active low */
   outActiveLow?: boolean;
+  /** programmable logic array: per output a list of product terms (OR of ANDs over the input bits) */
+  pla?: { nIn: number; outs: { mask: number; val: number }[][] };
   /** configurable */
   updown?: boolean;
   load?: boolean;

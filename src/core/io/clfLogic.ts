@@ -18,6 +18,8 @@ export interface ClfInnerSymbol {
   idx: string;
   name: string;
   pins: { name: string; io: number; x: number; y: number }[];
+  /** raw bytes of a PLA table `(e(r…))` stored with the symbol (class 26) */
+  blob?: string;
 }
 
 export interface ClfInstance {
@@ -43,6 +45,8 @@ export interface ClfDevice {
   symbols: ClfInnerSymbol[];
   instances: ClfInstance[];
   nets: ClfNet[];
+  /** pin names of the outer symbol that follows the circuit in the library (the real names, e.g. A, B, C, D) */
+  outerPins?: string[];
 }
 
 const num = (a: string): number[] => a.trim().split(/\s+/).map(parseHex);
@@ -69,14 +73,19 @@ function parseSymbol(sym: SexpNode): ClfInnerSymbol | null {
       const [x, y] = w ? num(w.atoms) : [0, 0];
       return { name: p.kids.find((k) => k.tag === 'h')?.raw ?? '', io: io ? parseHex(io.atoms) : 0, x, y };
     });
-  return { cls: cls.toUpperCase(), idx: idx ?? '1', name, pins };
+  const e = collect(sym, 'e')[0];
+  const blob = e ? (e.kids.find((q) => q.tag === 'r')?.raw ?? e.raw) : undefined;
+  return { cls: cls.toUpperCase(), idx: idx ?? '1', name, pins, blob };
 }
 
 export function parseClfDevices(text: string): ClfDevice[] {
   const top = parseSexp(text);
   const out: ClfDevice[] = [];
-  for (const dev of top.kids) {
+  for (let di = 0; di < top.kids.length; di++) {
+    const dev = top.kids[di];
     if (dev.tag !== '\x8e') continue;
+    const outerNode = top.kids[di + 1]?.tag === '8' ? top.kids[di + 1] : undefined;
+    const outerPins = outerNode?.kids.find((k) => k.tag === '9')?.kids.filter((k) => k.tag === '7').map((p) => p.kids.find((q) => q.tag === 'h')?.raw ?? '');
     const nameNode = dev.kids.find((k) => k.tag === '\x8f');
     const blob = dev.kids.find((k) => k.tag === '\x8b');
     if (!nameNode?.raw || !blob?.raw) continue;
@@ -117,7 +126,7 @@ export function parseClfDevices(text: string): ClfDevice[] {
         nets.push({ id: k.atoms.trim(), pins: pinsRef, segments });
       }
     }
-    out.push({ name, pins, symbols, instances, nets });
+    out.push({ name, pins, symbols, instances, nets, outerPins: outerPins && outerPins.length === pins.length && outerPins.every(Boolean) ? outerPins : undefined });
   }
   return out;
 }

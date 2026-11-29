@@ -92,6 +92,8 @@ export class Simulator {
   private stopped = false;
   private eventBudget = 0;
   private initializing = true;
+  /** nets with a pull-up resistor */
+  private pulledUp = new Set<number>();
 
   constructor(sheet: Sheet, defs: Map<string, PartDef>, opts: SimOptions = {}) {
     this.sheet = sheet;
@@ -104,6 +106,12 @@ export class Simulator {
     for (const part of sheet.parts) {
       const def = defs.get(part.defId);
       if (!def) continue;
+      if (def.behavior.kind === 'pullup') {
+        for (const pin of def.pins) {
+          const id = this.netlist.pinToNet.get(`${part.id}.${pin.name}`);
+          if (id != null) this.pulledUp.add(id);
+        }
+      }
       const pinNet = new Map<string, number | null>();
       for (const pin of def.pins) {
         const id = this.netlist.pinToNet.get(`${part.id}.${pin.name}`);
@@ -483,6 +491,33 @@ export class Simulator {
         this.evaluateIC(part, read, drive, initial);
         break;
       }
+      case 'pla': {
+        // inputs I0..In-1 then outputs O0..Om-1; input j is bit (nIn-1-j) of the stored terms
+        const pla = b.pla;
+        if (!pla) break;
+        const ins: Bit[] = [];
+        for (let j = 0; j < pla.nIn; j++) ins.push(read(`I${j}`));
+        pla.outs.forEach((terms, o) => {
+          let result: Bit = L0;
+          for (const t of terms) {
+            let term: Bit = L1;
+            for (let j = 0; j < pla.nIn; j++) {
+              const bit = pla.nIn - 1 - j;
+              if (!((t.mask >> bit) & 1)) continue;
+              const want = (t.val >> bit) & 1;
+              const v = ins[j];
+              const lit: Bit = v === L0 ? (want ? L0 : L1) : v === L1 ? (want ? L1 : L0) : LX;
+              term = bitAnd(term, lit);
+              if (term === L0) break;
+            }
+            result = bitOr(result, term);
+            if (result === L1) break;
+          }
+          drive(`O${o}`, result);
+        });
+        break;
+      }
+      case 'pullup': // handled in updateNet
       case 'port': // joined to the outer pin by flatten.ts, nothing to compute
       case 'subcircuit': // its pins are joined to the inner ports; the inner parts do the work
       case 'unknown':
@@ -543,6 +578,8 @@ export class Simulator {
       else if (v === LX || d === LX) v = LX;
       else if (v !== d) v = LX;
     }
+    // a pull-up resistor makes an undriven net high
+    if (v === LZ && this.pulledUp.has(netId)) v = L1;
     if (v === net.value) return;
     net.value = v;
     this.opts.onNetChange?.(net.id, v, this.time);
