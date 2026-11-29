@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { clone, type Project } from '../core/model';
 
 interface DocState {
@@ -8,7 +8,11 @@ interface DocState {
   dirty: boolean;
 }
 
+export type DocSnapshot = DocState;
+
 export interface DocApi {
+  snapshot: () => DocSnapshot;
+  load: (s: DocSnapshot) => void;
   project: Project;
   past: Project[];
   future: Project[];
@@ -26,6 +30,10 @@ const LIMIT = 120;
 
 export function useDocument(initial: Project): DocApi {
   const [state, setState] = useState<DocState>({ present: initial, past: [], future: [], dirty: false });
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const snapshot = useCallback(() => stateRef.current, []);
+  const load = useCallback((s: DocState) => setState(s), []);
 
   const update = useCallback((mutator: (draft: Project) => void, history = true) => {
     setState((s) => {
@@ -77,6 +85,8 @@ export function useDocument(initial: Project): DocApi {
   }, []);
 
   return {
+    snapshot,
+    load,
     project: state.present,
     past: state.past,
     future: state.future,

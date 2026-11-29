@@ -1,6 +1,6 @@
 import React from 'react';
 import { bodyBox, bodyEdge, gateBounds, gatePath } from '../core/parts/render';
-import { findPin, localToWorld, partBBox, type PartDef, type PartInstance, type PinDef } from '../core/model';
+import { findPin, localToWorld, partBBox, partScale, type PartDef, type PartInstance, type PinDef } from '../core/model';
 import type { Bit } from '../core/values';
 import { bitName } from '../core/values';
 
@@ -28,59 +28,36 @@ function pinVal(pinValues: Map<string, Bit> | null, partId: string, name: string
   return pinValues?.get(`${partId}.${name}`);
 }
 
-/** seven-segment patterns for 0..F: a b c d e f g */
-const SEG: Record<string, string> = {
-  '0': 'abcdef',
-  '1': 'bc',
-  '2': 'abdeg',
-  '3': 'abcdg',
-  '4': 'bcfg',
-  '5': 'acdfg',
-  '6': 'acdefg',
-  '7': 'abc',
-  '8': 'abcdefg',
-  '9': 'abcdfg',
-  A: 'abcefg',
-  B: 'cdefg',
-  C: 'adef',
-  D: 'bcdeg',
-  E: 'adefg',
-  F: 'aefg',
-};
+const SEG_NAMES = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
 
-function SevenSeg({ value, segments, x, y, w, h }: { value: string; segments?: string; x: number; y: number; w: number; h: number }) {
-  const on = segments ?? SEG[value] ?? '';
-  const t = 10;
-  const segs: { k: string; pts: [number, number][] }[] = [
-    { k: 'a', pts: [[x + t, y], [x + w - t, y], [x + w - 2 * t, y + t], [x + 2 * t, y + t]] },
-    { k: 'b', pts: [[x + w, y + t], [x + w, y + h / 2 - t], [x + w - t, y + h / 2 - 2 * t], [x + w - t, y + 2 * t]] },
-    { k: 'c', pts: [[x + w, y + h / 2 + t], [x + w, y + h - t], [x + w - t, y + h - 2 * t], [x + w - t, y + h / 2 + 2 * t]] },
-    { k: 'd', pts: [[x + t, y + h], [x + w - t, y + h], [x + w - 2 * t, y + h - t], [x + 2 * t, y + h - t]] },
-    { k: 'e', pts: [[x, y + h / 2 + t], [x, y + h - t], [x + t, y + h - 2 * t], [x + t, y + h / 2 + 2 * t]] },
-    { k: 'f', pts: [[x, y + t], [x, y + h / 2 - t], [x + t, y + h / 2 - 2 * t], [x + t, y + 2 * t]] },
-    { k: 'g', pts: [[x + t, y + h / 2], [x + w - t, y + h / 2], [x + w - 2 * t, y + h / 2 + t], [x + 2 * t, y + h / 2 + t]] },
+function SevenSeg({ on, dot, color, x, y, w, h }: { on: boolean[]; dot: boolean; color: string; x: number; y: number; w: number; h: number }) {
+  const t = w * 0.15;
+  const segs: { k: number; pts: [number, number][] }[] = [
+    { k: 0, pts: [[x + t, y], [x + w - t, y], [x + w - 2 * t, y + t], [x + 2 * t, y + t]] },
+    { k: 1, pts: [[x + w, y + t], [x + w, y + h / 2 - t / 2], [x + w - t, y + h / 2 - 1.5 * t], [x + w - t, y + 2 * t]] },
+    { k: 2, pts: [[x + w, y + h / 2 + t / 2], [x + w, y + h - t], [x + w - t, y + h - 2 * t], [x + w - t, y + h / 2 + 1.5 * t]] },
+    { k: 3, pts: [[x + t, y + h], [x + w - t, y + h], [x + w - 2 * t, y + h - t], [x + 2 * t, y + h - t]] },
+    { k: 4, pts: [[x, y + h / 2 + t / 2], [x, y + h - t], [x + t, y + h - 2 * t], [x + t, y + h / 2 + 1.5 * t]] },
+    { k: 5, pts: [[x, y + t], [x, y + h / 2 - t / 2], [x + t, y + h / 2 - 1.5 * t], [x + t, y + 2 * t]] },
+    { k: 6, pts: [[x + t, y + h / 2], [x + 2 * t, y + h / 2 - t / 2], [x + w - 2 * t, y + h / 2 - t / 2], [x + w - t, y + h / 2], [x + w - 2 * t, y + h / 2 + t / 2], [x + 2 * t, y + h / 2 + t / 2]] },
   ];
   return (
     <g>
       {segs.map((s) => (
-        <polygon
-          key={s.k}
-          points={s.pts.map((p) => p.join(',')).join(' ')}
-          fill={on.includes(s.k) ? '#ef4444' : '#d1d5db'}
-          opacity={on.includes(s.k) ? 0.95 : 0.28}
-        />
+        <polygon key={s.k} points={s.pts.map((p) => p.join(',')).join(' ')} fill={on[s.k] ? color : '#4b5563'} opacity={on[s.k] ? 1 : 0.7} />
       ))}
+      <circle cx={x + w + t * 1.2} cy={y + h} r={t * 0.7} fill={dot ? color : '#374151'} opacity={dot ? 1 : 0.55} />
     </g>
   );
 }
 
-function pinLineAndBubble(def: PartDef, pin: PinDef, color: string, zoom = 1) {
+function pinLineAndBubble(def: PartDef, pin: PinDef, color: string, zoom = 1, INK = '#20262e', fillC = '#fffdf7') {
   const edge = bodyEdge(def, pin);
   const line = (
     <line x1={pin.x} y1={pin.y} x2={edge.x} y2={edge.y} stroke={color} strokeWidth={2.2} strokeLinecap="round" />
   );
   const bubble = pin.inverted ? (
-    <circle cx={edge.x} cy={edge.y} r={4 / Math.max(0.04, zoom)} fill="#fffdf7" stroke={INK} strokeWidth={1.2} />
+    <circle cx={edge.x} cy={edge.y} r={4 / Math.max(0.04, zoom)} fill={fillC} stroke={INK} strokeWidth={1.2} />
   ) : null;
   // clock wedge on the inside of the body
   let clock: React.ReactNode = null;
@@ -133,6 +110,8 @@ function fitFont(text: string, width: number, max: number): number {
 }
 
 export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPointerDown, onDoubleClick, zoom = 1 }: PartSymbolProps) {
+  const ink = part.props.stroke || INK;
+  const fillC = part.props.fill || '#fffdf7';
   const bbox = partBBox(part, def);
   const isRect = def.body.kind === 'rect';
   const displayPart = ['probe', 'led', 'hexdisplay', 'sevenseg', 'ascii', 'keyboard', 'clock', 'switch', 'pushbutton', 'const'].includes(def.behavior.kind);
@@ -157,7 +136,7 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
     const pcy = rectBody ? bb.y + bb.h / 2 : 70;
     const size = rectBody ? Math.min(bb.w, bb.h) * 0.5 : 46;
     displayNodes.push(
-      <text key="probe" x={pcx} y={pcy + size * 0.35} textAnchor="middle" fontSize={size} fontFamily="Arial, Helvetica, sans-serif" fill={INK}>
+      <text key="probe" x={pcx} y={pcy + size * 0.35} textAnchor="middle" fontSize={size} fontFamily="Arial, Helvetica, sans-serif" fill={ink}>
         {live ? bitName(v ?? 3) : '?'}
       </text>,
     );
@@ -166,6 +145,7 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
   if (def.behavior.kind === 'led') {
     const v = live ? inVal : undefined;
     const lit = v === 1;
+    const lit_c = part.props.color || '#ef4444';
     const lx = rectBody ? bb.x + bb.w * 0.18 : 30;
     const rx = rectBody ? bb.x + bb.w * 0.68 : 100;
     const y0 = rectBody ? bb.y + bb.h * 0.28 : 60;
@@ -173,9 +153,9 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
     const midY = (y0 + y1) / 2;
     displayNodes.push(
       <g key="led">
-        {lit && <circle cx={(lx + rx) / 2} cy={midY} r={Math.abs(rx - lx) * 0.8} fill="#ef4444" opacity={0.18} />}
-        <polygon points={`${lx},${y0} ${lx},${y1} ${rx},${midY}`} fill={lit ? '#ef4444' : '#e5e7eb'} stroke={INK} strokeWidth={2.4} />
-        <line x1={rx} y1={y0} x2={rx} y2={y1} stroke={INK} strokeWidth={2.4} />
+        {lit && <circle cx={(lx + rx) / 2} cy={midY} r={Math.abs(rx - lx) * 0.8} fill={lit_c} opacity={0.18} />}
+        <polygon points={`${lx},${y0} ${lx},${y1} ${rx},${midY}`} fill={lit ? lit_c : '#e5e7eb'} stroke={ink} strokeWidth={2.4} />
+        <line x1={rx} y1={y0} x2={rx} y2={y1} stroke={ink} strokeWidth={2.4} />
       </g>,
     );
   }
@@ -185,7 +165,7 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
     const closed = v === 1;
     // lever pivots at the output and rests on the "1" or "0" contact
     displayNodes.push(
-      <line key="sw" x1={130} y1={80} x2={56} y2={closed ? 46 : 116} stroke={INK} strokeWidth={3} strokeLinecap="round" />,
+      <line key="sw" x1={130} y1={80} x2={56} y2={closed ? 46 : 116} stroke={ink} strokeWidth={3} strokeLinecap="round" />,
     );
   }
 
@@ -197,20 +177,20 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
     const bar = rectBody ? bb.y + bb.h * 0.45 : 70;
     displayNodes.push(
       <g key="pb">
-        <line x1={px} y1={pressed ? bar + 22 : top} x2={px} y2={pressed ? bar + 30 : bar} stroke={INK} strokeWidth={6} strokeLinecap="round" />
-        {!rectBody && pressed && <line x1={50} y1={100} x2={150} y2={100} stroke={INK} strokeWidth={5} />}
+        <line x1={px} y1={pressed ? bar + 22 : top} x2={px} y2={pressed ? bar + 30 : bar} stroke={ink} strokeWidth={6} strokeLinecap="round" />
+        {!rectBody && pressed && <line x1={50} y1={100} x2={150} y2={100} stroke={ink} strokeWidth={5} />}
       </g>,
     );
   }
 
   if (def.behavior.kind === 'hexdisplay') {
-    const bits = [0, 1, 2, 3].map((i) => pinVal(pinValues, part.id, `D${i}`));
+    const bits = def.pins.filter((p) => p.dir === 'in').slice(0, 4).map((p) => pinVal(pinValues, part.id, p.name));
     const defined = live && bits.every((b) => b === 0 || b === 1);
     const val = defined ? bits.reduce<number>((acc, b, i) => acc + (b ? 1 << i : 0), 0) : null;
     displayNodes.push(
       <g key="hex">
         <rect x={bb.x + 12} y={bb.y + 16} width={Math.max(30, bb.w - 24)} height={Math.max(30, bb.h - 32)} rx={8} fill="#0f172a" stroke="#334155" strokeWidth={2} />
-        <text x={cx} y={cy + Math.min(bb.w, bb.h) * 0.22} textAnchor="middle" fontSize={Math.min(bb.w, bb.h) * 0.55} fontFamily="ui-monospace, monospace" fontWeight={700} fill={defined ? '#f87171' : '#64748b'}>
+        <text x={cx} y={cy + Math.min(bb.w, bb.h) * 0.22} textAnchor="middle" fontSize={Math.min(bb.w, bb.h) * 0.55} fontFamily="ui-monospace, monospace" fontWeight={700} fill={defined ? part.props.color || '#f87171' : '#64748b'}>
           {!live ? '—' : defined ? val!.toString(16).toUpperCase() : 'X'}
         </text>
       </g>,
@@ -218,27 +198,33 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
   }
 
   if (def.behavior.kind === 'sevenseg') {
-    const bits = [0, 1, 2, 3].map((i) => pinVal(pinValues, part.id, `D${i}`));
-    const defined = live && bits.every((b) => b === 0 || b === 1);
-    const val = defined ? bits.reduce<number>((acc, b, i) => acc + (b ? 1 << i : 0), 0) : null;
-    const sw = Math.max(30, bb.w - 24);
-    const sh = Math.max(80, bb.h - 30);
+    const color = part.props.color || '#ef4444';
+    const on = SEG_NAMES.map((_, i) => pinVal(pinValues, part.id, String(i)) === 1);
+    const dot = pinVal(pinValues, part.id, 'dot') === 1;
+    const sw = bb.w - 24;
+    const sh = bb.h - 24;
+    const dw = Math.min(sw * 0.6, 240);
+    const dh = Math.min(dw * 2.1, sh - 300);
     displayNodes.push(
       <g key="7seg">
         <rect x={bb.x + 12} y={bb.y + 12} width={sw} height={sh} rx={10} fill="#111827" stroke="#334155" strokeWidth={2} />
-        <SevenSeg value={!live ? '—' : defined ? val!.toString(16).toUpperCase() : 'X'} x={bb.x + 12 + sw * 0.18} y={bb.y + 20} w={sw * 0.64} h={sh - 20} />
+        {SEG_NAMES.map((n, i) => (
+          <text key={n} x={bb.x + 24} y={280 + (6 - i) * 140 + 14 - 0} fontSize={44} fill="#9ca3af" fontFamily="ui-sans-serif, system-ui">{n}</text>
+        ))}
+        <text x={bb.x + 24} y={140 + 14} fontSize={44} fill="#9ca3af" fontFamily="ui-sans-serif, system-ui">dot</text>
+        <SevenSeg on={on} dot={dot} color={color} x={bb.x + (bb.w - dw) / 2 + 30} y={bb.y + (bb.h - dh) / 2 + 40} w={dw} h={dh} />
       </g>,
     );
   }
 
   if (def.behavior.kind === 'ascii') {
-    const bits = [0, 1, 2, 3].map((i) => pinVal(pinValues, part.id, `D${i}`));
+    const bits = def.pins.filter((p) => p.dir === 'in').slice(0, 4).map((p) => pinVal(pinValues, part.id, p.name));
     const defined = live && bits.every((b) => b === 0 || b === 1);
     const val = defined ? bits.reduce<number>((acc, b, i) => acc + (b ? 1 << i : 0), 0) : null;
     displayNodes.push(
       <g key="ascii">
         <rect x={bb.x + 12} y={bb.y + 12} width={bb.w - 24} height={bb.h - 24} rx={6} fill="#0f172a" />
-        <text x={cx} y={cy + Math.min(bb.w, bb.h) * 0.2} textAnchor="middle" fontSize={Math.min(bb.w, bb.h) * 0.5} fontFamily="ui-monospace, monospace" fill="#f87171">
+        <text x={cx} y={cy + Math.min(bb.w, bb.h) * 0.2} textAnchor="middle" fontSize={Math.min(bb.w, bb.h) * 0.5} fontFamily="ui-monospace, monospace" fill={part.props.color || '#f87171'}>
           {defined ? String.fromCharCode(48 + val!) : '?'}
         </text>
       </g>,
@@ -277,14 +263,14 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
     const v = live ? outVal : 0;
     const x0 = bb.x + 16;
     const x1 = bb.x + bb.w - 16;
-    const yy0 = bb.y + bb.h * 0.4;
-    const yy1 = bb.y + bb.h * 0.7;
+    const yy0 = bb.y + bb.h * 0.2;
+    const yy1 = bb.y + bb.h * 0.5;
     const xs = [x0, x0 + (x1 - x0) * 0.15, x0 + (x1 - x0) * 0.15, x0 + (x1 - x0) * 0.4, x0 + (x1 - x0) * 0.4, x0 + (x1 - x0) * 0.65, x0 + (x1 - x0) * 0.65, x0 + (x1 - x0) * 0.9, x1];
     const ys = [yy1, yy1, yy0, yy0, yy1, yy1, yy0, yy0, yy1];
     displayNodes.push(
       <g key="clk">
-        <polyline points={xs.map((x, i) => `${x},${ys[i]}`).join(' ')} fill="none" stroke={live ? valueColor(v, INK) : INK} strokeWidth={2.4} />
-        <text x={cx} y={bb.y + bb.h - 12} textAnchor="middle" fontSize={70} fill="#475569">
+        <polyline points={xs.map((x, i) => `${x},${ys[i]}`).join(' ')} fill="none" stroke={live ? valueColor(v, ink) : ink} strokeWidth={2.4} />
+        <text x={cx} y={bb.y + bb.h - 22} textAnchor="middle" fontSize={44} fill="#475569">
           {part.props.freq ?? '10'} Hz
         </text>
       </g>,
@@ -311,22 +297,22 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
           pointerEvents="none"
         />
       )}
-      <g transform={`translate(${part.x} ${part.y}) rotate(${part.rotation}) scale(${part.mirror ? -1 : 1} 1)`}>
+      <g transform={`translate(${part.x} ${part.y}) rotate(${part.rotation}) scale(${(part.mirror ? -1 : 1) * partScale(part)} ${partScale(part)})`}>
         {/* body */}
         {body.kind === 'gate' && (
-          <path d={gatePath(body)} fill="#fffdf7" stroke={INK} strokeWidth={2.4} strokeLinejoin="round" />
+          <path d={gatePath(body, def.pins)} fill={fillC} stroke={ink} strokeWidth={2.4} strokeLinejoin="round" />
         )}
         {body.kind === 'gate' && body.shape === 'xor' && (
           <path
             d={`M ${gateBounds(body).left - 22} ${gateBounds(body).top} C ${gateBounds(body).left + 40} ${gateBounds(body).top + 10} ${gateBounds(body).left + 40} ${gateBounds(body).bottom - 10} ${gateBounds(body).left - 22} ${gateBounds(body).bottom}`}
             fill="none"
-            stroke={INK}
+            stroke={ink}
             strokeWidth={2.4}
           />
         )}
         {body.kind === 'rect' && (
           <>
-            <rect x={body.x ?? 0} y={body.y ?? 0} width={body.width} height={body.height} rx={body.rounded ? 12 : 2} fill="#fffdf7" stroke={INK} strokeWidth={2.4} />
+            <rect x={body.x ?? 0} y={body.y ?? 0} width={body.width} height={body.height} rx={body.rounded ? 12 : 2} fill={fillC} stroke={ink} strokeWidth={2.4} />
             {body.label && (
               <text x={(body.x ?? 0) + body.width / 2} y={(body.y ?? 0) + 55} textAnchor="middle" fontSize={fitFont(body.label, body.width, 66)} fontWeight={600} fill="#334155">
                 {body.label}
@@ -342,22 +328,22 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
         {body.kind === 'shape' && (
           <>
             {body.prims.map((p, i) => {
-              if (p.t === 'line') return <line key={i} x1={p.x1} y1={p.y1} x2={p.x2} y2={p.y2} stroke={INK} strokeWidth={2.2} strokeLinecap="round" />;
+              if (p.t === 'line') return <line key={i} x1={p.x1} y1={p.y1} x2={p.x2} y2={p.y2} stroke={ink} strokeWidth={2.2} strokeLinecap="round" />;
               if (p.t === 'poly')
                 return (
                   <polygon
                     key={i}
                     points={p.pts.map((q) => q.join(',')).join(' ')}
-                    fill={p.fill === 'none' ? 'none' : p.fill ?? '#fffdf7'}
-                    stroke={INK}
+                    fill={p.fill === 'none' ? 'none' : p.fill === '#fff' || p.fill === undefined ? fillC : p.fill}
+                    stroke={ink}
                     strokeWidth={2.2}
                     strokeLinejoin="round"
                   />
                 );
-              if (p.t === 'rect') return <rect key={i} x={p.x} y={p.y} width={p.w} height={p.h} rx={p.r ?? 0} fill={p.fill ?? '#fffdf7'} stroke={INK} strokeWidth={2.2} />;
-              if (p.t === 'circle') return <circle key={i} cx={p.cx} cy={p.cy} r={p.r} fill={p.fill ?? '#fffdf7'} stroke={INK} strokeWidth={2.2} />;
+              if (p.t === 'rect') return <rect key={i} x={p.x} y={p.y} width={p.w} height={p.h} rx={p.r ?? 0} fill={p.fill ?? fillC} stroke={ink} strokeWidth={2.2} />;
+              if (p.t === 'circle') return <circle key={i} cx={p.cx} cy={p.cy} r={p.r} fill={p.fill ?? fillC} stroke={ink} strokeWidth={2.2} />;
               if (p.t === 'arc')
-                return <path key={i} d={`M ${p.cx + p.r * Math.cos((p.a1 * Math.PI) / 180)} ${p.cy + p.r * Math.sin((p.a1 * Math.PI) / 180)} A ${p.r} ${p.r} 0 0 1 ${p.cx + p.r * Math.cos((p.a2 * Math.PI) / 180)} ${p.cy + p.r * Math.sin((p.a2 * Math.PI) / 180)}`} fill="none" stroke={INK} strokeWidth={2.2} />;
+                return <path key={i} d={`M ${p.cx + p.r * Math.cos((p.a1 * Math.PI) / 180)} ${p.cy + p.r * Math.sin((p.a1 * Math.PI) / 180)} A ${p.r} ${p.r} 0 0 1 ${p.cx + p.r * Math.cos((p.a2 * Math.PI) / 180)} ${p.cy + p.r * Math.sin((p.a2 * Math.PI) / 180)}`} fill="none" stroke={ink} strokeWidth={2.2} />;
               if (p.t === 'text')
                 return (
                   <text key={i} x={p.x} y={p.y} textAnchor={p.anchor ?? 'start'} fontSize={p.size ?? 20} fill="#334155">
@@ -376,12 +362,19 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
         {/* pin stubs & names */}
         {def.pins.map((pin) => {
           const v = live ? pinVal(pinValues, part.id, pin.name) : undefined;
-          const color = live && v !== undefined ? valueColor(v) : INK;
+          const color = live && v !== undefined ? valueColor(v) : ink;
           const edge = bodyEdge(def, pin);
           const hide = pin.hideName || pin.dir === 'power';
           let tx = edge.x;
           let ty = edge.y;
           let anchor: 'start' | 'middle' | 'end' = 'start';
+          if (body.kind === 'gate') {
+            // gates: names sit inside the body with a gap from the edge / bubble
+            const gap = pin.inverted ? 26 : 16;
+            const outSide = pin.dir === 'out' || pin.x >= gateBounds(body, def.pins).right;
+            tx = outSide ? edge.x - gap : edge.x + gap;
+            anchor = outSide ? 'end' : 'start';
+          }
           if (body.kind === 'rect' || body.kind === 'shape') {
             const bx = body.kind === 'rect' ? body.x ?? 0 : 0;
             const by = body.kind === 'rect' ? body.y ?? 0 : 0;
@@ -403,13 +396,13 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
           }
           return (
             <g key={pin.name} data-pin={pin.name}>
-              {pinLineAndBubble(def, pin, color, zoom)}
+              {pinLineAndBubble(def, pin, color, zoom, ink, fillC)}
               {showNames && !hide && (
                 <text
                   x={tx}
                   y={ty + (pin.y < 0 || pin.y > (body.height ?? 0) ? 0 : 6)}
                   textAnchor={anchor}
-                  fontSize={80}
+                  fontSize={body.kind === 'gate' ? 56 : 80}
                   fontFamily="ui-sans-serif, system-ui"
                   fill={live && v === 1 ? '#b91c1c' : '#334155'}
                 >
@@ -434,7 +427,7 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
       </g>
 
       {/* reference / value labels, always upright */}
-      <text x={bbox.x1} y={bbox.y1 - 34} fontSize={60} fontFamily="ui-sans-serif, system-ui" fontWeight={600} fill="#475569" stroke="#fff" strokeWidth={8} paintOrder="stroke">
+      <text x={bbox.x1} y={bbox.y1 - 46} fontSize={60} fontFamily="ui-sans-serif, system-ui" fontWeight={600} fill="#475569" stroke="#fff" strokeWidth={8} paintOrder="stroke">
         {part.ref}
         {part.label ? ` · ${part.label}` : ''}
       </text>

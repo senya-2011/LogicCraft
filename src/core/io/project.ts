@@ -1,6 +1,6 @@
 import { clone, createEmptyProject, uid, type Project } from '../model';
 
-export const PROJECT_EXT = '.lwlab';
+export const PROJECT_EXT = '.lcraft';
 
 export function serializeProject(project: Project): string {
   return JSON.stringify(project, null, 2);
@@ -17,7 +17,7 @@ export function parseProject(text: string): Project {
   const p = raw as Partial<Project>;
   const fmt = String(p.format ?? '');
   if (fmt !== 'logiccraft-web' && !(fmt.endsWith('-web') && p.version === 1)) {
-    throw new Error('Неизвестный формат проекта. Ожидается файл «.lwlab» (LogicCraft).');
+    throw new Error('Неизвестный формат проекта. Ожидается файл «.lcraft» (LogicCraft).');
   }
   if (!Array.isArray(p.sheets) || !p.sheets.length) throw new Error('В проекте нет листов.');
   const project: Project = {
@@ -57,7 +57,7 @@ export function downloadText(fileName: string, text: string, mime = 'application
 }
 
 export function safeFileName(name: string, ext: string): string {
-  const base = name.trim().replace(/\.(cct|lwlab)$/i, '').replace(/[\\/:*?"<>|]+/g, '_').replace(/\s+/g, ' ') || 'schematic';
+  const base = name.trim().replace(/\.(cct|lcraft|lwlab)$/i, '').replace(/[\\/:*?"<>|]+/g, '_').replace(/\s+/g, ' ') || 'schematic';
   return base.endsWith(ext) ? base : `${base}${ext}`;
 }
 

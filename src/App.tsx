@@ -3,6 +3,7 @@ import {
   PAGE,
   createEmptyProject,
   nextRef,
+  refPrefix,
   type BBox,
   type PartDef,
   type PartInstance,
@@ -16,7 +17,7 @@ import { BUILTIN_DEFS, defsByCategory } from './core/parts/library';
 import { importCct } from './core/io/cct';
 import { exportCct } from './core/io/cctExport';
 import { parseProject, safeFileName, serializeProject } from './core/io/project';
-import { cloneItemsFromProject, deleteItems, mirrorPart, newLabel, pasteItems, rotatePart } from './core/edit';
+import { normalizeForExport, patchPart, cloneItemsFromProject, deleteItems, mirrorPart, newLabel, pasteItems, rotatePart } from './core/edit';
 import { svgStringForSheet, printSheet } from './core/io/export';
 import { useDocument } from './ui/useDocument';
 import { useSimulation } from './ui/useSimulation';
@@ -26,11 +27,13 @@ import { partBBox } from './core/model';
 import { Canvas } from './ui/Canvas';
 import { ClassicMenu } from './ui/ClassicMenu';
 import { buildMenus } from './ui/menuData';
+import type { DocSnapshot } from './ui/useDocument';
 import { Toolbars } from './ui/Toolbars';
 import { LibraryPanel, type PendingPart } from './ui/LibraryPanel';
 import { TimingPanel } from './ui/TimingPanel';
 import { StatusBar } from './ui/StatusBar';
 import { ClassicDialog } from './ui/ClassicDialog';
+import { WebDownload } from './ui/WebDownload';
 import { PartInfoDialog } from './ui/PartInfoDialog';
 import type { Tool, View } from './ui/types';
 import {
@@ -42,6 +45,18 @@ import {
   loadSampleCct,
   loadLwSymbolDb,
   saveBytesAs,
+  openManyFiles,
+  REPO_URL,
+  openRepoUrl,
+  isNewerVersion,
+  fetchLatestRelease,
+  readFileAt,
+  getRecent,
+  addRecentWeb,
+  addRecent,
+  removeRecent,
+  type OpenedFile,
+  type RecentFile,
   saveTextAs,
   type Catalog,
 } from './platform';
@@ -108,15 +123,33 @@ export default function App() {
   const [dialog, setDialog] = useState<DialogState>(null);
   const [statusMsg, setStatusMsg] = useState('Ready');
   const [projectPath, setProjectPath] = useState<string | null>(null);
+  const projectPathRef = useRef<string | null>(null);
+  projectPathRef.current = projectPath;
   const [clipboard, setClipboard] = useState<Clipboard | null>(null);
+  const [latest, setLatest] = useState<{ tag: string; url: string } | null>(null);
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
   const autoSignals = useRef(false);
+  useEffect(() => {
+    if (dialog?.kind !== 'about') return;
+    setLatest(null);
+    let live = true;
+    void fetchLatestRelease().then((r) => { if (live) setLatest(r); });
+    return () => { live = false; };
+  }, [dialog?.kind]);
 
   const defs = useMemo(() => new Map([...BUILTIN_DEFS, ...project.customDefs].map((d) => [d.id, d])), [project.customDefs]);
   const netlist = useMemo(() => buildNetlist(sheet, defs), [sheet, defs]);
   useLang();
   const sim = useSimulation(sheet, defs);
-  const menus = useMemo(() => buildMenus(), []);
+  const [recent, setRecent] = useState<RecentFile[]>(() => getRecent());
+  const docsRef = useRef<{ id: string; path: string | null; state: DocSnapshot | null }[]>([{ id: 'd0', path: null, state: null }]);
+  const activeDocRef = useRef('d0');
+  const docSeq = useRef(0);
+  const [docsTick, setDocsTick] = useState(0);
+  const docNames = docsRef.current.map((d) => ({ id: d.id, name: d.id === activeDocRef.current ? project.name : d.state?.present.name ?? 'Circuit.cct' }));
+  const docNamesKey = docNames.map((d) => `${d.id}:${d.name}`).join('|');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const menus = useMemo(() => buildMenus(recent, docNames, !isTauri), [recent, docNamesKey, docsTick]);
   const shortcutMap = useMemo(() => {
     const m = new Map<string, string>();
     for (const menu of menus) for (const en of menu.entries) if ('id' in en && en.shortcut) m.set(en.shortcut.toUpperCase().replace('CTRL+SHIFT+', 'Ctrl+Shift+').replace(/^CTRL\+/, 'Ctrl+'), en.id);
@@ -355,7 +388,7 @@ export default function App() {
           y,
           rotation: pendingRot,
           mirror: pendingMirror,
-          ref: nextRef(s, def.prefix),
+          ref: nextRef(s, refPrefix(def)),
           props: { ...(def.defaults ?? {}) },
         });
       });
@@ -409,75 +442,163 @@ export default function App() {
     [doc.dirty],
   );
 
+  /** keep the current document's state aside so another one can take the window */
+  const stashCurrent = useCallback(() => {
+    const e = docsRef.current.find((d) => d.id === activeDocRef.current);
+    if (e) {
+      e.state = doc.snapshot();
+      e.path = projectPathRef.current;
+    }
+  }, [doc]);
+
+  /** show a freshly loaded project: reuse the window if it is an untouched empty document, else open a new document */
+  const showProject = useCallback(
+    (p: Project, path: string | null, fit?: { x1: number; y1: number; x2: number; y2: number }) => {
+      const pristine = docsRef.current.length === 1 && !doc.dirty && !projectPathRef.current && sheet.parts.length === 0 && sheet.wires.length === 0;
+      if (!pristine) {
+        stashCurrent();
+        const id = `d${++docSeq.current}`;
+        docsRef.current.push({ id, path, state: null });
+        activeDocRef.current = id;
+      }
+      doc.reset(p);
+      setSheetIdx(0);
+      setSelection(new Set());
+      setProjectPath(path);
+      projectPathRef.current = path;
+      setPending(null);
+      if (fit) {
+        setFitBox({ x1: fit.x1 - 200, y1: fit.y1 - 200, x2: fit.x2 + 200, y2: fit.y2 + 200 });
+        setFitRequest((n) => n + 1);
+      } else fitPage();
+      setDocsTick((n) => n + 1);
+    },
+    [doc, sheet, stashCurrent, fitPage],
+  );
+
   const newProject = useCallback(async () => {
-    if (!(await discardOk())) return;
+    stashCurrent();
+    const id = `d${++docSeq.current}`;
+    docsRef.current.push({ id, path: null, state: null });
+    activeDocRef.current = id;
     doc.reset(createEmptyProject('Circuit.cct'));
     setSheetIdx(0);
     setSelection(new Set());
     setProjectPath(null);
+    projectPathRef.current = null;
     setPending(null);
     fitPage();
-  }, [doc, fitPage, discardOk]);
+    setDocsTick((n) => n + 1);
+  }, [doc, fitPage, stashCurrent]);
+
+  const switchDoc = useCallback(
+    (id: string) => {
+      if (id === activeDocRef.current) return;
+      const target = docsRef.current.find((d) => d.id === id);
+      if (!target?.state) return;
+      stashCurrent();
+      activeDocRef.current = id;
+      doc.load(target.state);
+      setProjectPath(target.path);
+      projectPathRef.current = target.path;
+      setSheetIdx(0);
+      setSelection(new Set());
+      setPending(null);
+      setDocsTick((n) => n + 1);
+    },
+    [doc, stashCurrent],
+  );
+
+  const closeDoc = useCallback(async () => {
+    if (doc.dirty && !(await confirmDiscard(t('Discard unsaved changes?')))) return;
+    const list = docsRef.current;
+    const idx = list.findIndex((d) => d.id === activeDocRef.current);
+    list.splice(idx, 1);
+    const next = list[Math.min(idx, list.length - 1)];
+    if (next?.state) {
+      activeDocRef.current = next.id;
+      doc.load(next.state);
+      setProjectPath(next.path);
+      projectPathRef.current = next.path;
+    } else {
+      const id = `d${++docSeq.current}`;
+      list.push({ id, path: null, state: null });
+      activeDocRef.current = id;
+      doc.reset(createEmptyProject('Circuit.cct'));
+      setProjectPath(null);
+      projectPathRef.current = null;
+    }
+    setSheetIdx(0);
+    setSelection(new Set());
+    setPending(null);
+    setDocsTick((n) => n + 1);
+  }, [doc]);
+
+  /** open one file (.cct is imported, .lcraft/.lwlab/.json are native projects) */
+  const openLoadedFile = useCallback(
+    (f: OpenedFile, announce: boolean) => {
+      if (f.name.toLowerCase().endsWith('.cct')) {
+        const r = importCct(f.bytes, f.name);
+        showProject(r.project, null, r.bounds);
+        if (announce) setDialog({ kind: 'message', title: 'Import LogicCraft', lines: [`${f.name}: ${r.stats.parts} parts, ${r.stats.wires} wires, ${r.stats.skippedParts} skipped.`, ...r.warnings] });
+        else if (r.warnings.length) notify(`${f.name}: ${r.warnings.length} warning(s)`);
+      } else {
+        const p = parseProject(new TextDecoder('utf-8').decode(f.bytes));
+        showProject(p, f.path ?? null);
+        notify(`Opened ${f.name}`);
+      }
+      if (f.path) setRecent(addRecent(f.path));
+      else if (!isTauri) void addRecentWeb(f.name, f.bytes).then(setRecent);
+    },
+    [showProject, notify],
+  );
 
   const importFile = useCallback(async () => {
     try {
       const f = await openImportCct();
       if (!f) return;
-      if (!(await discardOk())) return;
-      const r = importCct(f.bytes, f.name);
-      doc.replace(r.project, false);
-      setSheetIdx(0);
-      setSelection(new Set());
-      setProjectPath(null);
-      setFitBox({ x1: r.bounds.x1 - 200, y1: r.bounds.y1 - 200, x2: r.bounds.x2 + 200, y2: r.bounds.y2 + 200 });
-      setFitRequest((n) => n + 1);
-      setDialog({
-        kind: 'message',
-        title: 'Import LogicCraft',
-        lines: [
-          `${f.name}: ${r.stats.parts} parts, ${r.stats.wires} wires, ${r.stats.skippedParts} skipped.`,
-          ...r.warnings,
-        ],
-      });
+      openLoadedFile(f, true);
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Import failed', true);
     }
-  }, [doc, notify]);
+  }, [openLoadedFile, notify]);
 
   const openFile = useCallback(async () => {
     try {
-      const f = await openAnyFile();
-      if (!f) return;
-      if (!(await discardOk())) return;
-      if (f.name.toLowerCase().endsWith('.cct')) {
-        const r = importCct(f.bytes, f.name);
-        doc.replace(r.project, false);
-        setSheetIdx(0);
-        setSelection(new Set());
-        setProjectPath(null);
-        setFitBox({ x1: r.bounds.x1 - 200, y1: r.bounds.y1 - 200, x2: r.bounds.x2 + 200, y2: r.bounds.y2 + 200 });
-        setFitRequest((n) => n + 1);
-        setDialog({ kind: 'message', title: 'Import LogicCraft', lines: [`${f.name}: ${r.stats.parts} parts, ${r.stats.wires} wires.`, ...r.warnings] });
-        return;
-      }
-      const text = new TextDecoder('utf-8').decode(f.bytes);
-      const p = parseProject(text);
-      doc.reset(p);
-      setSheetIdx(0);
-      setSelection(new Set());
-      setProjectPath(f.path ?? null);
-      fitPage();
-      notify(`Opened ${f.name}`);
+      const files = await openManyFiles();
+      files.forEach((f, i) => {
+        try {
+          openLoadedFile(f, files.length === 1 && i === 0);
+        } catch (e) {
+          notify(`${f.name}: ${e instanceof Error ? e.message : 'Open failed'}`, true);
+        }
+      });
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Open failed', true);
     }
-  }, [doc, notify, fitPage, discardOk]);
+  }, [openLoadedFile, notify]);
+
+  const openRecent = useCallback(
+    async (i: number) => {
+      const r = recent[i];
+      if (!r) return;
+      try {
+        openLoadedFile(await readFileAt(r.path), false);
+      } catch (e) {
+        setRecent(removeRecent(r.path));
+        notify(`${r.name}: ${e instanceof Error ? e.message : 'cannot open'}`, true);
+      }
+    },
+    [recent, openLoadedFile, notify],
+  );
 
   const saveAs = useCallback(async () => {
     try {
-      const name = safeFileName(project.name, '.lwlab');
-      const path = await saveTextAs(name, serializeProject(project));
+      const name = safeFileName(project.name, '.lcraft');
+      const text = serializeProject(project);
+      const path = await saveTextAs(name, text);
       if (path) {
+        if (!isTauri) void addRecentWeb(path, new TextEncoder().encode(text)).then(setRecent);
         setProjectPath(path);
         doc.markSaved();
         notify(`Saved ${path.split(/[\\/]/).pop()}`);
@@ -488,7 +609,7 @@ export default function App() {
   }, [project, doc, notify]);
 
   const save = useCallback(async () => {
-    if (isTauri && projectPath && projectPath.toLowerCase().endsWith('.lwlab')) {
+    if (isTauri && projectPath && /\.(lcraft|lwlab)$/i.test(projectPath)) {
       try {
         const { invoke } = await import('@tauri-apps/api/core');
         await invoke('write_text_file', { path: projectPath, contents: serializeProject(project) });
@@ -535,7 +656,7 @@ export default function App() {
   const exportCctFile = useCallback(async () => {
     try {
       const db = await loadLwSymbolDb();
-      const r = exportCct(project, sheet, db);
+      const r = exportCct(project, { ...sheet, ...normalizeForExport(sheet, defs) }, db);
       const path = await saveBytesAs(safeFileName(project.name, '.cct'), r.bytes);
       if (!path) return;
       const lines = [`${path.split(/[\\/]/).pop()}: ${r.stats.parts} parts, ${r.stats.nets} nets.`, ...r.warnings];
@@ -552,10 +673,22 @@ export default function App() {
         case 'file.new': void newProject(); break;
         case 'file.open': void openFile(); break;
         case 'file.importCct': void importFile(); break;
-        case 'file.close': void newProject(); break;
+        case 'file.close': void closeDoc(); break;
         case 'file.save': void save(); break;
         case 'file.saveAs': void saveAs(); break;
-        case 'file.revert': void openFile(); break;
+        case 'file.revert': {
+          const p = projectPathRef.current;
+          if (!p) { notify('Nothing to revert: the document has not been saved.'); break; }
+          void (async () => {
+            if (doc.dirty && !(await confirmDiscard(t('Discard unsaved changes?')))) return;
+            try {
+              const f = await readFileAt(p);
+              doc.reset(parseProject(new TextDecoder('utf-8').decode(f.bytes)));
+              setSelection(new Set());
+            } catch (e) { notify(e instanceof Error ? e.message : 'Revert failed', true); }
+          })();
+          break;
+        }
         case 'file.exportSvg': void exportSvg(); break;
         case 'file.exportPng': void exportPng(); break;
         case 'file.exportCct': void exportCctFile(); break;
@@ -563,7 +696,6 @@ export default function App() {
           try { printSheet(project, sheet, defs); } catch (e) { notify(e instanceof Error ? e.message : 'Print failed', true); }
           break;
         case 'file.printSetup': setDialog({ kind: 'message', title: 'Print Setup', lines: ['Use the system print dialog from File > Print.'] }); break;
-        case 'file.recent': setDialog({ kind: 'message', title: 'Recent File', lines: ['No recent files.'] }); break;
         case 'file.exit': if (isTauri) import('@tauri-apps/api/window').then(({ getCurrentWindow }) => getCurrentWindow().close()); break;
         case 'file.libraries': setDialog({ kind: 'libraries' }); break;
         case 'edit.undo': if (!editBlocked()) doc.undo(); break;
@@ -580,7 +712,6 @@ export default function App() {
         case 'view.simToolbar': setShowSimBar((v) => !v); break;
         case 'view.statusbar': setShowStatus((v) => !v); break;
         case 'sim.addAuto': setAutoAdd((v) => !v); break;
-        case 'window.current': break;
         case 'schematic.orientation': setDialog({ kind: 'orientation' }); break;
         case 'schematic.goto': {
           const picked = sheet.parts.filter((p) => selection.has(p.id));
@@ -652,13 +783,16 @@ export default function App() {
         case 'sim.slower': sim.setSpeed(Math.max(0.25, sim.speed / 2)); break;
         case 'sim.runStop': if (sim.status === 'running') sim.halt(); else sim.start(); break;
         default:
-          if (id.startsWith('stub:')) {
+          if (id === 'file.recentClear') { recent.forEach((r) => removeRecent(r.path)); setRecent([]); }
+          else if (id.startsWith('file.recent.')) void openRecent(Number(id.slice('file.recent.'.length)));
+          else if (id.startsWith('window.doc.')) switchDoc(id.slice('window.doc.'.length));
+          else if (id.startsWith('stub:')) {
             const [, task, label] = id.split(':');
             setDialog({ kind: 'message', title: label || 'Not implemented', lines: ['Not implemented yet (see docs/TASKS.md).', `Task ${task}`] });
           } else notify(`Not implemented: ${id}`);
       }
     },
-    [newProject, openFile, importFile, save, saveAs, exportSvg, exportPng, exportCctFile, notify, doc, project, sheet, defs, copySelection, deleteSelection, pasteClipboard, duplicateSelection, selectAll, fitContent, updateProject, sim],
+    [newProject, openFile, importFile, save, saveAs, exportSvg, exportPng, exportCctFile, notify, doc, project, sheet, defs, copySelection, deleteSelection, pasteClipboard, duplicateSelection, selectAll, fitContent, updateProject, sim, closeDoc, openRecent, switchDoc, recent],
   );
 
   const onTool = useCallback((t: Tool) => {
@@ -674,9 +808,11 @@ export default function App() {
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT')) return;
       const mod = e.metaKey || e.ctrlKey;
       if (dialog) return; // dialogs own the keyboard
+      // letters are taken from the physical key, so shortcuts also work on a Russian layout
+      const letter = /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key.length === 1 ? e.key.toLowerCase() : e.key;
       if (mod) {
-        const key = e.key.toLowerCase();
-        const combo = `Ctrl+${e.shiftKey ? 'Shift+' : ''}${e.key.toUpperCase()}`;
+        const key = letter;
+        const combo = `Ctrl+${e.shiftKey ? 'Shift+' : ''}${letter.length === 1 ? letter.toUpperCase() : e.key}`;
         const menuId = shortcutMap.get(combo);
         const builtin = ['n', 'o', 's', 'z', 'c', 'v', 'x', 'd', 'a'];
         if (menuId && !(builtin.includes(key) && !e.shiftKey)) { e.preventDefault(); handleAction(menuId); return; }
@@ -697,14 +833,14 @@ export default function App() {
         setStatusMsg('Ready');
       }
       else if (e.key === 'Delete' || e.key === 'Backspace') { if (selection.size) { e.preventDefault(); deleteSelection(); } }
-      else if (e.key === 'v' || e.key === 'V') onTool('select');
-      else if (e.key === 'w' || e.key === 'W') onTool('wire');
-      else if (e.key === 't' || e.key === 'T') onTool('text');
-      else if (e.key === 'r' || e.key === 'R') rotateSelection();
-      else if (e.key === 'm' || e.key === 'M') mirrorSelection();
-      else if (e.key === 'f' || e.key === 'F') fitContent();
-      else if (e.key === ' ') { e.preventDefault(); setTool('select'); setPending(null); }
-      else if (e.key === 's' || e.key === 'S') { if (e.shiftKey) { sim.restart(); setSignalIds(new Set()); } else sim.step(); }
+      else if (letter === 'v') onTool('select');
+      else if (letter === 'w') onTool('wire');
+      else if (letter === 't') onTool('text');
+      else if (letter === 'r') rotateSelection();
+      else if (letter === 'm') mirrorSelection();
+      else if (letter === 'f') fitContent();
+      else if (e.key === ' ') { e.preventDefault(); if (sim.status === 'running') sim.halt(); else sim.start(); }
+      else if (letter === 's') { if (e.shiftKey) { sim.restart(); setSignalIds(new Set()); } else sim.step(); }
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
@@ -718,7 +854,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <ClassicMenu menus={menus} onAction={handleAction} canUndo={menuStates.canUndo} canRedo={menuStates.canRedo} disabledIds={new Set([...(sim.status === 'running' ? ['sim.step'] : []), ...menuDisabled])} checks={{ 'options.lang.en': getLang() === 'en', 'options.lang.ru': getLang() === 'ru', 'options.grid': project.settings.showGrid, 'options.pinNames': project.settings.showPinNames, 'options.levelColors': levelColors, 'view.drawToolbar': showDrawBar, 'view.simToolbar': showSimBar, 'view.statusbar': showStatus, 'window.timing': timingOpen, 'window.library': showLibrary, 'sim.runStop': sim.status === 'running', 'sim.addAuto': autoAdd, 'window.current': true }} />
+      <ClassicMenu right={isTauri ? undefined : <WebDownload />} menus={menus} onAction={handleAction} onItemContext={(id) => { const r = recent[Number(id.slice('file.recent.'.length))]; if (r) setRecent(removeRecent(r.path)); }} canUndo={menuStates.canUndo} canRedo={menuStates.canRedo} disabledIds={new Set([...(sim.status === 'running' ? ['sim.step'] : []), ...menuDisabled])} checks={{ 'options.lang.en': getLang() === 'en', 'options.lang.ru': getLang() === 'ru', 'options.grid': project.settings.showGrid, 'options.pinNames': project.settings.showPinNames, 'options.levelColors': levelColors, 'view.drawToolbar': showDrawBar, 'view.simToolbar': showSimBar, 'view.statusbar': showStatus, 'window.timing': timingOpen, 'window.library': showLibrary, 'sim.runStop': sim.status === 'running', 'sim.addAuto': autoAdd, [`window.doc.${activeDocRef.current}`]: true }} />
       <Toolbars tool={tool} onTool={onTool} onAction={handleAction} timeNs={sim.time} running={sim.status === 'running'} paused={sim.status === 'paused'} speed={sim.speed} onSpeed={sim.setSpeed} autoAdd={autoAdd} showDraw={showDrawBar} showSim={showSimBar} />
       <div className="main">
         <div className="workspace-col">
@@ -758,7 +894,7 @@ export default function App() {
                 notify(`Signal ${name || 'N' + netId}: ${v === 0 ? '0' : v === 1 ? '1' : v === 2 ? 'X' : 'Z'}`);
                 addSignal(netId);
               }}
-              onWirePicked={(id, p) => { lastWirePick.current = { id, p }; }}
+              onWirePicked={(id, p, segment) => { lastWirePick.current = segment ? { id, p } : null; }}
               onDeleteBranch={deleteBranchAt}
               onSetWireColor={setColorOnWires}
               onRenameWire={(id) => setDialog({ kind: 'renameWire', id, value: sheet.wires.find((w) => w.id === id)?.netName ?? '' })}
@@ -770,7 +906,7 @@ export default function App() {
             />
           </div>
           <div className="sheet-tab-row">
-            <div className="sheet-tab active"><span className="tab-icon" />{sheet.name}</div>
+            <div className="sheet-tab active"><span className="tab-icon" />{projectPath ? projectPath.split(/[\\/]/).pop() : sheet.name}</div>
           </div>
           {timingOpen && (
             <div
@@ -821,10 +957,17 @@ export default function App() {
       {showStatus && <StatusBar message={statusMsg} cursor={cursor} zoom={view.zoom} time={sim.time} status={sim.status} sheetName={sheet.name} unstable={sim.unstable} />}
 
       {dialog?.kind === 'about' && (
-        <ClassicDialog title={t("About LogicCraft")} onClose={() => setDialog(null)} buttons={<button className="win-btn" onClick={() => setDialog(null)}>{t('OK')}</button>}>
+        <ClassicDialog title={t("About LogicCraft")} onClose={() => setDialog(null)} buttons={<button className="win-btn default" onClick={() => setDialog(null)}>{t('OK')}</button>}>
           <p><b>LogicCraft</b> — native schematic editor and simulator.</p>
           <p>Native project: Rust + Tauri + React. Libraries are loaded from the <b>LIBS</b> folder (LogicCraft .clf).</p>
-          <p>Version 0.1.0</p>
+          <p>{t('Version')} {__APP_VERSION__}</p>
+          <p>GitHub: <a href={REPO_URL} onClick={(e) => { e.preventDefault(); void openRepoUrl(REPO_URL); }} style={{ color: '#0000c0' }}>{REPO_URL}</a></p>
+          {latest && isNewerVersion(latest.tag, __APP_VERSION__) && (
+            <p><b>{t('New version available')}: {latest.tag}</b>{' '}
+              <a href={latest.url} onClick={(e) => { e.preventDefault(); void openRepoUrl(`${REPO_URL}/releases/latest`); }} style={{ color: '#0000c0' }}>{t('Download')}</a>
+            </p>
+          )}
+          {latest && !isNewerVersion(latest.tag, __APP_VERSION__) && <p style={{ opacity: 0.7 }}>{t('You have the latest version')}</p>}
         </ClassicDialog>
       )}
       {dialog?.kind === 'shortcuts' && (
@@ -891,7 +1034,7 @@ export default function App() {
           part={selectedPart}
           def={selectedDef}
           onClose={() => setDialog(null)}
-          onApply={(patch) => updateSheet((d) => { const p = d.parts.find((x) => x.id === selectedPart.id); if (p) Object.assign(p, patch); })}
+          onApply={(patch) => updateSheet((d) => patchPart(d, defs, selectedPart.id, patch))}
         />
       )}
       {toast && <div className={`toast ${toast.error ? 'error' : ''}`}>{toast.text}</div>}

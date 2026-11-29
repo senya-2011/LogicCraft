@@ -11,6 +11,9 @@ for (const n of ['AND-2', 'AND-2 (1-Inv)', 'AND-2 (2-Inv)', 'NAND-3 (2-Inv)', 'N
 
 // ---- gate truth tables through the real simulator ----
 import { pinWorld, uid, type PartInstance, type Wire } from '../src/core/model';
+import { patchPart, normalizeForExport } from '../src/core/edit';
+import { trimOverlap } from '../src/core/wireEdit';
+import { gateBounds } from '../src/core/parts/render';
 import { Simulator } from '../src/core/sim/engine';
 import { BUILTIN_DEFS } from '../src/core/parts/library';
 
@@ -238,5 +241,37 @@ quad('74_30', [[['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], 'Y']], (b) => 1 - b.re
   r.pulse('CLK'); expect('shift 1', r.word('Q', 4), 1);
   r.set('SI', 0); r.pulse('CLK'); expect('shift 2', r.word('Q', 4), 2);
   r.pulse('CLK'); expect('shift 3', r.word('Q', 4), 4);
+}
+{ // size/colour: scaled parts keep their wires, export drops appearance and restores default pin positions
+  const sheet = createEmptyProject('x').sheets[0];
+  const notDef = defsMap.get('NOT')!;
+  const part: PartInstance = { id: 'N', defId: 'NOT', x: 500, y: 300, rotation: 0, mirror: false, ref: 'NOT1', props: {} };
+  sheet.parts.push(part);
+  const pa = pinWorld(part, notDef.pins[0]);
+  sheet.wires.push({ id: 'w1', points: [{ x: pa.x - 300, y: pa.y }, pa] });
+  patchPart(sheet, defsMap, 'N', { props: { scale: '2', fill: '#ff0000' } });
+  const scaledPin = pinWorld(sheet.parts[0], notDef.pins[0]);
+  const w = sheet.wires[0].points;
+  expect('scaled wire end follows pin', Math.abs(w[w.length - 1].x - scaledPin.x) + Math.abs(w[w.length - 1].y - scaledPin.y), 0);
+  const norm = normalizeForExport(sheet, defsMap);
+  const plainPin = pinWorld({ ...part, props: {} }, notDef.pins[0]);
+  const e = norm.wires[0].points;
+  expect('export wire ends on default pin', Math.abs(e[e.length - 1].x - plainPin.x) + Math.abs(e[e.length - 1].y - plainPin.y), 0);
+  expect('export drops appearance props', Object.keys(norm.parts[0].props).length, 0);
+}
+{ // a wire that ends on a junction stops there instead of running along the existing wire
+  const other = { id: 'o', points: [{ x: 100, y: 0 }, { x: 100, y: 300 }] };
+  const r = trimOverlap([{ x: 300, y: 60 }, { x: 100, y: 60 }, { x: 100, y: 165 }], [other], []);
+  expect('overlap trimmed', JSON.stringify(r), JSON.stringify([{ x: 300, y: 60 }, { x: 100, y: 60 }]));
+  const keepPin = trimOverlap([{ x: 300, y: 60 }, { x: 100, y: 60 }, { x: 100, y: 165 }], [other], [{ x: 100, y: 165 }]);
+  expect('pin end kept', keepPin.length, 3);
+  const free = trimOverlap([{ x: 300, y: 60 }, { x: 100, y: 60 }], [other], []);
+  expect('plain junction untouched', free.length, 2);
+}
+{ // imported inverter symbols are wider than their pin span: the triangle must sit between the pins
+  const pins = [{ name: 'IN', x: 0, y: 140, dir: 'in' as const }, { name: 'OUT', x: 240, y: 140, dir: 'out' as const }];
+  const g = gateBounds({ kind: 'gate', shape: 'not', width: 560, height: 280 }, pins);
+  expect('inverter between pins', g.left > 0 && g.right < 240 ? 1 : 0, 1);
+  expect('inverter equilateral', Math.round((g.bottom - g.top) * 0.866 - (g.right - g.left)), 0);
 }
 console.log(`total: ${tests} checks, ${failed} failures`);

@@ -16,7 +16,7 @@ import { PAGE, worldToLocal } from '../core/model';
 import { PartSymbol, hexKeyAt } from './PartSymbol';
 import type { Bit } from '../core/values';
 import { t } from '../i18n';
-import { jogSegment, moveSegment, moveVertex } from '../core/wireEdit';
+import { jogSegment, moveSegment, moveVertex, trimOverlap } from '../core/wireEdit';
 import { deleteItems } from '../core/edit';
 import type { SimDisplay, Tool, View } from './types';
 
@@ -51,7 +51,7 @@ interface CanvasProps {
   onRenameWire: (id: string) => void;
   levelColors?: boolean;
   onProbe?: (netId: number | null, name: string) => void;
-  onWirePicked: (id: string, p: Point) => void;
+  onWirePicked: (id: string, p: Point, segment: boolean) => void;
   onDeleteBranch: (id: string, p: Point) => void;
   onSetWireColor: (ids: string[], color: string | undefined, wholeNet: boolean) => void;
   sim: SimDisplay;
@@ -318,6 +318,14 @@ export function Canvas(props: CanvasProps) {
     return null;
   }
 
+  /** ids of every wire in the same net as `w` (the "whole wire") */
+  function wireNetIds(w: Wire): string[] {
+    const id = netlist.pointToNet.get(pointKey(w.points[0]));
+    if (id == null) return [w.id];
+    const net = netlist.nets.find((n) => n.id === id);
+    return net && net.wires.includes(w.id) ? [...net.wires] : [w.id];
+  }
+
   function itemIdsOf(hit: Hit): string[] {
     if (!hit) return [];
     if (hit.kind === 'part') return [hit.part.id];
@@ -496,9 +504,13 @@ export function Canvas(props: CanvasProps) {
     }
     const hit = hitTest(world);
     if (hit?.kind === 'wire') {
-      onWirePicked(hit.wire.id, world);
-      if (!additive && !(selection.has(hit.wire.id) && selection.size > 1)) {
-        onSelection(new Set([hit.wire.id]));
+      // plain click: the whole wire (its net); Ctrl/Cmd-click: just this piece, up to the junctions
+      const segOnly = e.ctrlKey || e.metaKey;
+      const ids = segOnly ? [hit.wire.id] : wireNetIds(hit.wire);
+      onWirePicked(hit.wire.id, world, segOnly);
+      const inBigger = selection.has(hit.wire.id) && selection.size > ids.length && !segOnly;
+      if (!e.shiftKey && !inBigger) {
+        if (!(ids.length === selection.size && ids.every((id) => selection.has(id)))) onSelection(new Set(ids));
         const d: WireDrag = { kind: 'wire', wireId: hit.wire.id, seg: hit.seg, start: world, snapshot: onBeginDrag(), orig: hit.wire.points.map((p) => ({ ...p })), alt: e.altKey, moved: false };
         setDrag(d);
         dragRef.current = d;
@@ -673,13 +685,22 @@ export function Canvas(props: CanvasProps) {
     if (hit) {
       const ids = itemIdsOf(hit);
       if (!ids.every((id) => selection.has(id))) onSelection(new Set(ids));
+      if (hit.kind === 'wire') {
+        const net = wireNetIds(hit.wire);
+        const sel = ids.every((id) => selection.has(id)) ? selection : new Set(ids);
+        // right-click on a fully selected wire: recolouring applies to the whole wire by default
+        setWholeNet(net.every((id) => sel.has(id)));
+        onWirePicked(hit.wire.id, world, true);
+      }
     }
     const r = wrapRef.current?.getBoundingClientRect();
     setMenu({ sx: e.clientX - (r?.left ?? 0), sy: e.clientY - (r?.top ?? 0), hit });
   }
 
   function finishWire(points: Point[]): void {
-    const pts = simplifyPath(manhattan(points));
+    const pins: Point[] = [];
+    for (const { part, def } of partHits) for (const pin of def.pins) pins.push(pinWorld(part, pin));
+    const pts = trimOverlap(simplifyPath(manhattan(points)), sheet.wires, pins);
     if (pts.length >= 2 && pathLength(pts) > 0.5) onAddWire(pts);
     setWireDraft(null);
     wireDraftRef.current = null;
@@ -911,7 +932,8 @@ export function Canvas(props: CanvasProps) {
             const selected = selection.has(w.id);
             return (
               <g key={w.id}>
-                {selected && <path d={pathD(w.points)} fill="none" stroke="#8aa0ff" strokeOpacity={0.7} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" />}
+                {selected && <path d={pathD(w.points)} fill="none" stroke="#3b82f6" strokeOpacity={0.18} strokeWidth={16} strokeLinecap="round" strokeLinejoin="round" />}
+                {selected && <path d={pathD(w.points)} fill="none" stroke="#60a5fa" strokeOpacity={0.55} strokeWidth={8} strokeLinecap="round" strokeLinejoin="round" />}
                 <path d={pathD(w.points)} fill="none" stroke={wireColor(w)} strokeWidth={w.color ? 2.4 : 1.6} strokeLinecap="round" strokeLinejoin="round" />
                 {selected && selection.size === 1 && w.points.map((p, vi) => (
                   <rect key={vi} x={p.x - 5 / zoom} y={p.y - 5 / zoom} width={10 / zoom} height={10 / zoom} fill="#fff" stroke="#0000c0" strokeWidth={1.2} style={{ cursor: 'move' }} />
@@ -1072,7 +1094,7 @@ export function Canvas(props: CanvasProps) {
               </button>
               <hr />
               <button onClick={() => { if (menu.hit?.kind === 'wire') onDeleteBranch(menu.hit.wire.id, menu.hit.point); setMenu(null); }}>{t('Delete branch to junction')}</button>
-              <button className="danger" onClick={() => { onDeleteSelection(); setMenu(null); }}>{t('Delete entire wire')}</button>
+              <button className="danger" onClick={() => { if (menu.hit?.kind === 'wire') { const ids = new Set(wireNetIds(menu.hit.wire)); onUpdateSheet((d) => deleteItems(d, ids)); onSelection(new Set()); } setMenu(null); }}>{t('Delete entire wire')}</button>
               <hr />
               <div className="color-row" title={t('Wire color')}>
                 {WIRE_COLORS.map((c) => (
@@ -1081,12 +1103,12 @@ export function Canvas(props: CanvasProps) {
                     className="color-swatch"
                     style={{ background: c }}
                     onClick={() => {
-                      if (menu.hit?.kind === 'wire') onSetWireColor([menu.hit.wire.id, ...selection], c, wholeNet);
+                      if (menu.hit?.kind === 'wire') onSetWireColor(wholeNet ? [menu.hit.wire.id, ...selection] : [menu.hit.wire.id], c, wholeNet);
                       setMenu(null);
                     }}
                   />
                 ))}
-                <button className="color-swatch auto" title={t('Automatic color')} onClick={() => { if (menu.hit?.kind === 'wire') onSetWireColor([menu.hit.wire.id, ...selection], undefined, wholeNet); setMenu(null); }}>A</button>
+                <button className="color-swatch auto" title={t('Automatic color')} onClick={() => { if (menu.hit?.kind === 'wire') onSetWireColor(wholeNet ? [menu.hit.wire.id, ...selection] : [menu.hit.wire.id], undefined, wholeNet); setMenu(null); }}>A</button>
               </div>
               <label className="menu-check-row">
                 <input type="checkbox" checked={wholeNet} onChange={(e) => setWholeNet(e.target.checked)} /> {t('Whole net')}

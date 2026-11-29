@@ -169,3 +169,47 @@ export function setWireColor(sheet: Sheet, ids: Set<string>, color: string | und
     else delete w.color;
   }
 }
+
+
+function trimEnd(pts: Point[], segs: [Point, Point][], keep: Point[]): Point[] {
+  let out = pts;
+  for (let guard = 0; guard < 8 && out.length >= 2; guard++) {
+    const p = out[out.length - 2];
+    const q = out[out.length - 1];
+    if (keep.some((k) => samePoint(k, q))) break;
+    const horiz = Math.abs(p.y - q.y) < 0.01;
+    const vert = Math.abs(p.x - q.x) < 0.01;
+    if (!horiz && !vert) break;
+    let entry: Point | null = null;
+    let entryT = Infinity;
+    for (const [a, b] of segs) {
+      const same = horiz ? Math.abs(a.y - p.y) < 0.01 && Math.abs(b.y - p.y) < 0.01 : Math.abs(a.x - p.x) < 0.01 && Math.abs(b.x - p.x) < 0.01;
+      if (!same) continue;
+      const pos = (pt: Point) => (horiz ? pt.x : pt.y);
+      const lo = Math.max(Math.min(pos(p), pos(q)), Math.min(pos(a), pos(b)));
+      const hi = Math.min(Math.max(pos(p), pos(q)), Math.max(pos(a), pos(b)));
+      if (lo > hi + 0.01) continue; // no overlap
+      const fromP = pos(q) >= pos(p) ? lo : hi; // overlap end closest to p
+      const t = Math.abs(fromP - pos(p));
+      if (t < entryT) {
+        entryT = t;
+        entry = horiz ? { x: fromP, y: p.y } : { x: p.x, y: fromP };
+      }
+    }
+    if (!entry || samePoint(entry, q)) break;
+    out = samePoint(entry, p) ? out.slice(0, -1) : [...out.slice(0, -1), entry];
+  }
+  return out;
+}
+
+/**
+ * A wire that ends on a junction must stop there: drop the part of the path that just runs
+ * along an existing wire (the same net drawn twice). `keep` are pin positions, which stay put.
+ */
+export function trimOverlap(points: Point[], others: Wire[], keep: Point[]): Point[] {
+  const segs: [Point, Point][] = [];
+  for (const w of others) for (let i = 0; i + 1 < w.points.length; i++) segs.push([w.points[i], w.points[i + 1]]);
+  const a = trimEnd(points, segs, keep);
+  const b = trimEnd([...a].reverse(), segs, keep).reverse();
+  return b.length >= 2 ? b : points;
+}

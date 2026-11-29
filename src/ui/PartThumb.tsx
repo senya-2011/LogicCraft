@@ -10,7 +10,7 @@ export function PartThumb({ def, width = 66, height = 44 }: { def: PartDef; widt
   let x2 = b.width;
   let y2 = b.height;
   if (b.kind === 'gate') {
-    const g = gateBounds(b);
+    const g = gateBounds(b, def.pins);
     x1 = Math.min(0, g.left);
     x2 = Math.max(g.bubbleX + 20, ...def.pins.map((p) => p.x));
     y1 = Math.min(0, g.top);

@@ -31,7 +31,7 @@
 | T-034 | Device/Pin Delay, Clock Parameters, Simulation Trigger Setup | Simulator.dwx | M | open |
 | T-005 | Simulation Params: задержки, единицы времени, лимиты | Simulation → Simulation Params | M | open |
 | T-035 | Timing: Signal Info, Find, Group Info, Timing Options | Timing.dwx | M | open |
-| T-003 | Несколько открытых документов (MDI), Cascade/Tile, список в Window | Window | M | open |
+| T-003 | Несколько открытых документов (MDI), Cascade/Tile, список в Window. Сделано: документы переключаются из меню Window, Open принимает несколько файлов, недавние файлы. Осталось: Cascade/Tile | Window | M | partial |
 | T-039 | Контекстные меню оригинала (IDM_13002…13008) | Drawing.dwx | M | open |
 | T-040 | Подсказки тулбаров из `strings.csv` (точные тексты) | тулбары | S | open |
 | T-042 | Симуляция: задержки по деталям, pull-up, лимит событий с предупреждением | Симуляция | M | open |
@@ -54,7 +54,7 @@
 | T-033 | Export Wizard и Export Text Reports (netlist, BOM) | L | open |
 | T-011 | Magnify | S | open |
 | T-013 | Print Setup | S | open |
-| T-026 | Web-версия (фронт уже работает в браузере), затем Windows/Linux/планшеты | L | open |
+| T-026 | Web-версия на GitHub Pages и ссылки на скачивание сделаны; Linux-сборка добавлена в CI (не проверена); планшеты и мобильный интерфейс не сделаны | L | partial |
 | T-043 | Иконка 11 второго тулбара и поле счётчика справа | S | open |
 
 ## Позже (P3)

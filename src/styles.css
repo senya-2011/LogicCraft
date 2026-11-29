@@ -23,6 +23,12 @@ button { cursor: default; }
   padding: 0 2px;
 }
 .menu { position: relative; display: flex; }
+.menubar-right { margin-left: auto; display: flex; align-items: center; gap: 8px; padding-right: 6px; font-size: 11px; white-space: nowrap; overflow: hidden; }
+.web-download { display: flex; align-items: center; gap: 8px; }
+.web-download .wd-label { color: #444; }
+.web-download .wd-link { color: #0000c0; text-decoration: underline; }
+.web-download .wd-link.mine { font-weight: 700; }
+@media (max-width: 1100px) { .web-download .wd-link:not(.mine):not(:last-child) { display: none; } }
 .menu-title {
   border: none; background: transparent; padding: 3px 8px 2px; height: 20px;
   font-size: 11px; color: #000;
@@ -165,8 +171,8 @@ button { cursor: default; }
 .win-body { padding: 8px; overflow: auto; }
 .win-buttons { display: flex; justify-content: flex-end; gap: 6px; padding: 6px 8px 8px; }
 .win-btn { min-width: 70px; height: 22px; border-top: 1px solid var(--white); border-left: 1px solid var(--white); border-right: 1px solid var(--shadow); border-bottom: 1px solid var(--shadow); background: var(--face); }
-.win-btn:active, .win-btn.default { border-top-color: var(--shadow); border-left-color: var(--shadow); border-right-color: var(--white); border-bottom-color: var(--white); }
-.win-btn.default { outline: 1px dotted #000; outline-offset: -4px; }
+.win-btn:active { border-top-color: var(--shadow); border-left-color: var(--shadow); border-right-color: var(--white); border-bottom-color: var(--white); }
+.win-btn.default { box-shadow: 0 0 0 1px #000; outline: 1px dotted #000; outline-offset: -4px; }
 .groupbox { border-top: 1px solid var(--white); border-left: 1px solid var(--white); border-right: 1px solid var(--shadow); border-bottom: 1px solid var(--shadow); margin: 0 0 7px; padding: 7px 8px; }
 .groupbox legend { padding: 0 3px; }
 .form-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; }

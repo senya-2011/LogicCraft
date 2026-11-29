@@ -8,6 +8,12 @@ export function PartInfoDialog({ part, def, onClose, onApply }: { part: PartInst
   const [label, setLabel] = useState(part.label ?? '');
   const [value, setValue] = useState(part.props.value ?? '');
   const [freq, setFreq] = useState(part.props.freq ?? '');
+  const [fill, setFill] = useState(part.props.fill ?? '');
+  const [stroke, setStroke] = useState(part.props.stroke ?? '');
+  const [color, setColor] = useState(part.props.color ?? '');
+  const [scale, setScale] = useState(String(Math.round(Number(part.props.scale || 1) * 100)));
+  const kind = def?.behavior.kind;
+  const lit = kind === 'led' || kind === 'sevenseg' || kind === 'hexdisplay' || kind === 'ascii';
 
   return (
     <ClassicDialog
@@ -17,7 +23,16 @@ export function PartInfoDialog({ part, def, onClose, onApply }: { part: PartInst
       buttons={
         <>
           <button className="win-btn" onClick={onClose}>{t('Cancel')}</button>
-          <button className="win-btn default" onClick={() => { onApply({ ref: refName, label: label || undefined, props: { ...part.props, value, freq } }); onClose(); }}>{t('OK')}</button>
+          <button className="win-btn default" onClick={() => { 
+            const props: Record<string, string> = { ...part.props, value, freq };
+            const put = (k: string, v: string) => { if (v) props[k] = v; else delete props[k]; };
+            put('fill', fill); put('stroke', stroke); put('color', color);
+            const pct = Math.min(600, Math.max(20, Number(scale) || 100));
+            put('scale', pct === 100 ? '' : String(pct / 100));
+            if (!props.value && kind !== 'clock' && kind !== 'switch' && kind !== 'keyboard' && kind !== 'const') delete props.value;
+            if (!props.freq) delete props.freq;
+            onApply({ ref: refName, label: label || undefined, props }); onClose();
+          }}>{t('OK')}</button>
         </>
       }
     >
@@ -41,11 +56,35 @@ export function PartInfoDialog({ part, def, onClose, onApply }: { part: PartInst
         </fieldset>
       )}
       <fieldset className="groupbox">
+        <legend>{t('Appearance')}</legend>
+        <div className="form-row"><label>{t('Size, %')}</label>
+          <input className="classic-input" type="number" min={20} max={600} step={10} value={scale} onChange={(e) => setScale(e.target.value)} />
+          {[50, 100, 150, 200, 300].map((n) => <button key={n} type="button" className="win-btn" style={{ minWidth: 36 }} onClick={() => setScale(String(n))}>{n}</button>)}
+        </div>
+        <ColorRow label={t('Fill')} value={fill} fallback="#fffdf7" onChange={setFill} />
+        <ColorRow label={t('Outline')} value={stroke} fallback="#20262e" onChange={setStroke} />
+        {lit && <ColorRow label={t('Display color')} value={color} fallback="#ef4444" onChange={setColor} />}
+        <div className="form-row"><label /><div className="form-value" style={{ opacity: 0.7 }}>{t('Defaults are used in exported .cct files')}</div></div>
+      </fieldset>
+      <fieldset className="groupbox">
         <legend>Pins</legend>
         <div className="pin-list-classic">
           {(def?.pins ?? []).map((p) => <div key={p.name}><span>{p.name}</span><em>{p.dir}</em></div>)}
         </div>
       </fieldset>
     </ClassicDialog>
+  );
+}
+
+const SWATCHES = ['#ef4444', '#f59e0b', '#facc15', '#22c55e', '#22d3ee', '#3b82f6', '#a855f7', '#e5e7eb', '#111827'];
+
+function ColorRow({ label, value, fallback, onChange }: { label: string; value: string; fallback: string; onChange: (v: string) => void }) {
+  return (
+    <div className="form-row">
+      <label>{label}</label>
+      <input type="color" value={value || fallback} onChange={(e) => onChange(e.target.value)} style={{ width: 34, height: 22, padding: 0 }} />
+      {SWATCHES.map((c) => <button key={c} type="button" className="color-swatch" style={{ background: c }} onClick={() => onChange(c)} />)}
+      <button type="button" className="win-btn" style={{ minWidth: 52 }} onClick={() => onChange('')}>{t('Default')}</button>
+    </div>
   );
 }

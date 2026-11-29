@@ -286,7 +286,7 @@ ioDefs.push(
     { kind: 'clock' },
     [{ name: 'OUT', side: 'right', pos: 70, dir: 'out' }],
     { defaults: { freq: '10' }, description: 'Генератор прямоугольных импульсов (частота в Гц)', keywords: ['clock', 'генератор', 'тактовый'] },
-    { label: 'CLK' },
+    { label: '' },
   ),
 );
 
@@ -379,23 +379,23 @@ ioDefs.push(
   ),
 );
 
+// Seven-segment display: pins 0..6 are segments a..g (bottom pin = a), then "dot" at the top,
+// exactly the pin set of the original "7-Seg Disp" symbols.
 ioDefs.push(
   box(
     '7-Seg Disp',
     '7-Seg Disp',
     'Ввод / вывод',
-    'U',
-    170,
-    300,
+    'DISP',
+    420,
+    1260,
     { kind: 'sevenseg' },
     [
-      { name: 'D0', side: 'left', pos: 80, dir: 'in' },
-      { name: 'D1', side: 'left', pos: 140, dir: 'in' },
-      { name: 'D2', side: 'left', pos: 200, dir: 'in' },
-      { name: 'D3', side: 'left', pos: 260, dir: 'in' },
+      { name: 'dot', side: 'left', pos: 140, dir: 'in' },
+      ...[6, 5, 4, 3, 2, 1, 0].map((i, k) => ({ name: String(i), side: 'left' as const, pos: 280 + k * 140, dir: 'in' as const })),
     ],
-    { description: 'Семисегментный индикатор (BCD)', keywords: ['7seg', 'индикатор', 'семь'] },
-    { label: '7SEG' },
+    { description: 'Семисегментный индикатор: выводы 0..6 = сегменты a..g, dot = точка', keywords: ['7seg', 'индикатор', 'семь'], defaults: { color: '#ef4444' } },
+    { label: '' },
   ),
 );
 

@@ -2,7 +2,7 @@ name: Release
 
 # Запуск: GitHub -> Actions -> Release -> Run workflow -> ввести номер версии (например 0.2.0).
 # Action сам: 1) проставит номер во всех файлах и закоммитит в main, 2) соберёт macOS (Apple Silicon и Intel)
-# и Windows, 3) создаст черновик релиза vX.Y.Z и приложит установщики. Остаётся нажать Publish release.
+# Windows и Linux (.deb, .AppImage), 3) создаст черновик релиза vX.Y.Z и приложит установщики. Остаётся нажать Publish release.
 # Запуск по тегу (git push origin vX.Y.Z) тоже работает: версия берётся из тега, файлы не меняются.
 
 on:
@@ -71,11 +71,19 @@ jobs:
             args: --target x86_64-apple-darwin --bundles dmg
           - platform: windows-latest
             args: --bundles msi,nsis
+          - platform: ubuntu-22.04
+            args: --bundles deb,appimage
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.prepare.outputs.ref }}
+
+      - name: Системные пакеты для Linux (WebKitGTK и др.)
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
 
       - uses: actions/setup-node@v4
         with:
@@ -98,8 +106,8 @@ jobs:
         with:
           tagName: v${{ needs.prepare.outputs.version }}
           releaseName: 'LogicCraft v${{ needs.prepare.outputs.version }}'
-          releaseBody: 'См. CHANGELOG.md. macOS: приложение не подписано, при первом запуске ПКМ -> Открыть. Windows: SmartScreen может показать предупреждение (Подробнее -> Выполнить в любом случае).'
-          # понятные имена файлов: LogicCraft-0.2.0-darwin-aarch64.dmg, LogicCraft-0.2.0-windows-x64.msi ...
+          releaseBody: 'См. CHANGELOG.md. macOS: приложение не подписано, при первом запуске ПКМ -> Открыть. Windows: SmartScreen может показать предупреждение (Подробнее -> Выполнить в любом случае). Linux: .AppImage сделайте исполняемым (chmod +x) или поставьте .deb.'
+          # понятные имена файлов: LogicCraft-0.2.0-darwin-aarch64.dmg, LogicCraft-0.2.0-windows-x64.msi, LogicCraft-0.2.0-linux-amd64.AppImage ...
           assetNamePattern: 'LogicCraft-[version]-[platform]-[arch][setup][ext]'
           releaseDraft: true
           prerelease: false
