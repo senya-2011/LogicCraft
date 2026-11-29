@@ -7,12 +7,13 @@ import {
   type BBox,
   type LabelItem,
   type PartDef,
+  type PinDef,
   type PartInstance,
   type Project,
   type Sheet,
   type Wire,
 } from './model';
-import { samePoint, simplifyPath, unionBBox } from './geometry';
+import { orthoPath, pointOnSegment, samePoint, simplifyPath, unionBBox } from './geometry';
 import { clone, type Point } from './model';
 
 export function rotatePart(sheet: Sheet, part: PartInstance, def: PartDef, step = 90): void {
@@ -222,4 +223,63 @@ export function normalizeForExport(sheet: Sheet, defs: Map<string, PartDef>): Sh
   }
   remapWireEnds(out, moves);
   return out;
+}
+
+/**
+ * A part that was just placed next to other parts is wired to them: each of its free pins is joined by a
+ * short orthogonal wire to the nearest free pin of a compatible direction (output <-> input) within
+ * `radius`. Pins that already touch a wire or another pin are left alone. Returns how many wires were added.
+ */
+export function autoConnectPart(sheet: Sheet, defs: Map<string, PartDef>, partId: string, radius = 380): number {
+  const part = sheet.parts.find((p) => p.id === partId);
+  const def = part ? defs.get(part.defId) : undefined;
+  if (!part || !def) return 0;
+  const touchesWire = (pt: Point) =>
+    sheet.wires.some((w) => w.points.some((q, i) => samePoint(q, pt) || (i + 1 < w.points.length && pointOnSegment(pt, q, w.points[i + 1], 0.8))));
+  const free: { pin: PinDef; at: Point; owner: string }[] = [];
+  for (const other of sheet.parts) {
+    const d = defs.get(other.defId);
+    if (!d) continue;
+    for (const pin of d.pins) {
+      const at = pinWorld(other, pin);
+      if (touchesWire(at)) continue;
+      free.push({ pin, at, owner: other.id });
+    }
+  }
+  // a pin that sits exactly on another pin is connected already
+  const coincide = (pt: Point, ownerId: string) => free.some((f) => f.owner !== ownerId && samePoint(f.at, pt));
+  const compatible = (a: PinDef, b: PinDef): boolean => {
+    if (a.dir === 'power' || b.dir === 'power') return false;
+    if (a.dir === 'out' && b.dir === 'out') return false;
+    if (a.dir === 'in' && b.dir === 'in') return false;
+    return true;
+  };
+  const mine = def.pins
+    .map((pin) => ({ pin, at: pinWorld(part, pin) }))
+    .filter((m) => !touchesWire(m.at) && !coincide(m.at, part.id));
+  const taken = new Set<number>();
+  let added = 0;
+  const pairs: { m: number; f: number; d: number }[] = [];
+  mine.forEach((m, mi) =>
+    free.forEach((f, fi) => {
+      if (f.owner === part.id || !compatible(m.pin, f.pin)) return;
+      const d = Math.hypot(m.at.x - f.at.x, m.at.y - f.at.y);
+      if (d <= radius && d > 0.5) pairs.push({ m: mi, f: fi, d });
+    }),
+  );
+  pairs.sort((x, y) => x.d - y.d);
+  const usedMine = new Set<number>();
+  for (const pr of pairs) {
+    if (usedMine.has(pr.m) || taken.has(pr.f)) continue;
+    usedMine.add(pr.m);
+    taken.add(pr.f);
+    const a = mine[pr.m].at;
+    const b = free[pr.f].at;
+    const pts = simplifyPath(orthoPath(a, b, 'auto', 'h'));
+    if (pts.length >= 2) {
+      sheet.wires.push({ id: uid('w'), points: pts });
+      added++;
+    }
+  }
+  return added;
 }

@@ -294,3 +294,6 @@ button { cursor: default; }
 .libmgr-confirm { align-self: center; font-size: 11px; max-width: 260px; }
 .makepart-help { background: #fffbe6; border: 1px solid #d6c870; padding: 4px 8px; margin-bottom: 6px; }
 .makepart-help p { margin: 4px 0; }
+
+.lib-dd-sep { border-top: 1px solid var(--shadow); border-bottom: 1px solid var(--white); margin: 2px 0; }
+.lib-dd-extra { color: #0000a0; }

@@ -17,6 +17,7 @@ import { gateBounds } from '../src/core/parts/render';
 import { buildAdder, buildCounter, buildNestedAdderCircuit } from './demos';
 import { newLibrary, serializeLib, parseLibFile, importLibFile, contentHash } from '../src/core/libraries';
 import { buildXorPart, buildHalfAdderPart } from './demos';
+import { autoConnectPart } from '../src/core/edit';
 import { colorFromName } from '../src/core/parts/colors';
 import { Builder } from './demos';
 import { convertIOToPorts, makeSubcircuitDef, expandAll, expandPart, updateSubcircuitDef } from '../src/core/parts/subcircuit';
@@ -473,5 +474,25 @@ quad('74_30', [[['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], 'Y']], (b) => 1 - b.re
   }
   expect('LED colour from the library name', colorFromName('LED - Green'), '#22c55e');
   expect('7-seg colour from the library name', colorFromName('7-Seg Disp Inv - Red'), '#ef4444');
+}
+{ // a part placed next to others is wired to their free pins
+  const d = new Builder('ac');
+  const sw = d.part('Binary Switch', 0, 0, 'S', { value: '1' }, 'sw');
+  const g = d.part('NOT', 350, 100, 'N', {}, 'not'); // its input is a little to the right of / below the switch output
+  const dm = new Map(BUILTIN_DEFS.map((x) => [x.id, x]));
+  const sh = d.project.sheets[0];
+  const n1 = autoConnectPart(sh, dm, 'not');
+  const pr = d.part('Binary Probe', 1100, 100, 'P', {}, 'pr');
+  expect('NOT is wired to the switch', n1, 1);
+  const n2 = autoConnectPart(sh, dm, 'pr');
+  expect('probe is wired to the NOT output', n2, 1);
+  const sim = new Simulator(sh, dm, {});
+  sim.settle();
+  expect('signal passes through the auto-wires (NOT of 1 = 0)', sim.getPinValue('pr', 'IN'), 0);
+  sim.setInput('sw', 0); sim.settle();
+  expect('and follows the switch', sim.getPinValue('pr', 'IN'), 1);
+  const far = d.part('Binary Probe', 9000, 9000, 'F', {}, 'far');
+  expect('a part far away is not wired', autoConnectPart(sh, dm, 'far'), 0);
+  void sw; void g; void pr; void far;
 }
 console.log(`total: ${tests} checks, ${failed} failures`);

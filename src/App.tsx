@@ -17,7 +17,7 @@ import { BUILTIN_DEFS, defsByCategory } from './core/parts/library';
 import { importCct } from './core/io/cct';
 import { exportCct } from './core/io/cctExport';
 import { parseProject, resolveLibRefs, safeFileName, serializeProject } from './core/io/project';
-import { normalizeForExport, patchPart, cloneItemsFromProject, deleteItems, mirrorPart, newLabel, pasteItems, rotatePart } from './core/edit';
+import { autoConnectPart, normalizeForExport, patchPart, cloneItemsFromProject, deleteItems, mirrorPart, newLabel, pasteItems, rotatePart } from './core/edit';
 import { svgStringForSheet, printSheet } from './core/io/export';
 import { useDocument } from './ui/useDocument';
 import { useSimulation } from './ui/useSimulation';
@@ -452,6 +452,7 @@ export default function App() {
       if (!pending || editBlocked()) return;
       const def = pending.def;
       const partId = `part_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      let wired = 0;
       doc.update((d) => {
         const s = d.sheets[Math.min(sheetIdx, d.sheets.length - 1)];
         if (!s) return;
@@ -468,11 +469,13 @@ export default function App() {
           ref: nextRef(s, refPrefix(def)),
           props: { ...(def.defaults ?? {}), ...(def.behavior.kind === 'port' ? { name: nextPortName(s, def.id) } : {}), ...(['led', 'sevenseg'].includes(def.behavior.kind) && colorFromName(pending.part.name) ? { color: colorFromName(pending.part.name)! } : {}) },
         });
+        // placed next to other parts: join the free pins with short wires
+        wired = autoConnectPart(s, new Map(defs).set(def.id, def), partId);
       });
       setSelection(new Set([partId]));
       setPending(null);
       setTool('select');
-      setStatusMsg(`${pending.part.name} placed`);
+      setStatusMsg(wired ? `${pending.part.name} placed and connected (${wired})` : `${pending.part.name} placed`);
       if (def.behavior.kind === 'unknown') notify(`${pending.part.name}: symbol placed, no simulation model yet`, true);
     },
     [pending, doc, sheetIdx, pendingRot, pendingMirror, notify, editBlocked],
@@ -1302,6 +1305,10 @@ export default function App() {
         {showLibrary && (
           <LibraryPanel
             project={project}
+            extras={[
+              { label: `＋ ${t('Import library…')}`, onClick: () => void importLib() },
+              { label: `⚙ ${t('Libraries…')}`, onClick: () => setDialog({ kind: 'userLibs' }) },
+            ]}
             catalog={catalogAll}
             selectedLib={selectedLib}
             setSelectedLib={setSelectedLib}

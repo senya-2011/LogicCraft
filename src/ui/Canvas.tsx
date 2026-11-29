@@ -1045,13 +1045,13 @@ export function Canvas(props: CanvasProps) {
                 {selected && <path d={pathD(w.points)} fill="none" stroke="#60a5fa" strokeOpacity={0.55} strokeWidth={8} strokeLinecap="round" strokeLinejoin="round" />}
                 <path d={pathD(w.points)} fill="none" stroke={wireColor(w)} strokeWidth={w.color ? 2.4 : 1.6} strokeLinecap="round" strokeLinejoin="round" />
                 {selected && selection.size === 1 && w.points.map((p, vi) => (
-                  <rect key={vi} x={p.x - 5 / zoom} y={p.y - 5 / zoom} width={10 / zoom} height={10 / zoom} fill="#fff" stroke="#0000c0" strokeWidth={1.2} style={{ cursor: 'move' }} />
+                  <rect key={vi} x={p.x - Math.min(5 / zoom, 20)} y={p.y - Math.min(5 / zoom, 20)} width={Math.min(10 / zoom, 40)} height={Math.min(10 / zoom, 40)} fill="#fff" stroke="#0000c0" strokeWidth={1.2} style={{ cursor: 'move' }} />
                 ))}
               </g>
             );
           })}
           {junctionDots.map((j, i) => (
-            <circle key={i} cx={j.p.x} cy={j.p.y} r={3 / zoom} fill="#b00000" />
+            <circle key={i} cx={j.p.x} cy={j.p.y} r={Math.min(3 / zoom, 14)} fill="#b00000" />
           ))}
           {sheet.wires.map((w) => {
             if (!w.netName || !nameOwner.has(w.id)) return null;
@@ -1096,13 +1096,13 @@ export function Canvas(props: CanvasProps) {
           })}
           {tool === 'select' && selectedForResize && (
             <rect
-              x={selectedForResize.corner.x - 6 / zoom}
-              y={selectedForResize.corner.y - 6 / zoom}
-              width={12 / zoom}
-              height={12 / zoom}
+              x={selectedForResize.corner.x - Math.min(6 / zoom, 25)}
+              y={selectedForResize.corner.y - Math.min(6 / zoom, 25)}
+              width={Math.min(12 / zoom, 50)}
+              height={Math.min(12 / zoom, 50)}
               fill="#fff"
               stroke="#d97706"
-              strokeWidth={1.6 / zoom}
+              strokeWidth={Math.min(1.6 / zoom, 6)}
               style={{ cursor: 'nwse-resize' }}
             >
               <title>{t('Drag to resize')}</title>
@@ -1126,14 +1126,14 @@ export function Canvas(props: CanvasProps) {
           })}
 
           {hoverPin && (
-            <circle cx={hoverPin.point.x} cy={hoverPin.point.y} r={4 / zoom} fill="none" stroke="#0000ff" strokeWidth={1.5} />
+            <circle cx={hoverPin.point.x} cy={hoverPin.point.y} r={Math.min(4 / zoom, 20)} fill="none" stroke="#0000ff" strokeWidth={1.5} />
           )}
 
           {draftPath && (
             <g pointerEvents="none">
               <path d={pathD(draftPath)} fill="none" stroke="#000080" strokeWidth={2} strokeDasharray="8 4" strokeLinecap="round" />
               {draftPath.map((p, i) => (
-                <circle key={i} cx={p.x} cy={p.y} r={3 / zoom} fill="#000080" />
+                <circle key={i} cx={p.x} cy={p.y} r={Math.min(3 / zoom, 14)} fill="#000080" />
               ))}
             </g>
           )}

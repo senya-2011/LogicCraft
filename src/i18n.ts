@@ -73,6 +73,7 @@ const RU: Record<string, string> = {
   'Or add them by hand: palette → library "Ports" → Port In / Port Out; double-click a port and set its name.': 'Или добавьте вручную: палитра → библиотека «Ports» → Port In / Port Out; двойной клик по порту → задайте имя.',
   'Create': 'Создать', 'To make a part: draw a circuit with Port In / Port Out parts, then Schematic → New Part from Circuit… (it can create the library for you).': 'Чтобы сделать деталь: нарисуйте схему с деталями Port In / Port Out, затем Schematic → New Part from Circuit… (библиотеку оно создаст само).',
   'Port name': 'Имя порта',
+  'Libraries…': 'Библиотеки…',
   'Frequency Hz': 'Частота, Гц', 'Keyboard Shortcuts': 'Горячие клавиши', 'Library Folder': 'Папка библиотек', 'Name': 'Имя', 'Orientation': 'Ориентация', 'Part Info': 'Свойства детали',
   'Reference': 'Обозначение', 'Signal Name': 'Имя сигнала', 'Type': 'Тип', 'Value': 'Значение', 'Value / label': 'Значение / метка',
   'Import LogicCraft': 'Импорт LogicCraft', 'Print Setup': 'Параметры печати', 'Page': 'Страница', 'Get Info': 'Свойства', 'Options': 'Параметры',

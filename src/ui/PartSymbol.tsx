@@ -58,13 +58,13 @@ function pinLineAndBubble(def: PartDef, pin: PinDef, color: string, zoom = 1, IN
     <line x1={pin.x} y1={pin.y} x2={edge.x} y2={edge.y} stroke={color} strokeWidth={2.2} strokeLinecap="round" />
   );
   const bubble = pin.inverted ? (
-    <circle cx={edge.x} cy={edge.y} r={Math.max(14, 5 / Math.max(0.04, zoom))} fill={fillC} stroke={INK} strokeWidth={2} />
+    <circle cx={edge.x} cy={edge.y} r={Math.min(24, Math.max(14, 5 / Math.max(0.04, zoom)))} fill={fillC} stroke={INK} strokeWidth={2} />
   ) : null;
   // clock wedge: a chevron pointing into the body, whichever side the pin is on
   let clock: React.ReactNode = null;
   if (pin.clock) {
     const bb = bodyBox(def);
-    const k = 1 / Math.max(0.04, zoom);
+    const k = Math.min(2.2, 1 / Math.max(0.04, zoom));
     const w = Math.max(18, 8 * k); // half width of the chevron
     const h = Math.max(24, 11 * k); // depth
     const left = pin.x <= bb.x + 1 || edge.x <= bb.x + 1;
@@ -460,7 +460,7 @@ export function PartSymbol({ part, def, pinValues, showPinNames, selected, onPoi
             .map((p) => {
               const v = pinVal(pinValues, part.id, p.name);
               if (v === undefined) return null;
-              return <circle key={`d${p.name}`} cx={p.x} cy={p.y} r={2.5 / Math.max(0.04, zoom)} fill={valueColor(v)} opacity={0.9} />;
+              return <circle key={`d${p.name}`} cx={p.x} cy={p.y} r={Math.min(10, 2.5 / Math.max(0.04, zoom))} fill={valueColor(v)} opacity={0.9} />;
             })}
       </g>
 
