@@ -52,6 +52,6 @@ for (const [name, project] of Object.entries(circuits)) {
     vectors.push({ nets: Array.from(v), in: Object.fromEntries(nl.inputs.map((i, k) => [i.id, (m >> k) & 1])), out: Object.fromEntries(nl.outputs.map((o) => [o.id, v[o.net]])) });
   }
   writeFileSync(OUT + `${name}.zip`, r.zip);
-  writeFileSync(OUT + `${name}.json`, JSON.stringify({ torches: r.layout.torches, map: JSON.parse(r.mapJson), vectors, namespace: r.namespace, name: r.name }));
+  writeFileSync(OUT + `${name}.json`, JSON.stringify({ dust: r.layout.dustCells, torches: r.layout.torches, map: JSON.parse(r.mapJson), vectors, namespace: r.namespace, name: r.name }));
   console.log(name.padEnd(8), `${r.stats.sizeX}x${r.stats.sizeY}x${r.stats.sizeZ}`, `gates ${r.stats.gates} repeaters ${r.stats.repeaters} blocks ${r.stats.blocks} pitch ${r.stats.pitch} critical ${r.stats.criticalPathTicks} ticks`);
 }

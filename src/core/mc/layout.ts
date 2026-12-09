@@ -42,6 +42,8 @@ export interface LayoutResult {
   netValues: Uint8Array;
   /** the output torch of every gate (for diagnostics) */
   torches: { x: number; y: number; z: number; net: number }[];
+  /** every dust cell with its net (for diagnostics) */
+  dustCells: { x: number; y: number; z: number; net: number; conn: string }[];
 }
 
 export interface LayoutOptions {
@@ -191,10 +193,13 @@ class Router {
       const i = r % W;
       const j = Math.floor(r / W);
       const gv = g.get(v)!;
+      const from = prev.get(v)?.from;
+      const fromR = from === undefined ? -1 : from - Math.floor(from / S) * S;
       for (let d = 0; d < 4; d++) {
         const ni = i + DI[d];
         const nj = j + DJ[d];
         if (!this.inb(ni, nj)) continue;
+        if (this.node(ni, nj) === fromR) continue; // never go back over the edge we just used (on another level)
         if (this.edgeUse[this.edge(i, j, d)] !== FREE) continue;
         // plain edge on the same level
         if (ok(L, ni, nj)) this.relax(v, key(L, ni, nj), gv + 1, false, g, prev, heap, h(ni, nj));
@@ -223,6 +228,7 @@ class Router {
     const b = dec(to);
     let d = 0;
     for (; d < 4; d++) if (a[1] + DI[d] === b[1] && a[2] + DJ[d] === b[2]) break;
+    if (this.edgeUse[this.edge(a[1], a[2], d)] !== FREE) this.bad = true; // the same edge used twice in one path
     this.edgeUse[this.edge(a[1], a[2], d)] = n;
     this.nodeUse[a[0]][this.node(a[1], a[2])] = n;
     this.nodeUse[b[0]][this.node(b[1], b[2])] = n;
@@ -627,6 +633,11 @@ function emit(nl: McNetlist, ctx: EmitCtx): LayoutResult | { error: string } {
     stats: { gates: nl.gates.length, repeaters, blocks: grid.count(), sizeX: grid.sx, sizeY: grid.sy, sizeZ: grid.sz, pitch, levels: NL, criticalPathTicks: critical },
     netValues: val,
     torches,
+    dustCells: [...dustNet].map(([k, net]) => {
+      const [x, y, z] = k.split(',').map(Number);
+      const b = grid.get(x, y, z);
+      return { x, y, z, net, conn: b.slice(b.indexOf('[') + 1, -1).split(',').filter((p) => !p.startsWith('power')).join(',') };
+    }),
   };
 }
 

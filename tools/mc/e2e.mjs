@@ -46,9 +46,23 @@ try {
           const lit = (await R.cmd(`execute if block ${pos([t.x, t.y, t.z])} minecraft:redstone_wall_torch[lit=true]`)).includes('passed');
           if (lit !== !!v.nets[t.net]) wrong.push(`net${t.net}@${t.x},${t.z}`);
         }
+        const bad = [];
+        for (const d of info.dust) {
+          const off = (await R.cmd(`execute if block ${pos([d.x, d.y, d.z])} minecraft:redstone_wire[power=0]`)).includes('passed');
+          if (off === !!v.nets[d.net]) bad.push(`net${d.net}@${d.x},${d.y},${d.z}${off ? ' (off, want on)' : ' (on, want off)'}`);
+        }
+        console.log('   dust differing:', bad.slice(0, 60).join(' ') || 'none');
         console.log('   torches differing from the model:', wrong.join(' ') || 'none');
       }
       if (!ok) { bad++; fails++; console.log(`  FAIL ${n}: in ${JSON.stringify(v.in)} got ${JSON.stringify(got)} want ${JSON.stringify(want)}`); }
+    }
+    {
+      const wrong = [];
+      for (const d of info.dust) {
+        const ok = (await R.cmd(`execute if block ${pos([d.x, d.y, d.z])} minecraft:redstone_wire[${d.conn}]`)).includes('passed');
+        if (!ok) wrong.push(`net${d.net}@${d.x},${d.y},${d.z}[${d.conn}]`);
+      }
+      if (wrong.length) console.log(`  ${n}: ${wrong.length} dust cells connect differently after updates:`, wrong.slice(0, 8).join(' '));
     }
     console.log(`${bad ? 'FAIL' : 'ok  '} ${n}: ${info.vectors.length} vectors, size ${sx}x${sy}x${sz}`);
   }
