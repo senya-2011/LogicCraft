@@ -84,19 +84,18 @@ export function TextCircuitDialog({
     worker.current?.terminate();
     worker.current = null;
     local.current = null;
-    setToggled({});
     setRunning(true);
     const done = (r: RunResult) => { if (alive.current) { setResult(r); setStale(false); setRunning(false); } };
     const fallback = () => {
       worker.current = null;
-      setTimeout(() => { local.current = new CircuitSim(); done(local.current.run(text)); }, 20);
+      setTimeout(() => { local.current = new CircuitSim(); done(local.current.run(text, toggled)); }, 20);
     };
     try {
       const w = new Worker(new URL('../core/text/sim.worker.ts', import.meta.url), { type: 'module' });
       w.onmessage = (e: MessageEvent<RunResult>) => done(e.data);
       w.onerror = () => { w.terminate(); fallback(); };
       worker.current = w;
-      w.postMessage({ type: 'run', text });
+      w.postMessage({ type: 'run', text, toggled });
     } catch {
       fallback();
     }
@@ -106,12 +105,20 @@ export function TextCircuitDialog({
     worker.current = null;
     setRunning(false);
   };
-  const toggle = (name: string, now: 0 | 1) => {
-    const next = { ...toggled, [name]: (now ? 0 : 1) as 0 | 1 };
-    setToggled(next);
-    if (worker.current) worker.current.postMessage({ type: 'eval', toggled: next });
-    else if (local.current) setResult(local.current.eval(next));
-  };
+  /** the inputs are always available (read from the text without compiling); they only matter when the simulation runs */
+  const ins = React.useMemo(() => {
+    const list: { name: string; initial: 0 | 1; button: boolean }[] = [];
+    for (const raw of text.split('\n')) {
+      const m = /^\s*(in|button)\b(.*)$/i.exec(raw.replace(/(#|\/\/).*/, ''));
+      if (!m) continue;
+      for (const part of m[2].split(',')) {
+        const d = /^\s*([A-Za-z_][A-Za-z0-9_.[\]]*)\s*(?:=\s*([01]))?\s*$/.exec(part);
+        if (d) list.push({ name: d[1], initial: d[2] === '1' ? 1 : 0, button: m[1].toLowerCase() === 'button' });
+      }
+    }
+    return list;
+  }, [text]);
+  const toggle = (name: string, now: 0 | 1) => { setToggled((m) => ({ ...m, [name]: (now ? 0 : 1) as 0 | 1 })); if (result) setStale(true); };
   const edit = (v: string) => { setText(v); onText(v); if (result) setStale(true); };
   /** compile on demand for drawing / exporting; errors are shown like after a run */
   const withProject = (fn: (p: Project) => void) => {
@@ -124,7 +131,6 @@ export function TextCircuitDialog({
     fn(c.project);
   };
   const shown = result && !stale ? result : null;
-  const ins = result?.inputs ?? [];
   const val = (name: string, initial: 0 | 1) => toggled[name] ?? initial;
   const lamp = (on: boolean): React.CSSProperties => ({ display: 'inline-block', width: 14, height: 14, borderRadius: 7, border: '1px solid #000', background: on ? '#ffd23a' : '#555', marginRight: 6, verticalAlign: 'middle' });
   return (
@@ -163,7 +169,7 @@ export function TextCircuitDialog({
               <div key={k}>{t('Line')} {e.line}: {trText(e.message)}</div>
             ))}
             {shown?.simErrors.map((e, k) => <div key={`s${k}`}>{trMc(e)}</div>)}
-            {stale && <div style={{ color: '#664' }}>{t('The text was changed: press ▶ to simulate again.')}</div>}
+            {stale && <div style={{ color: '#664' }}>{t('The text or the inputs were changed: press ▶ to simulate again.')}</div>}
             {msg && <div style={{ color: '#664' }}>{msg}</div>}
           </div>
         </div>
@@ -187,11 +193,10 @@ export function TextCircuitDialog({
               ))}
               <button className="win-btn" style={{ minWidth: 0, padding: '0 8px' }} onClick={() => { edit(example); setToggled({}); }}>{t('Insert the example')}</button>
             </div>
-          ) : running ? (
-            <div style={{ color: '#555', marginTop: 8 }}>{t('Simulating...')}</div>
-          ) : shown && !shown.errors.length && !shown.simErrors.length ? (
+          ) : (
             <>
               <div style={{ margin: '4px 0' }}>{t('Inputs (click to switch)')}</div>
+              {ins.length === 0 && <div style={{ color: '#777' }}>{t('No inputs yet: write in a, b')}</div>}
               {ins.map((i) => (
                 <div key={i.name}>
                   <button className="win-btn" style={{ minWidth: 56, background: val(i.name, i.initial) ? '#cfe8c8' : undefined }} onClick={() => toggle(i.name, val(i.name, i.initial))}>
@@ -200,18 +205,24 @@ export function TextCircuitDialog({
                 </div>
               ))}
               <div style={{ margin: '10px 0 4px' }}>{t('Outputs')}</div>
-              {shown.outs.map((o) => (
-                <div key={o.name}>
-                  <span style={lamp(!!o.v)} />
-                  {o.name} = {o.v}
-                </div>
-              ))}
-              {!shown.stable && <div style={{ marginTop: 10, color: '#a00' }}>{t('The circuit does not settle (it oscillates).')}</div>}
+              {running ? (
+                <div style={{ color: '#555' }}>{t('Simulating...')}</div>
+              ) : shown && !shown.errors.length && !shown.simErrors.length ? (
+                <>
+                  {shown.outs.map((o) => (
+                    <div key={o.name}>
+                      <span style={lamp(!!o.v)} />
+                      {o.name} = {o.v}
+                    </div>
+                  ))}
+                  {!shown.stable && <div style={{ marginTop: 10, color: '#a00' }}>{t('The circuit does not settle (it oscillates).')}</div>}
+                </>
+              ) : shown ? (
+                <div style={{ color: '#777' }}>{t('Fix the errors to simulate.')}</div>
+              ) : (
+                <div style={{ color: '#777' }}>{stale ? t('The text or the inputs were changed: press ▶ to simulate again.') : t('Press ▶ to simulate.')}</div>
+              )}
             </>
-          ) : shown ? (
-            <div style={{ color: '#777', marginTop: 8 }}>{t('Fix the errors to simulate.')}</div>
-          ) : (
-            <div style={{ color: '#777', marginTop: 8 }}>{stale ? t('The text was changed: press ▶ to simulate again.') : t('Press ▶ to simulate.')}</div>
           )}
         </div>
       </div>

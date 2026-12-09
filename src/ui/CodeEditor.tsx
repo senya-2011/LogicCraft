@@ -79,6 +79,24 @@ export function CodeEditor({ value, onChange, errorLines, onRun }: { value: stri
   }, [word, closed, atLineStart, value, caret]);
   const open = items.length > 0;
 
+  /** a click below the last line makes the lines up to it real, so the caret can stand there */
+  const placeAtLine = (e: React.MouseEvent<HTMLElement>) => {
+    const r = ta.current?.getBoundingClientRect();
+    if (!r) return;
+    const line = Math.max(0, Math.floor((e.clientY - r.top + scroll.top - PAD) / LH));
+    const have = value.split('\n');
+    if (line < have.length && e.currentTarget === ta.current) return; // an ordinary click inside the text
+    e.preventDefault();
+    const text = line >= have.length ? value + '\n'.repeat(line - have.length + 1) : value;
+    const rows = text.split('\n');
+    let pos = 0;
+    for (let i = 0; i < line; i++) pos += rows[i].length + 1;
+    if (text !== value) onChange(text);
+    pendingCaret.current = pos;
+    setClosed(true);
+    ta.current?.focus();
+  };
+
   const accept = (it: { text: string }) => {
     const start = caret - word.length;
     onChange(value.slice(0, start) + it.text + value.slice(caret));
@@ -104,8 +122,8 @@ export function CodeEditor({ value, onChange, errorLines, onRun }: { value: stri
   const popTop = PAD + pre.length * LH - scroll.top;
 
   return (
-    <div ref={box} onKeyDown={(e) => { if (onRun && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); onRun(); } }} style={{ position: 'relative', flex: 1, minHeight: 80, border: '2px inset #999', background: '#fff', overflow: 'hidden' }}>
-      <div aria-hidden style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: GW, background: '#e4e4e4', borderRight: '1px solid #999', overflow: 'hidden', pointerEvents: 'none' }}>
+    <div ref={box} onMouseDown={(e) => { if (e.target === e.currentTarget || (e.target as HTMLElement).closest('[data-gutter]')) placeAtLine(e); }} onKeyDown={(e) => { if (onRun && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); onRun(); } }} style={{ position: 'relative', flex: 1, minHeight: 80, border: '2px inset #999', background: '#fff', overflow: 'hidden' }}>
+      <div data-gutter aria-hidden style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: GW, background: '#e4e4e4', borderRight: '1px solid #999', overflow: 'hidden' }}>
         <div style={{ transform: `translateY(${-scroll.top}px)`, padding: `${PAD}px 6px`, font: FONT, lineHeight: `${LH}px`, textAlign: 'right', color: '#777' }}>
           {Array.from({ length: numCount }, (_, i) => <div key={i} style={{ height: LH, color: i >= lines.length ? '#aaa' : errs.has(i + 1) ? '#c00' : undefined, fontWeight: errs.has(i + 1) ? 700 : undefined }}>{i + 1}</div>)}
         </div>
@@ -127,6 +145,7 @@ export function CodeEditor({ value, onChange, errorLines, onRun }: { value: stri
         onScroll={(e) => setScroll({ top: e.currentTarget.scrollTop, left: e.currentTarget.scrollLeft })}
         onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
         onBlur={() => setClosed(true)}
+        onMouseDown={placeAtLine}
         onKeyDown={(e) => {
           if (open) {
             if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => (s + 1) % items.length); return; }

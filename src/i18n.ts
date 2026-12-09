@@ -3,6 +3,8 @@ import { useSyncExternalStore } from 'react';
 export type Lang = 'en' | 'ru';
 
 const RU: Record<string, string> = {
+  'The text or the inputs were changed: press ▶ to simulate again.': 'Текст или входы изменены: нажмите ▶, чтобы пересчитать.',
+  'No inputs yet: write in a, b': 'Входов пока нет: напишите in a, b',
   'The text was changed: press ▶ to simulate again.': 'Текст изменён: нажмите ▶, чтобы пересчитать.',
   'Press ▶ to simulate.': 'Нажмите ▶, чтобы запустить симуляцию.',
   'Simulating...': 'Считаю...',

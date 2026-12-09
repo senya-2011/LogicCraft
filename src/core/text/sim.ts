@@ -18,7 +18,7 @@ export class CircuitSim {
   private errors: RunResult['errors'] = [];
   private simErrors: string[] = [];
 
-  run(text: string): RunResult {
+  run(text: string, toggled: Record<string, 0 | 1> = {}): RunResult {
     const c = compileCircuit(text);
     this.errors = c.errors;
     this.inputs = c.inputs;
@@ -29,7 +29,7 @@ export class CircuitSim {
       if (nl.errors.length) this.simErrors = nl.errors;
       else this.nl = nl;
     }
-    return this.eval({});
+    return this.eval(toggled);
   }
 
   eval(toggled: Record<string, 0 | 1>): RunResult {
