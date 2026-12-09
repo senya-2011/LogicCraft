@@ -181,9 +181,9 @@ export function lowerSheet(sheet: Sheet, defs: Map<string, PartDef>): McNetlist 
         const inv = bh.invertedInputs ?? [];
         ins = ins.map((n, i) => (inv.includes(i) ? b.not(n) : n));
         const invOut = !!bh.invertedOutput;
-        if (op === 'and') (invOut ? b.nand(ins, outNet) : b.and(ins, outNet));
-        else if (op === 'or') (invOut ? b.nor_(ins, outNet) : b.or(ins, outNet));
-        else (invOut ? b.xnor(ins, outNet) : b.xor(ins, outNet));
+        if (op === 'and') void (invOut ? b.nand(ins, outNet) : b.and(ins, outNet));
+        else if (op === 'or') void (invOut ? b.nor_(ins, outNet) : b.or(ins, outNet));
+        else void (invOut ? b.xnor(ins, outNet) : b.xor(ins, outNet));
         break;
       }
       default:
