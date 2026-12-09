@@ -1,6 +1,8 @@
-# Circuit text
+<p align="center"><b>English</b> · <a href="CIRCUIT-TEXT.ru.md">Русский</a></p>
 
-Code → Circuit Code Editor... opens a window with a text editor on the left and a live simulation on the right.
+# Circuit code
+
+**Code → Circuit Code Editor...** opens a window with a text editor on the left and, on the right, a live simulation tab and a reference tab. **Code → Code Reference...** opens it on the reference.
 
 ```
 circuit full adder
@@ -10,9 +12,27 @@ sum  = a ^ b ^ cin      # ~ not   & and   ^ xor   | or   (precedence ~ & ^ |)
 cout = (a & b) | (cin & (a ^ b))
 ```
 
-- Functions: `and or xor nand nor xnor not buf` with any number of arguments (wide gates are folded into the available gates). Constants `0` and `1`.
-- `out y = expr` declares the probe and defines the signal at once. A statement may continue on the next line while parentheses are open. Comments: `#` or `//`.
-- Signals may be used before they are defined, so latches are written naturally: `q = nor(r, qn)` and `qn = nor(s, q)`.
-- Errors are shown with the line number. The simulation (right) uses the same reduction to NOR cells as the Minecraft export, click an input to switch it.
-- **Draw on this sheet / in a new tab**: the text becomes gates, switches, probes and wires (columns by logic depth, every wire has its own channel so crossing wires never connect). **From this sheet** writes the current sheet back as text (gates, switches and probes; other parts are listed as skipped). **Save text...** writes a `.lctext` file.
-- Code: `src/core/text/lang.ts` (parser, drawing, writer), `src/ui/TextCircuitDialog.tsx`, tests in `tests/unit/text-lang.test.ts`.
+## Language
+| line | meaning |
+|---|---|
+| `circuit name` | title of the circuit (optional) |
+| `in a, b, c` | switches, the inputs; `in a = 1` starts on |
+| `button go` | a push button (on only while pressed) |
+| `out sum, cout` | probes (lamps), the outputs; every output must be defined |
+| `y = expr` | defines the signal `y` (name: letters, digits, `_ . [ ]`) |
+| `out y = expr` | declares the output `y` and defines it at once |
+| `~a  a & b  a ^ b  a \| b` | NOT, AND, XOR, OR (strongest first); `( )` groups |
+| `and(...) or(...) xor(...)` | functions with any number of arguments (wide gates are folded into the available gates) |
+| `nand(...) nor(...) xnor(...)` | the same with an inverted output |
+| `not(a)  buf(a)` | inverter and buffer |
+| `0  1` | constants (ground, +5V) |
+| `# comment`, `// comment` | comment to the end of the line; a statement may continue on the next line while `(` is open |
+
+Signals may be used before they are defined, so latches are written naturally: `q = nor(r, qn)` and `qn = nor(s, q)`. Errors are shown with the line number.
+
+## Buttons
+- **Simulation** (right): click an input to switch it; lamps show the outputs. It uses the same reduction to NOR cells as the Minecraft export.
+- **Schematic:** *From this sheet* writes the current sheet as text (gates, switches and probes; other parts are listed as skipped); *Draw on this sheet* / *Draw in a new tab* turn the text into gates, switches, probes and wires (columns by logic depth; every wire has its own channel, so crossing wires never connect).
+- **Export:** *Save text...* (`.lctext`), *Export .lcraft*, *Export .cct* (LogicWorks) and *Export to Minecraft* (datapack zip, see [MINECRAFT.md](MINECRAFT.md)) work straight from the text, without drawing it first.
+
+Code: `src/core/text/lang.ts` (parser, drawing, writer), `src/ui/TextCircuitDialog.tsx`; tests in `tests/unit/text-lang.test.ts`.

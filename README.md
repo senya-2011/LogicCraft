@@ -20,8 +20,8 @@ It is a modern replacement for the classic **LogicWorks 4**: the same familiar i
 **Why it exists**
 
 - The original LogicWorks only runs on old versions of Windows. LogicCraft runs anywhere, including without installation (the web version).
-- **Circuit text editor:** write a circuit as text, simulate it next to the editor, draw it as a schematic (and back), see `docs/CIRCUIT-TEXT.md`; Russian: текстовый редактор схем с живой симуляцией.
-- **Export to Minecraft:** a circuit of gates becomes real redstone (datapack for Java 1.21): PathFinder layout on a 3D grid, a control wall with switches, name signs and indicator lamps, output lamps below, colour legend in chat; a 4-bit adder is 45x19x33 blocks. Verified on a real server. See `docs/MINECRAFT.md`. Русский: экспорт схемы в настоящий редстоун (датапак для Java 1.21), стена управления с рычагами, табличками и лампами, компактная раскладка.
+- **Circuit code editor:** write a circuit as text, see a live simulation next to the editor, draw it as a schematic (and back) and export it (`.lcraft`, `.cct`, Minecraft) straight from the text. See [docs/CIRCUIT-TEXT.md](docs/CIRCUIT-TEXT.md).
+- **Export to Minecraft:** a circuit of gates becomes real redstone (datapack for Java 1.21): PathFinder layout on a 3D grid, a control wall with switches, name signs and indicator lamps, output lamps below, a colour legend in chat; a 4-bit adder is 45x19x33 blocks. Verified on a real server. See [docs/MINECRAFT.md](docs/MINECRAFT.md) and [docs/MC-LAYOUT.md](docs/MC-LAYOUT.md).
 - Circuits move in both directions: `.cct` can be opened and saved (the export is readable by the real LogicWorks 4), and the native `.lcraft` format additionally keeps colours, sizes and custom parts.
 - Open source: you can study how the simulator works and add your own parts and models.
 
@@ -163,7 +163,7 @@ tests/unit/           Vitest unit and integration tests
 tests/e2e/            Playwright browser tests
 tools/                device checks, generators, demo circuits, fixtures
 scripts/              release, version bump, screenshots, logo animation
-docs/                 TASKS, TESTING, REVIEW, RELEASING, ORIGINAL_UI, cct-format, screenshots
+docs/                 TASKS, TESTING, REVIEW, RELEASING, ORIGINAL_UI, cct-format, MINECRAFT, CIRCUIT-TEXT, MC-LAYOUT (EN + RU), screenshots
 examples/             ready-made .lcraft circuits and a .lclib library
 public/               web fallback: LIBS catalog, symbols, devices, samples, icons
 branding/             logo, animation and icons of all sizes

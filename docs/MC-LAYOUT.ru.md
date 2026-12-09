@@ -1,4 +1,6 @@
-# Решение: раскладка и трассировка redstone-схем (к задаче MC-LAYOUT-FOR-MODELS.md)
+<p align="center"><a href="MC-LAYOUT.md">English</a> · <b>Русский</b></p>
+
+# Решение: раскладка и трассировка redstone-схем 
 
 ## TL;DR
 Новый конвейер: **оптимизация нетлиста → размещение на 3D-сетке слотов с отжигом → PathFinder (negotiated congestion) → прежняя сборка блоков + повторители по DP**.
