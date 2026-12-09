@@ -1,0 +1,59 @@
+// End-to-end check on a real vanilla server: place each exported datapack, toggle every input combination, compare the lamps.
+import { copyFileSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { DIR, sleep, startServer } from './server.mjs';
+
+const OUT = DIR + 'out/';
+const only = process.argv[2];
+const names = readdirSync(OUT).filter((f) => f.endsWith('.zip')).map((f) => f.slice(0, -4)).filter((n) => !only || n === only);
+const s = await startServer();
+const R = s.rcon;
+let fails = 0;
+try {
+  await R.cmd('gamerule doDaylightCycle false');
+  await R.cmd('tick freeze');
+  await R.cmd('forceload add -16 -16 200 260');
+  await sleep(6000);
+  mkdirSync(DIR + 'world/datapacks', { recursive: true });
+  for (const n of names) copyFileSync(OUT + n + '.zip', DIR + `world/datapacks/${n}.zip`);
+  console.log((await R.cmd('reload')).trim());
+  await sleep(1500);
+  console.log((await R.cmd('datapack list')).trim());
+  const floor = -61; // top of the flat world's stone
+  let originZ = 0;
+  for (const n of names) {
+    const info = JSON.parse(readFileSync(OUT + n + '.json', 'utf8'));
+    const [sx, sy, sz] = info.map.size;
+    const ox = 2, oz = originZ;
+    originZ += sz + 6;
+    const res = await R.cmd(`execute positioned ${ox} ${floor + 1} ${oz} run function ${info.namespace}:place_${info.name}`);
+    await R.cmd('tick sprint 60'); await sleep(800);
+    const pos = (p) => `${ox + p[0]} ${floor + p[1]} ${oz + p[2]}`;
+    const setLever = (i, on) => R.cmd(`setblock ${pos(i.pos)} minecraft:lever[face=floor,facing=east,powered=${on}]`);
+    const lamp = async (o) => (await R.cmd(`execute if block ${pos(o.pos)} minecraft:redstone_lamp[lit=true]`)).includes('passed');
+    const steps = info.map.stats.criticalPathTicks * 6 + 100;
+    // the initial state (all inputs as exported) must already be consistent
+    let bad = 0;
+    for (const v of info.vectors) {
+      for (const i of info.map.inputs) await setLever(i, !!v.in[i.id]);
+      await R.cmd(`tick sprint ${steps}`); await sleep(1500);
+      const got = {};
+      for (const o of info.map.outputs) got[o.id] = (await lamp(o)) ? 1 : 0;
+      const want = v.out;
+      const ok = info.map.outputs.every((o) => got[o.id] === want[o.id]);
+      if (!ok) {
+        const wrong = [];
+        for (const t of info.torches) {
+          const lit = (await R.cmd(`execute if block ${pos([t.x, t.y, t.z])} minecraft:redstone_wall_torch[lit=true]`)).includes('passed');
+          if (lit !== !!v.nets[t.net]) wrong.push(`net${t.net}@${t.x},${t.z}`);
+        }
+        console.log('   torches differing from the model:', wrong.join(' ') || 'none');
+      }
+      if (!ok) { bad++; fails++; console.log(`  FAIL ${n}: in ${JSON.stringify(v.in)} got ${JSON.stringify(got)} want ${JSON.stringify(want)}`); }
+    }
+    console.log(`${bad ? 'FAIL' : 'ok  '} ${n}: ${info.vectors.length} vectors, size ${sx}x${sy}x${sz}`);
+  }
+} finally {
+  await s.stop();
+}
+console.log(fails ? `${fails} mismatches` : 'all circuits behave like the simulator');
+process.exitCode = fails ? 1 : 0;
