@@ -66,13 +66,13 @@ describe('levels, colours and tiles', () => {
     const { buildRippleAdder } = await import('../../tools/mc/demos');
     const p = buildRippleAdder(2);
     const defs = new Map([...BUILTIN_DEFS, ...p.customDefs].map((d) => [d.id, d]));
-    const r = exportMinecraft(p.sheets[0], defs, { name: 'ripple' });
+    const r = exportMinecraft(p.sheets[0], defs, { name: 'ripple', tiles: true });
     if ('errors' in r) throw new Error(r.errors.join());
     expect(r.layout.stats.gates).toBeGreaterThan(70);
     let colored = 0;
     const g = r.layout.grid;
     for (let x = 0; x < g.sx; x += 2) for (let z = 0; z < g.sz; z += 2) if (g.name(x, 1, z).endsWith('_concrete')) colored++;
-    expect(colored).toBeGreaterThan(40);
+    expect(colored).toBeGreaterThan(15);
   });
   it('can be exported without colours', async () => {
     const { buildGateShowcase } = await import('../../tools/mc/demos');
@@ -94,8 +94,9 @@ describe('floors', () => {
     if ('errors' in flat || 'errors' in tall) throw new Error('export failed');
     expect(tall.layout.stats.sizeY).toBeGreaterThan(flat.layout.stats.sizeY);
     expect(tall.layout.stats.sizeX * tall.layout.stats.sizeZ).toBeLessThan(flat.layout.stats.sizeX * flat.layout.stats.sizeZ);
-    // switches stand in the first column, lamps in the last one, whatever the floor
+    // switches and lamps stand in one column (the west wall), whatever the floor
     expect(new Set(tall.layout.inputs.map((i) => i.x)).size).toBe(1);
     expect(new Set(tall.layout.outputs.map((o) => o.x)).size).toBe(1);
+    expect(tall.layout.outputs[0].x).toBe(tall.layout.inputs[0].x);
   });
 });

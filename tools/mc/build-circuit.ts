@@ -48,7 +48,7 @@ for (const [name, project] of Object.entries(circuits)) {
   if (only && only !== name) continue;
   const defs = new Map([...BUILTIN_DEFS, ...project.customDefs].map((d) => [d.id, d]));
   const sheet = project.sheets[0];
-  const r = exportMinecraft(sheet, defs, { name, floors: FLOORS[name], tiles: name.endsWith('flat') ? false : undefined });
+  const r = exportMinecraft(sheet, defs, { name, floors: FLOORS[name], tiles: ['nested', 'ripple2', 'ripple4'].includes(name) });
   if ('errors' in r) {
     console.log(name, 'ERROR', r.errors);
     process.exitCode = 1;

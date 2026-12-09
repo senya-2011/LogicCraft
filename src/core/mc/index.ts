@@ -12,7 +12,7 @@ export interface McExportOptions {
   /** floors of wires above each other (2..6, default 4) */
   levels?: number;
   floors?: number;
-  /** lay repeated user parts out once (default true) */
+  /** lay repeated user parts out once as tiles (default false: tiles save work, not space; the flat layout is smaller) */
   tiles?: boolean;
   /** colour the blocks by gate kind and wire level (default true) */
   colors?: boolean;
@@ -109,7 +109,7 @@ const safe = (s: string, fallback: string) => {
 
 /** Turn a sheet of gates, switches and probes into a redstone structure for Minecraft Java Edition. */
 export function exportMinecraft(sheet: Sheet, defs: Map<string, PartDef>, opts: McExportOptions = {}): McExportResult | { errors: string[] } {
-  const nl = lowerSheet(sheet, defs, { tiles: opts.tiles });
+  const nl = lowerSheet(sheet, defs, { tiles: opts.tiles ?? false });
   if (nl.errors.length) return { errors: nl.errors };
   if (!nl.inputs.length && !nl.outputs.length) return { errors: ['The sheet has no switches, buttons or probes: there is nothing to build.'] };
   const lay = layoutNetlist(nl, { pitch: opts.pitch, levels: opts.levels, floors: opts.floors, colors: opts.colors });

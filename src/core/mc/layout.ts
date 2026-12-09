@@ -313,25 +313,39 @@ interface Params {
   order: 'near' | 'far';
   NL: number;
   colors: boolean;
-  floors: number; // 0 = auto
+  /** floors: the circuit is cut into fx groups of columns on top of each other, and every column into fy stacks */
+  fx: number;
+  fy: number;
   /** extra nodes between the columns of a folded circuit (room for wires that change floors) */
   xgap: number;
   modules: Map<string, Geo>;
 }
 
-/** number of floors that makes the footprint roughly square (1 when there are tiles or few gates) */
-function autoFloors(nl: McNetlist, pitch: number): number {
-  if (nl.macros.length) return 1;
+type Plan = { fx: number; fy: number };
+
+/** how to stack the circuit so that the footprint is roughly square: a long circuit is cut in its length (groups of columns on top of each other), a tall one in its height, usually both */
+function foldPlans(nl: McNetlist, pitch: number, forced?: number): Plan[] {
+  if (nl.macros.length) return [{ fx: 1, fy: 1 }];
   const level = depthsOf(nl);
   const maxLevel = level.reduce((m, x) => Math.max(m, x), 0);
   const count = new Array(maxLevel + 2).fill(0);
   count[0] = nl.inputs.length;
   level.forEach((l) => count[l]++);
   count[maxLevel + 1] = nl.outputs.length;
-  const tallest = Math.max(...count) * pitch;
-  const byShape = Math.round(tallest / (count.length * pitch));
-  const byCount = Math.round(Math.sqrt(nl.gates.length / 30)); // big circuits are stacked: fewer chunks, shorter wires
-  return Math.max(1, Math.min(12, Math.max(byShape, byCount)));
+  const width = count.length * pitch;
+  const height = Math.max(...count) * pitch;
+  const target = Math.max(Math.round(height / width), Math.round(width / height), Math.round(Math.sqrt(nl.gates.length / 12)));
+  const main = Math.max(1, Math.min(12, forced ?? target));
+  const ns = forced ? [main] : [main, Math.ceil((main * 2) / 3), Math.ceil(main / 2), Math.ceil(main / 4)];
+  const plans: Plan[] = [];
+  for (const k of ns) {
+    if (k <= 1) continue;
+    const fx = Math.max(1, Math.min(k, Math.round(Math.sqrt((k * width) / height))));
+    plans.push({ fx, fy: Math.ceil(k / fx) }, { fx: k, fy: 1 }, { fx: 1, fy: k });
+  }
+  if (!forced || main === 1) plans.push({ fx: 1, fy: 1 });
+  const seen = new Set<string>();
+  return plans.filter((p) => !seen.has(`${p.fx}x${p.fy}`) && !!seen.add(`${p.fx}x${p.fy}`));
 }
 
 export function layoutNetlist(nl: McNetlist, opts: LayoutOptions = {}): LayoutResult | { error: string } {
@@ -340,29 +354,39 @@ export function layoutNetlist(nl: McNetlist, opts: LayoutOptions = {}): LayoutRe
   const colors = opts.colors ?? true;
   let last = 'routing failed';
   // as many floors as fit (fewer chunks, shorter wires); fewer floors or a wider pitch when the wires do not fit
-  const f0 = opts.floors ? Math.min(12, opts.floors) : autoFloors(nl, pitches[0]);
-  const cands = opts.floors ? [f0] : [...new Set([f0, Math.ceil((f0 * 2) / 3), Math.ceil(f0 / 2), Math.ceil(f0 / 4), 1].filter((f) => f <= f0))];
-  for (const F of cands) {
-    for (const pitch of pitches) {
-      for (const xgap of F > 1 ? [0, 2, 4] : [0]) {
+  const plans = foldPlans(nl, pitches[0], opts.floors || undefined);
+  if ((globalThis as { MCDEBUG?: boolean }).MCDEBUG) console.log('plans', JSON.stringify(plans));
+  // every plan gets its first layout that routes; the one with the smallest footprint wins (a few plans are tried, not all)
+  let best: LayoutResult | undefined;
+  let tried = 0;
+  const area = (r: LayoutResult) => Math.sqrt(r.stats.sizeX * r.stats.sizeZ) * 0.6 + Math.max(r.stats.sizeX, r.stats.sizeZ) * 0.4;
+  for (const plan of plans) {
+    if (tried >= 4) break;
+    let found: LayoutResult | undefined;
+    search: for (const pitch of pitches) {
+      for (const xgap of plan.fy > 1 ? [0, 2, 4] : [0]) {
         for (const order of ['near', 'far'] as const) {
-      const prm: Params = { pitch, order, NL: levels, colors, floors: F, xgap, modules: new Map() };
-      const g = buildGeo(nl, prm, false);
-      if ('error' in g) {
-        last = g.error;
-        continue;
-      }
-      const r = assemble(nl, g, prm);
-      if ('error' in r) {
-        last = r.error;
-        continue;
-      }
-      return r;
+          const prm: Params = { pitch, order, NL: levels, colors, fx: plan.fx, fy: plan.fy, xgap, modules: new Map() };
+          const g = buildGeo(nl, prm, false);
+          if ('error' in g) {
+            last = g.error;
+            continue;
+          }
+          const r = assemble(nl, g, prm);
+          if ('error' in r) {
+            last = r.error;
+            continue;
+          }
+          found = r;
+          break search;
         }
       }
     }
+    if (!found) continue;
+    tried++;
+    if (!best || area(found) < area(best)) best = found;
   }
-  return { error: last };
+  return best ?? { error: last };
 }
 
 function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error: string } {
@@ -392,7 +416,10 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
   nl.inputs.forEach((_, idx) => cols[0].push({ kind: 'in', idx, col: 0, ni: 0, nj: 0, lv: 0 }));
   nl.gates.forEach((_, idx) => cols[level[idx]].push({ kind: 'gate', idx, col: level[idx], ni: 0, nj: 0, lv: 0 }));
   nl.macros.forEach((_, idx) => cols[level[G + idx]].push({ kind: 'macro', idx, col: level[G + idx], ni: 0, nj: 0, lv: 0 }));
-  nl.outputs.forEach((_, idx) => cols[maxLevel + 1].push({ kind: 'out', idx, col: maxLevel + 1, ni: 0, nj: 0, lv: 0 }));
+  // the lamps stand in the first column below the switches: inputs and outputs are in one place (tiles keep the lamps at the end)
+  const lampsFirst = !isModule && nl.macros.length === 0;
+  const outCol = lampsFirst ? 0 : maxLevel + 1;
+  nl.outputs.forEach((_, idx) => cols[outCol].push({ kind: 'out', idx, col: outCol, ni: 0, nj: 0, lv: 0 }));
   // which output does each item (mostly) serve? Items of one output stay together: inputs are ordered by it
   const keyOf = new Map<string, number>();
   {
@@ -423,13 +450,18 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
   const foldable = (c: number) => !isModule && !cols[c].some((it) => it.kind === 'macro');
   let F = 1;
   if (!isModule) {
-    F = Math.max(1, Math.min(12, prm.floors));
+    F = Math.max(1, Math.min(12, prm.fx * prm.fy));
   }
   const NL = isModule ? prm.NL : Math.max(prm.NL, F > 1 ? F * K : 0);
   const CH = Math.max(PX, 5); // free channels around tiles: wires of other nets run there
   const yOf = new Map<number, number>(); // net -> node row of its driver
   const colX: number[] = [0];
   let maxCursor = 0;
+  let maxRight = 0;
+  const FX = isModule ? 1 : prm.fx;
+  const FY = isModule ? 1 : prm.fy;
+  const cols_mode = FX > 1 && !hasMacro;
+  const groupOf = (c: number) => (cols_mode ? Math.min(FX - 1, Math.floor((c * FX) / cols.length)) : 0);
   for (let c = 0; c < cols.length; c++) {
     const items = cols[c];
     const inputYs = (it: Item): number[] => {
@@ -440,20 +472,23 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
       const ys = inputYs(it);
       return ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : undefined;
     };
-    const bary = (it: Item): number => desired(it) ?? keyFor(it) * 1000 + it.idx;
+    const bary = (it: Item): number => (lampsFirst && it.kind === 'out' ? 1e9 + it.idx : (desired(it) ?? keyFor(it) * 1000 + it.idx));
     const keyed = items.map((it) => ({ it, b: bary(it) }));
     keyed.sort((x, y) => x.b - y.b || keyFor(x.it) - keyFor(y.it) || x.it.idx - y.it.idx);
     cols[c] = keyed.map((k) => k.it);
-    let colW = PX + (F > 1 && foldable(c) ? prm.xgap : 0);
+    if (cols_mode && c > 0 && groupOf(c) !== groupOf(c - 1)) colX[c] = 0; // the next group of columns starts a new floor above the first one
+    let colW = PX + (FY > 1 && foldable(c) ? prm.xgap : 0);
     for (const it of cols[c]) if (it.kind === 'macro') colW = Math.max(colW, childGeo[it.idx].W + CH);
-    const nF = foldable(c) ? F : 1;
+    // the first column (switches and lamps) stays on the ground floor unless it is much taller than the others
+    const tallOther = cols.reduce((m, col, k) => (k === 0 ? m : Math.max(m, col.length)), 1);
+    const nF = foldable(c) && (c > 0 || !lampsFirst || cols[0].length > 1.5 * tallOther) ? FY : 1;
     const start = isModule ? 1 : hasMacro ? CH : 0; // a module keeps its top ring row free
     const curs: number[] = new Array(nF).fill(start);
     const total = cols[c].length;
     let cursor = start;
     cols[c].forEach((it, k) => {
       const fl = Math.min(nF - 1, Math.floor((k * nF) / total));
-      it.lv = fl * K;
+      it.lv = (groupOf(c) * FY + fl) * K;
       cursor = curs[fl];
       it.ni = colX[c] + 1;
       if (it.kind === 'macro') {
@@ -474,10 +509,11 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
       curs[fl] = cursor;
     });
     maxCursor = Math.max(maxCursor, ...curs);
+    maxRight = Math.max(maxRight, colX[c] + colW);
     colX.push(colX[c] + colW);
   }
   const lastCol = cols.length - 1;
-  const W = isModule ? colX[lastCol] + 3 : colX[lastCol] + PX + 2;
+  const W = isModule ? colX[lastCol] + 3 : maxRight + 2;
   const H = isModule ? maxCursor + 1 : maxCursor + 2;
 
   const R = new Router(W, H, NL);
