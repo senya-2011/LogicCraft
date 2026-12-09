@@ -1,4 +1,4 @@
-import type { PFRouting } from './layout-pf';
+import type { PFRouting } from './layout';
 
 const FREE = -1;
 

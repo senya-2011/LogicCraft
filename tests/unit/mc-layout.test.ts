@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BUILTIN_DEFS } from '../../src/core/parts/library';
 import type { Project } from '../../src/core/model';
 import { lowerSheet } from '../../src/core/mc/lower';
-import { layoutNetlistPF, type PFDebug } from '../../src/core/mc/layout-pf';
+import { layoutNetlistPF, type PFDebug } from '../../src/core/mc/layout';
 import { checkRouting } from '../../src/core/mc/route-check';
 import { buildAdder } from '../../tools/demos';
 import { buildGateShowcase, buildRippleAdder, buildSrLatch } from '../../tools/mc/demos';

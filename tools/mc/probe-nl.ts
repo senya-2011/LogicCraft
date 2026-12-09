@@ -1,14 +1,12 @@
 // PathFinder layout of a netlist from build/mc-nl/*.json: node build/mc-probe-nl.mjs <file.json> [floors] [pitch]
 // build: npx esbuild tools/mc/probe-nl.ts --bundle --platform=node --format=esm --outfile=build/mc-probe-nl.mjs
-// NOPANEL=1 puts the switches in the first column and the lamps in the last one (no wall); PFOPTS='{...}' tunes the router
 // PLACE=grid: grid of slots + annealing instead of the depth columns
 import { readFileSync } from 'node:fs';
 import type { McNetlist } from '../../src/core/mc/lower';
-import { layoutNetlistPF, type PFDebug } from '../../src/core/mc/layout-pf';
+import { layoutNetlistPF, type PFDebug } from '../../src/core/mc/layout';
 import { checkRouting } from '../../src/core/mc/route-check';
 
 const [, , file, floors = '0', pitch = '0'] = process.argv;
-(globalThis as { NOPANEL?: boolean }).NOPANEL = !!process.env.NOPANEL;
 const j = JSON.parse(readFileSync(file, 'utf8'));
 const nl: McNetlist = { netCount: j.netCount, macros: [], modules: new Map(), inputs: j.inputs, outputs: j.outputs, gates: j.gates, warnings: [], errors: [] };
 const t = performance.now();
