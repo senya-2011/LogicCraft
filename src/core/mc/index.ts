@@ -44,12 +44,19 @@ function forceloadCommands(lay: LayoutResult): string[] {
 }
 
 /** one command does everything: place_<name> loads the chunks, waits until they are loaded and then builds the circuit where the command was run */
-function entryFunctions(lay: LayoutResult, namespace: string, name: string): { place: string; wait: string; build: string } {
+function entryFunctions(lay: LayoutResult, namespace: string, name: string, colors = true): { place: string; wait: string; build: string } {
   const sx = lay.grid.sx;
   const sz = lay.grid.sz;
   const chunks = (Math.ceil(sx / 16) + 1) * (Math.ceil(sz / 16) + 1);
   const tag = `lc_${name}`;
   const t = (o: unknown) => `tellraw @a ${JSON.stringify(o)}`;
+  // what the colours of the concrete mean (the same legend as in docs/MINECRAFT.md)
+  const swatch = (text: string, color: string) => ({ text, color });
+  const legend = [
+    ['', swatch('[LogicCraft] Цвета / Colours: ', 'gray'), swatch('AND ', 'yellow'), swatch('OR ', 'dark_purple'), swatch('XOR ', 'gold'), swatch('NOT ', 'green'), swatch('NOR ', 'gray')],
+    ['', swatch('  пол / floor: ', 'gray'), swatch('серый gray', 'dark_gray'), swatch(' · вход / input: ', 'gray'), swatch('зелёный green', 'green'), swatch(' · лампа / lamp: ', 'gray'), swatch('красный red', 'red')],
+    ['', swatch('  провода на уровнях / wire levels 2-4: ', 'gray'), swatch('голубой ', 'aqua'), swatch('синий ', 'blue'), swatch('пурпурный', 'light_purple')],
+  ];
   const place = [
     `# LogicCraft: ONE command builds the circuit "${name}": stand where its north-west corner should be and run /function ${namespace}:place_${name}`,
     `# (the floor replaces the block below you). It loads the chunks, waits for them and builds the circuit; the chunks stay loaded (/forceload remove all releases them).`,
@@ -70,6 +77,7 @@ function entryFunctions(lay: LayoutResult, namespace: string, name: string): { p
     `execute at @e[type=minecraft:marker,tag=${tag},limit=1] run function ${namespace}:put_${name}`,
     `kill @e[type=minecraft:marker,tag=${tag}]`,
     t({ text: `[LogicCraft] ${name}: готово / done.`, color: 'green' }),
+    ...(colors ? legend.map((l) => t(l)) : []),
   ].join('\n');
   return { place, wait, build };
 }
@@ -130,7 +138,7 @@ export function exportMinecraft(sheet: Sheet, defs: Map<string, PartDef>, opts: 
     stats: lay.stats,
   };
   const mapJson = JSON.stringify(map, null, 2);
-  const entry = entryFunctions(lay, namespace, name);
+  const entry = entryFunctions(lay, namespace, name, opts.colors !== false);
   const files = [
     { path: 'pack.mcmeta', data: enc.encode(JSON.stringify({ pack: { description: `LogicCraft export: ${name}`, pack_format: 94, min_format: 94, max_format: 94 } })) },
     { path: `data/${namespace}/structure/${name}.nbt`, data: nbt },
