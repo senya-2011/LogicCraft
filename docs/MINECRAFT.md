@@ -24,8 +24,8 @@ Coloured concrete shows what a block is. Switch it off with the `colors: false` 
 
 ## Compact layout: floors, folding, labels
 - **Floors**: the circuit is cut into floors (3 wire levels = 6 blocks each, up to 12 floors). A long circuit is cut in its length (groups of columns stand on top of each other), a tall one in its height, usually both, so the footprint is roughly square. The plan with the smallest footprint that routes wins (`floors` option forces a number). Wires between floors climb with dust ramps (at most two in a row, then a flat cell with a repeater).
-- **Inputs and outputs in one place**: all switches are in the west wall column, the lamps of the outputs stand in the same column right below them.
-- **A lamp under every lever** lights up while the lever is on (1) and is dark when it is off (0). Signs with the names (A0, B0, S0, Cout...) stand next to the switches and on top of the output lamps.
+- **Control panel**: all switches and lamps are on one vertical wall on the west side, a little apart from the circuit: rows of levers (on the wall) with a sign above each and an indicator lamp below it (lit = 1); below them rows of output lamps with signs. Wires lead from the wall into the circuit. (Tile mode keeps the old layout.)
+- Signs carry the names (A0, B0, S0, Cout...); names are sorted naturally (A0, A1, ... A10).
 - **Tiles** (`tiles: true`) lay a repeated part out once; they are off by default because the flat layout is much smaller (4-bit adder: 535x9x101 with tiles, 99x25x107 flat).
 - Example: the 4-bit ripple adder is 99x25x107 instead of 535x9x101.
 
