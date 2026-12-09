@@ -1,5 +1,5 @@
-import { evalNetlist, type McGate, type McInput, type McNetlist, type McOutput } from './lower';
-import { AIR, blockString, dustConnections, VoxelGrid } from './voxel';
+import { evalNetlist, type McGate, type McInput, type McNetlist, type McOutput, type McRole } from './lower';
+import { AIR, blockString, dustConnections, isSolidName, VoxelGrid } from './voxel';
 
 /**
  * Placement, routing and block emission of the redstone circuit.
@@ -13,8 +13,14 @@ import { AIR, blockString, dustConnections, VoxelGrid } from './voxel';
  *    a redstone torch on the east face (the edge cell E) is the output, the output net starts at the node behind it;
  *  - devices (lever, button, powered block, lamp) sit on a node and use one edge cell to the net.
  */
-const FLOOR = 'minecraft:stone';
-const SUPPORT = 'minecraft:stone';
+const STONE = 'minecraft:stone';
+/** colours (concrete) of the gate blocks: the same colours as in the LogicCraft logo */
+export const ROLE_COLOR: Record<McRole, string> = { and: 'yellow', or: 'purple', xor: 'orange', not: 'lime', nor: 'light_gray' };
+/** colours of the blocks that carry the wires of level 1, 2, ... (level 0 runs on the floor) */
+export const LEVEL_COLOR = ['gray', 'light_blue', 'blue', 'magenta', 'pink', 'brown'];
+export const FLOOR_COLOR = 'gray';
+export const INPUT_COLOR = 'green';
+export const OUTPUT_COLOR = 'red';
 const FREE = -1;
 const BLOCK = -2;
 
@@ -31,7 +37,7 @@ export interface LayoutResult {
   grid: VoxelGrid;
   inputs: (PlacedPort & { kind: McInput['kind']; initial: 0 | 1 })[];
   outputs: PlacedPort[];
-  stats: { gates: number; repeaters: number; blocks: number; sizeX: number; sizeY: number; sizeZ: number; pitch: number; criticalPathTicks: number };
+  stats: { gates: number; repeaters: number; blocks: number; sizeX: number; sizeY: number; sizeZ: number; pitch: number; levels: number; criticalPathTicks: number };
   /** initial value of every net (settled for the initial switch positions) */
   netValues: Uint8Array;
   /** the output torch of every gate (for diagnostics) */
@@ -41,6 +47,10 @@ export interface LayoutResult {
 export interface LayoutOptions {
   /** pitch in nodes between gate columns/rows; the exporter tries larger ones when routing fails */
   pitch?: number;
+  /** number of wire levels (floors of wires above each other), 2..6; default 4 */
+  levels?: number;
+  /** colour the blocks by the kind of gate and by wire level (default true) */
+  colors?: boolean;
 }
 
 interface Item {
@@ -119,10 +129,12 @@ class Router {
   segs = new Map<number, Seg[]>();
   /** set when a ramp would have to share its low node with a level 1 wire of the same net */
   bad = false;
-  constructor(W: number, H: number) {
+  readonly NL: number;
+  constructor(W: number, H: number, NL: number) {
     this.W = W;
     this.H = H;
-    this.nodeUse = [new Int32Array(W * H).fill(FREE), new Int32Array(W * H).fill(FREE)];
+    this.NL = NL;
+    this.nodeUse = Array.from({ length: NL }, () => new Int32Array(W * H).fill(FREE));
     this.edgeUse = new Int32Array(2 * W * H).fill(FREE);
   }
   node(i: number, j: number): number {
@@ -151,7 +163,7 @@ class Router {
     const h = (i: number, j: number) => Math.abs(i - ti) + Math.abs(j - tj);
     for (const s of tree) {
       g.set(s, 0);
-      const L = s >= S ? 1 : 0;
+      const L = Math.floor(s / S);
       const r = s - L * S;
       heap.push(h(r % W, Math.floor(r / W)), s);
     }
@@ -174,7 +186,7 @@ class Router {
         tree.add(goal);
         return !this.bad;
       }
-      const L = v >= S ? 1 : 0;
+      const L = Math.floor(v / S);
       const r = v - L * S;
       const i = r % W;
       const j = Math.floor(r / W);
@@ -186,10 +198,9 @@ class Router {
         if (this.edgeUse[this.edge(i, j, d)] !== FREE) continue;
         // plain edge on the same level
         if (ok(L, ni, nj)) this.relax(v, key(L, ni, nj), gv + 1, false, g, prev, heap, h(ni, nj));
-        // ramp to the other level
-        if (L === 0) {
-          if (this.nodeUse[1][this.node(i, j)] === FREE && ok(1, ni, nj)) this.relax(v, key(1, ni, nj), gv + 4, true, g, prev, heap, h(ni, nj));
-        } else if (this.nodeUse[1][this.node(ni, nj)] === FREE && ok(0, ni, nj)) this.relax(v, key(0, ni, nj), gv + 4, true, g, prev, heap, h(ni, nj));
+        // ramps to the neighbouring levels: the level above the low end must stay free (air above the dust)
+        if (L + 1 < this.NL && this.nodeUse[L + 1][this.node(i, j)] === FREE && ok(L + 1, ni, nj)) this.relax(v, key(L + 1, ni, nj), gv + 4, true, g, prev, heap, h(ni, nj));
+        if (L > 0 && this.nodeUse[L][this.node(ni, nj)] === FREE && ok(L - 1, ni, nj)) this.relax(v, key(L - 1, ni, nj), gv + 4, true, g, prev, heap, h(ni, nj));
       }
     }
     return false;
@@ -204,7 +215,7 @@ class Router {
   private commit(n: number, from: number, to: number, ramp: boolean) {
     const S = this.W * this.H;
     const dec = (s: number) => {
-      const L = s >= S ? 1 : 0;
+      const L = Math.floor(s / S);
       const r = s - L * S;
       return [L, r % this.W, Math.floor(r / this.W)] as [number, number, number];
     };
@@ -216,10 +227,11 @@ class Router {
     this.nodeUse[a[0]][this.node(a[1], a[2])] = n;
     this.nodeUse[b[0]][this.node(b[1], b[2])] = n;
     if (ramp) {
-      // the low end needs air above its dust: nobody may use level 1 there
-      const low = a[0] === 0 ? a : b;
-      if (this.nodeUse[1][this.node(low[1], low[2])] !== FREE) this.bad = true;
-      this.nodeUse[1][this.node(low[1], low[2])] = BLOCK;
+      // the low end needs air above its dust: nobody may use the next level there
+      const low = a[0] < b[0] ? a : b;
+      const up = this.nodeUse[low[0] + 1][this.node(low[1], low[2])];
+      if (up !== FREE) this.bad = true;
+      this.nodeUse[low[0] + 1][this.node(low[1], low[2])] = BLOCK;
     }
     const list = this.segs.get(n) ?? [];
     list.push({ a, b, ramp });
@@ -249,11 +261,13 @@ function levelsOf(nl: McNetlist): number[] {
 }
 
 export function layoutNetlist(nl: McNetlist, opts: LayoutOptions = {}): LayoutResult | { error: string } {
-  const pitches = opts.pitch ? [opts.pitch] : [4, 5, 6, 8, 11];
+  const pitches = opts.pitch ? [opts.pitch] : [3, 4, 5, 6, 8, 11];
+  const levels = Math.max(2, Math.min(6, opts.levels ?? 4));
+  const colors = opts.colors ?? true;
   let last = 'routing failed';
   for (const pitch of pitches) {
     for (const order of ['near', 'far'] as const) {
-      const r = tryLayout(nl, pitch, order);
+      const r = tryLayout(nl, pitch, order, levels, colors);
       if ('grid' in r) return r;
       last = r.error;
     }
@@ -261,7 +275,7 @@ export function layoutNetlist(nl: McNetlist, opts: LayoutOptions = {}): LayoutRe
   return { error: last };
 }
 
-function tryLayout(nl: McNetlist, pitch: number, order: 'near' | 'far'): LayoutResult | { error: string } {
+function tryLayout(nl: McNetlist, pitch: number, order: 'near' | 'far', NL: number, colors: boolean): LayoutResult | { error: string } {
   const PX = pitch;
   const PY = pitch;
   const level = levelsOf(nl);
@@ -296,7 +310,7 @@ function tryLayout(nl: McNetlist, pitch: number, order: 'near' | 'far'): LayoutR
   const W = cols.length * PX + 2;
   const H = rows * PY + 2;
 
-  const R = new Router(W, H);
+  const R = new Router(W, H, NL);
   const nets: Net[] = Array.from({ length: nl.netCount }, (_, id) => ({ id, sinks: [] }));
   const gateSlots = new Map<number, { dir: number; net: number }[]>(); // gate -> input slots (dir: 2 W, 3 N, 1 S)
 
@@ -306,8 +320,7 @@ function tryLayout(nl: McNetlist, pitch: number, order: 'near' | 'far'): LayoutR
   for (const col of cols) {
     for (const it of col) {
       const { ni, nj } = it;
-      R.nodeUse[0][R.node(ni, nj)] = BLOCK;
-      R.nodeUse[1][R.node(ni, nj)] = BLOCK;
+      for (let L = 0; L < NL; L++) R.nodeUse[L][R.node(ni, nj)] = BLOCK;
       if (it.kind === 'gate') {
         const g = nl.gates[it.idx];
         const dirs = [2, 3, 1];
@@ -352,7 +365,7 @@ function tryLayout(nl: McNetlist, pitch: number, order: 'near' | 'far'): LayoutR
     for (const t of sinks) if (!R.route(n.id, tree, t.i, t.j)) return { error: `could not route net ${n.id}` };
   }
 
-  return emit(nl, { cols, PX, PY, W, H, R, nets, gateSlots, level, pitch });
+  return emit(nl, { cols, PX, PY, W, H, R, nets, gateSlots, level, pitch, NL, colors });
 }
 
 interface EmitCtx {
@@ -366,14 +379,21 @@ interface EmitCtx {
   gateSlots: Map<number, { dir: number; net: number }[]>;
   level: number[];
   pitch: number;
+  NL: number;
+  colors: boolean;
 }
 
 function emit(nl: McNetlist, ctx: EmitCtx): LayoutResult | { error: string } {
   const { cols, W, H, R, nets, gateSlots, pitch } = ctx;
   const sx = 2 * W - 1;
   const sz = 2 * H - 1;
-  const grid = new VoxelGrid(sx, 5, sz);
-  for (let x = 0; x < sx; x++) for (let z = 0; z < sz; z++) grid.set(x, 0, z, FLOOR);
+  const { NL, colors } = ctx;
+  const conc = (c: string) => `minecraft:${c}_concrete`;
+  const floorBlock = colors ? conc(FLOOR_COLOR) : STONE;
+  const supportBlock = (level: number) => (colors ? conc(LEVEL_COLOR[Math.min(level, LEVEL_COLOR.length - 1)]) : STONE);
+  const gateBlock = (role: McRole) => (colors ? conc(ROLE_COLOR[role]) : STONE);
+  const grid = new VoxelGrid(sx, 2 * NL + 1, sz);
+  for (let x = 0; x < sx; x++) for (let z = 0; z < sz; z++) grid.set(x, 0, z, floorBlock);
 
   const init = new Map<string, 0 | 1>(nl.inputs.map((i) => [i.id, i.initial]));
   const ev = evalNetlist(nl, init);
@@ -398,7 +418,7 @@ function emit(nl: McNetlist, ctx: EmitCtx): LayoutResult | { error: string } {
       const z = 2 * it.nj;
       if (it.kind === 'gate') {
         const g = nl.gates[it.idx];
-        grid.set(x, 1, z, SUPPORT);
+        grid.set(x, 1, z, gateBlock(g.role));
         torches.push({ x: x + 1, y: 1, z, net: g.output });
         grid.set(x + 1, 1, z, blockString('minecraft:redstone_wall_torch', { facing: 'east', lit: on(g.output) }));
         if (nets[g.output].sinks.length) sources.push({ x: x + 2, y: 1, z, net: g.output });
@@ -415,6 +435,7 @@ function emit(nl: McNetlist, ctx: EmitCtx): LayoutResult | { error: string } {
               ? blockString('minecraft:stone_button', { face: 'floor', facing: 'east', powered: false })
               : 'minecraft:redstone_block';
         grid.set(x, 1, z, block);
+        if (colors) grid.set(x, 0, z, conc(INPUT_COLOR));
         ports.ins.push({ id: inp.id, name: inp.name, partId: inp.partId, kind: inp.kind, initial: inp.initial, x, y: 1, z });
         if (nets[inp.net].sinks.length) {
           putDust(x + 1, 1, z, inp.net);
@@ -423,6 +444,7 @@ function emit(nl: McNetlist, ctx: EmitCtx): LayoutResult | { error: string } {
       } else {
         const o = nl.outputs[it.idx];
         grid.set(x, 1, z, blockString('minecraft:redstone_lamp', { lit: on(o.net) }));
+        if (colors) grid.set(x, 0, z, conc(OUTPUT_COLOR));
         ports.outs.push({ id: o.id, name: o.name, partId: o.partId, x, y: 1, z });
         if (nets[o.net].source) putDust(x - 1, 1, z, o.net);
       }
@@ -433,11 +455,10 @@ function emit(nl: McNetlist, ctx: EmitCtx): LayoutResult | { error: string } {
   const putNode = (L: number, i: number, j: number, net: number) => {
     const x = 2 * i;
     const z = 2 * j;
-    if (L === 0) {
-      if (grid.name(x, 1, z) === AIR) putDust(x, 1, z, net);
-    } else if (grid.name(x, 3, z) === AIR) {
-      grid.set(x, 2, z, SUPPORT);
-      putDust(x, 3, z, net);
+    const y = 2 * L + 1;
+    if (grid.name(x, y, z) === AIR) {
+      if (L > 0) grid.set(x, y - 1, z, supportBlock(L));
+      putDust(x, y, z, net);
     }
   };
   for (const n of nets) {
@@ -486,13 +507,14 @@ function emit(nl: McNetlist, ctx: EmitCtx): LayoutResult | { error: string } {
         let p = cur.p;
         let reps = cur.reps;
         if (seg.ramp) {
-          grid.set(cx, 1, cz, SUPPORT);
-          putDust(cx, 2, cz, net);
+          const lowL = Math.min(cur.s[0], to[0]);
+          grid.set(cx, 2 * lowL + 1, cz, supportBlock(lowL + 1));
+          putDust(cx, 2 * lowL + 2, cz, net);
           if (p < 4) return { error: 'a ramp was routed on a weak signal' };
           p -= 2;
         } else {
-          const y = cur.s[0] === 0 ? 1 : 3;
-          if (cur.s[0] === 1) grid.set(cx, 2, cz, SUPPORT);
+          const y = 2 * cur.s[0] + 1;
+          if (cur.s[0] > 0) grid.set(cx, y - 1, cz, supportBlock(cur.s[0]));
           if (p <= 7) {
             // facing = the side the signal comes from
             grid.set(cx, y, cz, blockString('minecraft:repeater', { facing: ['west', 'north', 'east', 'south'][d], delay: 1, locked: false, powered: false }));
@@ -515,7 +537,7 @@ function emit(nl: McNetlist, ctx: EmitCtx): LayoutResult | { error: string } {
   const at = (x: number, y: number, z: number) => `${x},${y},${z}`;
   const power = new Map<string, number>();
   const conn = new Map<string, Record<string, 'none' | 'side' | 'up'>>();
-  const isSolid = (x: number, y: number, z: number) => grid.name(x, y, z) === SUPPORT || grid.name(x, y, z) === 'minecraft:redstone_lamp';
+  const isSolid = (x: number, y: number, z: number) => isSolidName(grid.name(x, y, z));
   const neighbours = (x: number, y: number, z: number): [number, number, number][] => {
     const out: [number, number, number][] = [];
     const c = conn.get(at(x, y, z))!;
@@ -541,7 +563,7 @@ function emit(nl: McNetlist, ctx: EmitCtx): LayoutResult | { error: string } {
   }
   for (const s of sources) if (on(s.net)) power.set(at(s.x, s.y, s.z), 15);
   const repeaterCells: { x: number; y: number; z: number; face: number; net: number }[] = [];
-  for (let x = 0; x < sx; x++) for (let z = 0; z < sz; z++) for (const y of [1, 3]) if (grid.name(x, y, z) === 'minecraft:repeater') {
+  for (let x = 0; x < sx; x++) for (let z = 0; z < sz; z++) for (let y = 1; y < grid.sy; y++) if (grid.name(x, y, z) === 'minecraft:repeater') {
     const f = ['east', 'south', 'west', 'north'].indexOf(parseFacing(grid.get(x, y, z)));
     repeaterCells.push({ x, y, z, face: f, net: -1 });
   }
@@ -602,7 +624,7 @@ function emit(nl: McNetlist, ctx: EmitCtx): LayoutResult | { error: string } {
     grid,
     inputs: ports.ins,
     outputs: ports.outs,
-    stats: { gates: nl.gates.length, repeaters, blocks: grid.count(), sizeX: grid.sx, sizeY: grid.sy, sizeZ: grid.sz, pitch, criticalPathTicks: critical },
+    stats: { gates: nl.gates.length, repeaters, blocks: grid.count(), sizeX: grid.sx, sizeY: grid.sy, sizeZ: grid.sz, pitch, levels: NL, criticalPathTicks: critical },
     netValues: val,
     torches,
   };

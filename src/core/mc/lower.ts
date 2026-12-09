@@ -32,7 +32,11 @@ export interface McGate {
   /** 1..3 input nets */
   inputs: number[];
   output: number;
+  /** the kind of LogicCraft gate this cell was made for (used to colour the blocks) */
+  role: McRole;
 }
+
+export type McRole = 'and' | 'or' | 'xor' | 'not' | 'nor';
 
 export interface McNetlist {
   netCount: number;
@@ -46,6 +50,7 @@ export interface McNetlist {
 
 class Builder {
   netCount = 0;
+  role: McRole = 'nor';
   gates: McGate[] = [];
   net(): number {
     return this.netCount++;
@@ -53,7 +58,7 @@ class Builder {
   nor(ins: number[], out?: number): number {
     if (ins.length < 1 || ins.length > 3) throw new Error('NOR cell takes 1..3 inputs');
     const o = out ?? this.net();
-    this.gates.push({ id: `g${this.gates.length}`, inputs: [...ins], output: o });
+    this.gates.push({ id: `g${this.gates.length}`, inputs: [...ins], output: o, role: this.role });
     return o;
   }
   not(a: number, out?: number): number {
@@ -168,6 +173,7 @@ export function lowerSheet(sheet: Sheet, defs: Map<string, PartDef>): McNetlist 
         const outNet = netOf('OUT');
         if (outNet === undefined) break;
         const inNet = netOf(inPin) ?? undriven(label);
+        b.role = 'not';
         if (bh.kind === 'not') b.not(inNet, outNet);
         else b.not(b.not(inNet), outNet);
         break;
@@ -177,6 +183,7 @@ export function lowerSheet(sheet: Sheet, defs: Map<string, PartDef>): McNetlist 
         if (outNet === undefined) break;
         const op = bh.op ?? 'and';
         const inPins = def.pins.filter((p) => p.dir === 'in');
+        b.role = op === 'and' ? 'and' : op === 'or' ? (bh.invertedOutput ? 'nor' : 'or') : 'xor';
         let ins = inPins.map((p) => netOf(p.name) ?? undriven(`${label}.${p.name}`));
         const inv = bh.invertedInputs ?? [];
         ins = ins.map((n, i) => (inv.includes(i) ? b.not(n) : n));

@@ -80,7 +80,9 @@ const DIRS = [
   { key: 'north', dx: 0, dz: -1 },
 ] as const;
 
-const SOLID = new Set(['minecraft:stone', 'minecraft:redstone_lamp']);
+/** full blocks that conduct redstone: stone, coloured concrete, lamps */
+export const isSolidName = (n: string): boolean => n === 'minecraft:stone' || n === 'minecraft:redstone_lamp' || n.endsWith('_concrete');
+const SOLID = { has: isSolidName };
 const SIGNAL_SOURCE = new Set(['minecraft:lever', 'minecraft:redstone_wall_torch', 'minecraft:redstone_torch', 'minecraft:redstone_block', 'minecraft:stone_button']);
 
 /**
