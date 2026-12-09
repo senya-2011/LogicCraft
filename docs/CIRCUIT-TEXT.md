@@ -30,9 +30,12 @@ cout = (a & b) | (cin & (a ^ b))
 
 Signals may be used before they are defined, so latches are written naturally: `q = nor(r, qn)` and `qn = nor(s, q)`. Errors are shown with the line number.
 
+## Editor
+The editor colours commands, functions, numbers, operators and comments, marks the lines with errors, and completes as you type: commands at the start of a line, functions (`xor(`) and the signal names already used in the text. Arrow keys choose, **Tab** or **Enter** accepts, **Esc** closes. A `.lctext` file can be opened with **File → Open** (the editor opens straight away) or with *Open text...* in the editor.
+
 ## Buttons
 - **Simulation** (right): click an input to switch it; lamps show the outputs. It uses the same reduction to NOR cells as the Minecraft export.
 - **Schematic:** *From this sheet* writes the current sheet as text (gates, switches and probes; other parts are listed as skipped); *Draw on this sheet* / *Draw in a new tab* turn the text into gates, switches, probes and wires (columns by logic depth; every wire has its own channel, so crossing wires never connect).
-- **Export:** *Save text...* (`.lctext`), *Export .lcraft*, *Export .cct* (LogicWorks) and *Export to Minecraft* (datapack zip, see [MINECRAFT.md](MINECRAFT.md)) work straight from the text, without drawing it first.
+- **Export:** *Open text...* and *Save text...* (`.lctext`), *Export .lcraft*, *Export .cct* (LogicWorks) and *Export to Minecraft* (datapack zip, see [MINECRAFT.md](MINECRAFT.md)) work straight from the text, without drawing it first.
 
 Code: `src/core/text/lang.ts` (parser, drawing, writer), `src/ui/TextCircuitDialog.tsx`; tests in `tests/unit/text-lang.test.ts`.

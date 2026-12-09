@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 export type Lang = 'en' | 'ru';
 
 const RU: Record<string, string> = {
+  'Open text...': 'Открыть текст...',
   'Schematic': 'Схема',
   'Export': 'Экспорт',
   'C&ode': '&Код',

@@ -49,7 +49,7 @@ fn check_path(path: &str, allowed: &[&str]) -> Result<(), String> {
     }
 }
 
-const READ_EXT: &[&str] = &["cct", "lcraft", "lclib", "lwlab", "json", "clf"];
+const READ_EXT: &[&str] = &["cct", "lcraft", "lclib", "lwlab", "json", "clf", "lctext", "txt"];
 const WRITE_EXT: &[&str] = &["lcraft", "lclib", "lwlab", "json", "cct", "svg", "png", "zip", "lctext"];
 
 #[tauri::command]

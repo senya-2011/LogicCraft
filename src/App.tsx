@@ -72,6 +72,7 @@ import {
   type OpenedFile,
   type RecentFile,
   saveTextAs,
+  openTextFile,
   type Catalog,
 } from './platform';
 
@@ -643,7 +644,11 @@ export default function App() {
   /** open one file (.cct is imported, .lcraft/.lwlab/.json are native projects) */
   const openLoadedFile = useCallback(
     (f: OpenedFile, announce: boolean) => {
-      if (f.name.toLowerCase().endsWith('.cct')) {
+      if (f.name.toLowerCase().endsWith('.lctext')) {
+        const text = new TextDecoder('utf-8').decode(f.bytes);
+        circuitTextRef.current = text;
+        setDialog({ kind: 'circuitText', text });
+      } else if (f.name.toLowerCase().endsWith('.cct')) {
         const r = importCct(f.bytes, f.name);
         showProject(r.project, null, r.bounds);
         if (announce) setDialog({ kind: 'message', title: 'Import LogicCraft', lines: [`${f.name}: ${r.stats.parts} parts, ${r.stats.wires} wires, ${r.stats.skippedParts} skipped.`, ...r.warnings] });
@@ -1479,6 +1484,7 @@ export default function App() {
           fromSheet={() => sheetToText(sheet, defs, project.name)}
           onClose={() => setDialog(null)}
           onSave={(text) => void saveTextAs('circuit.lctext', text)}
+          onOpen={() => openTextFile()}
           onText={(text) => { circuitTextRef.current = text; }}
           onExport={(kind, p) => {
             void (async () => {

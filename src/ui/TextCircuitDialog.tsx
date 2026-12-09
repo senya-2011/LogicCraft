@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ClassicDialog } from './ClassicDialog';
+import { CodeEditor } from './CodeEditor';
 import { getLang, t } from '../i18n';
 import { trText } from '../core/text/messages';
 import { trMc } from '../core/mc/messages';
@@ -47,6 +48,7 @@ export function TextCircuitDialog({
   onDrawHere,
   onDrawNew,
   onSave,
+  onOpen,
   onExport,
   onText,
   onClose,
@@ -57,6 +59,7 @@ export function TextCircuitDialog({
   onDrawHere: (p: Project, text: string) => void;
   onDrawNew: (p: Project, text: string) => void;
   onSave: (text: string) => void;
+  onOpen: () => Promise<string | null>;
   onExport: (kind: 'lcraft' | 'cct' | 'minecraft', p: Project) => void;
   onText: (text: string) => void;
   onClose: () => void;
@@ -94,6 +97,7 @@ export function TextCircuitDialog({
           </div>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <span style={{ width: 90 }}>{t('Export')}:</span>
+            <button className="win-btn" onClick={() => void onOpen().then((v) => { if (v != null) { setText(v); onText(v); setToggled({}); setMsg(''); } })}>{t('Open text...')}</button>
             <button className="win-btn" onClick={() => onSave(text)}>{t('Save text...')}</button>
             <button className="win-btn" disabled={!ok} onClick={() => ok && onExport('lcraft', compiled.project!)}>{t('Export .lcraft')}</button>
             <button className="win-btn" disabled={!ok} onClick={() => ok && onExport('cct', compiled.project!)}>{t('Export .cct')}</button>
@@ -107,12 +111,7 @@ export function TextCircuitDialog({
     >
       <div style={{ display: 'flex', gap: 12 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <textarea
-            value={text}
-            spellCheck={false}
-            onChange={(e) => { setText(e.target.value); onText(e.target.value); }}
-            style={{ width: '100%', height: 360, fontFamily: 'ui-monospace, Menlo, Consolas, monospace', fontSize: 13, resize: 'none', boxSizing: 'border-box', tabSize: 2 }}
-          />
+          <CodeEditor value={text} onChange={(v) => { setText(v); onText(v); }} errorLines={compiled.errors.map((e) => e.line)} height={360} />
           <div style={{ marginTop: 6, minHeight: 54, fontSize: 12, color: '#a00' }}>
             {compiled.errors.slice(0, 4).map((e, k) => (
               <div key={k}>{t('Line')} {e.line}: {trText(e.message)}</div>
