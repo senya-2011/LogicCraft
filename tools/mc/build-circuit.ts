@@ -38,6 +38,7 @@ const circuits: Record<string, Project> = {
   adderF3: buildAdder(),
   showcaseF4: buildGateShowcase(),
   latchF2: buildSrLatch(),
+  ripple2flat: buildRippleAdder(2),
 };
 const FLOORS: Record<string, number> = { adderF3: 3, showcaseF4: 4, latchF2: 2 };
 const only = process.argv[2];
@@ -45,7 +46,7 @@ for (const [name, project] of Object.entries(circuits)) {
   if (only && only !== name) continue;
   const defs = new Map([...BUILTIN_DEFS, ...project.customDefs].map((d) => [d.id, d]));
   const sheet = project.sheets[0];
-  const r = exportMinecraft(sheet, defs, { name, floors: FLOORS[name] });
+  const r = exportMinecraft(sheet, defs, { name, floors: FLOORS[name], tiles: name === 'ripple2flat' ? false : undefined });
   if ('errors' in r) {
     console.log(name, 'ERROR', r.errors);
     process.exitCode = 1;

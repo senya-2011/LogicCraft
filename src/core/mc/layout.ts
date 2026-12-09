@@ -53,7 +53,7 @@ export interface LayoutOptions {
   levels?: number;
   /** colour the blocks by the kind of gate and by wire level (default true) */
   colors?: boolean;
-  /** number of floors the gates are spread over (1..8); default: chosen so that the footprint is roughly square */
+  /** number of floors the gates are spread over (1..12); default: chosen so that the footprint is roughly square */
   floors?: number;
 }
 
@@ -311,6 +311,8 @@ interface Params {
   NL: number;
   colors: boolean;
   floors: number; // 0 = auto
+  /** extra nodes between the columns of a folded circuit (room for wires that change floors) */
+  xgap: number;
   modules: Map<string, Geo>;
 }
 
@@ -324,7 +326,9 @@ function autoFloors(nl: McNetlist, pitch: number): number {
   level.forEach((l) => count[l]++);
   count[maxLevel + 1] = nl.outputs.length;
   const tallest = Math.max(...count) * pitch;
-  return Math.max(1, Math.min(8, Math.round(tallest / (count.length * pitch))));
+  const byShape = Math.round(tallest / (count.length * pitch));
+  const byCount = Math.round(Math.sqrt(nl.gates.length / 30)); // big circuits are stacked: fewer chunks, shorter wires
+  return Math.max(1, Math.min(12, Math.max(byShape, byCount)));
 }
 
 export function layoutNetlist(nl: McNetlist, opts: LayoutOptions = {}): LayoutResult | { error: string } {
@@ -332,13 +336,14 @@ export function layoutNetlist(nl: McNetlist, opts: LayoutOptions = {}): LayoutRe
   const levels = Math.max(2, Math.min(6, opts.levels ?? 4));
   const colors = opts.colors ?? true;
   let last = 'routing failed';
-  for (const pitch of pitches) {
-    // as many floors as make the footprint roughly square, then fewer when the wires do not fit
-    const f0 = opts.floors ? Math.min(8, opts.floors) : autoFloors(nl, pitch);
-    const cands = opts.floors ? [f0] : [...new Set([f0, Math.ceil(f0 / 2), 1].filter((f) => f <= f0))];
-    for (const F of cands)
-    for (const order of ['near', 'far'] as const) {
-      const prm: Params = { pitch, order, NL: levels, colors, floors: F, modules: new Map() };
+  // as many floors as fit (fewer chunks, shorter wires); fewer floors or a wider pitch when the wires do not fit
+  const f0 = opts.floors ? Math.min(12, opts.floors) : autoFloors(nl, pitches[0]);
+  const cands = opts.floors ? [f0] : [...new Set([f0, Math.ceil((f0 * 2) / 3), Math.ceil(f0 / 2), Math.ceil(f0 / 4), 1].filter((f) => f <= f0))];
+  for (const F of cands) {
+    for (const pitch of pitches) {
+      for (const xgap of F > 1 ? [0, 2, 4] : [0]) {
+        for (const order of ['near', 'far'] as const) {
+      const prm: Params = { pitch, order, NL: levels, colors, floors: F, xgap, modules: new Map() };
       const g = buildGeo(nl, prm, false);
       if ('error' in g) {
         last = g.error;
@@ -350,6 +355,8 @@ export function layoutNetlist(nl: McNetlist, opts: LayoutOptions = {}): LayoutRe
         continue;
       }
       return r;
+        }
+      }
     }
   }
   return { error: last };
@@ -413,7 +420,7 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
   const foldable = (c: number) => !isModule && !cols[c].some((it) => it.kind === 'macro');
   let F = 1;
   if (!isModule) {
-    F = Math.max(1, Math.min(8, prm.floors));
+    F = Math.max(1, Math.min(12, prm.floors));
   }
   const NL = isModule ? prm.NL : Math.max(prm.NL, F > 1 ? F * K : 0);
   const CH = Math.max(PX, 5); // free channels around tiles: wires of other nets run there
@@ -434,7 +441,7 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
     const keyed = items.map((it) => ({ it, b: bary(it) }));
     keyed.sort((x, y) => x.b - y.b || keyFor(x.it) - keyFor(y.it) || x.it.idx - y.it.idx);
     cols[c] = keyed.map((k) => k.it);
-    let colW = PX;
+    let colW = PX + (F > 1 && foldable(c) ? prm.xgap : 0);
     for (const it of cols[c]) if (it.kind === 'macro') colW = Math.max(colW, childGeo[it.idx].W + CH);
     const nF = foldable(c) ? F : 1;
     const start = isModule ? 1 : hasMacro ? CH : 0; // a module keeps its top ring row free
