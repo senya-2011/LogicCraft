@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BUILTIN_DEFS, BUILTIN_MAP } from '../../src/core/parts/library';
 import { Simulator } from '../../src/core/sim/engine';
 import type { Project } from '../../src/core/model';
-import { evalNetlist, lowerSheet } from '../../src/core/mc/lower';
+import { evalNetlist, lowerSheet, countGates } from '../../src/core/mc/lower';
 import { buildAdder, buildNestedAdderCircuit, Builder } from '../../tools/demos';
 
 const defsOf = (p: Project) => new Map([...BUILTIN_DEFS, ...p.customDefs].map((d) => [d.id, d]));
@@ -72,7 +72,13 @@ describe('minecraft lowering', () => {
     const p = buildNestedAdderCircuit();
     const nl = lowerSheet(p.sheets[0], defsOf(p));
     expect(nl.errors).toEqual([]);
-    expect(nl.gates.length).toBeGreaterThan(10);
+    expect(countGates(nl)).toBeGreaterThan(10);
+    // the half adder is used twice: it becomes a tile (module) shared by both instances
+    expect(nl.macros.length).toBe(2);
+    expect(new Set(nl.macros.map((m) => m.module)).size).toBe(1);
+    const flatNl = lowerSheet(p.sheets[0], defsOf(p), { tiles: false });
+    expect(flatNl.macros.length).toBe(0);
+    expect(countGates(flatNl)).toBe(countGates(nl));
   });
 
   it('refuses parts that have no redstone form instead of silently skipping them', () => {
