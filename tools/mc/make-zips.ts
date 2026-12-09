@@ -11,7 +11,7 @@ const list: [string, ReturnType<typeof buildAdder>, { floors?: number; tiles?: b
   ['gates-showcase', buildGateShowcase()],
   ['sr-latch', buildSrLatch()],
   ['ripple-adder-4bit', buildRippleAdder(4)],
-  ['ripple-adder-4bit-floors', buildRippleAdder(4), { tiles: false }],
+  ['ripple-adder-4bit-tiles', buildRippleAdder(4), { tiles: true }],
   ['adder-3-floors', buildAdder(), { floors: 3 }],
 ];
 for (const [name, p, extra] of list) {
