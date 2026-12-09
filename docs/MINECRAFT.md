@@ -31,10 +31,10 @@ Coloured concrete shows what a block is. Switch it off with the `colors: false` 
 - Sizes now: 4-bit ripple adder 45x19x33, full adder 33x13x21; layout of an iterative SHA-256 machine (16 thousand cells) takes about 26 s (see `MC-LAYOUT-SOLUTION.md`).
 
 ## How it works
-`lower.ts` reduces everything to NOR gates with 1–3 inputs (De Morgan, XOR = NOR(NOR(a,b), AND(a,b))); repeated parts become modules with macro instances. `layout.ts` puts gates and tiles in columns by logic depth, routes every net with A* over a grid of nodes on N levels (ramps between levels, repeaters on long runs) and stamps tiles. Every NOR is a block with up to three input wires and a redstone torch as output. `structure.ts`/`nbt.ts`/`zip.ts` write the structure file and the datapack without dependencies. After placing, the function re-places each torch so that the whole circuit settles (blocks placed from a structure are not re-evaluated otherwise).
+`lower.ts` reduces everything to NOR gates with 1–3 inputs (De Morgan, XOR = NOR(NOR(a,b), AND(a,b))); `optimize.ts` shrinks the netlist; `layout.ts` places the cells on a 3D grid of slots (annealing) and routes every net with PathFinder over a grid of nodes on several levels (ramps between levels, repeaters by DP), then builds the blocks: every NOR is a block with up to three input wires and a redstone torch, wires are dust and repeaters. `route-check.ts` verifies the routing independently, `structure.ts`/`nbt.ts`/`zip.ts` write the structure and the datapack. The design notes and measurements are in `docs/MC-LAYOUT-SOLUTION.md`.
 
 ## Examples
-`examples/minecraft/` holds `.lcraft` schematics; the datapack zips are not stored in git, `npm run examples:mc` builds them: `gates-showcase` (every gate in its colour), `sr-latch` (memory), `ripple-adder-4bit` (99x25x107), `ripple-adder-4bit-tiles` (the same with tiles, 535x9x101), `adder-3-floors` (full adder on 3 floors), `full-adder`, `nested-adder`. Every zip is built with one command; big circuits load their chunks automatically (tested from a cold start on the 535x101 adder). Regenerate with `npm run examples` and `npm run examples:mc`.
+`examples/minecraft/` holds `.lcraft` schematics; the datapack zips are not stored in git, `npm run examples:mc` builds them: `gates-showcase` (every gate in its colour), `sr-latch` (memory), `ripple-adder-4bit` (45x19x33), `ripple-adder-4bit-tiles` (the same with tiles, 535x9x101), `adder-3-floors` (full adder on 3 floors), `full-adder`, `nested-adder`. Every zip is built with one command; big circuits load their chunks automatically (tested from a cold start on the 535x101 adder). Regenerate with `npm run examples` and `npm run examples:mc`.
 
 ## Verified
 - `tests/unit/mc-lower.test.ts`, `mc-export.test.ts`: the lowered netlist equals the simulator; tiles and colours.
@@ -43,4 +43,4 @@ Coloured concrete shows what a block is. Switch it off with the `colors: false` 
 ## Limits
 - Combinational circuits and NOR latches; no tri-state, open-collector, RAM/ROM, clocks, or library chips (error is shown).
 - Delay is in redstone ticks (0.1 s), not nanoseconds; circuits with feedback loops may burn out torches when oscillating.
-- Size grows quickly: a full adder is about 75x9x59 blocks. Keep chunks loaded (`/forceload add`, max 256 chunks) for big circuits.
+- Size: a full adder is about 33x13x21 blocks, a 4-bit adder 45x19x33. Big circuits load their chunks automatically (`/forceload` in strips of at most 256 chunks).

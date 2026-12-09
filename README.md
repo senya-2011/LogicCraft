@@ -21,7 +21,7 @@ It is a modern replacement for the classic **LogicWorks 4**: the same familiar i
 
 - The original LogicWorks only runs on old versions of Windows. LogicCraft runs anywhere, including without installation (the web version).
 - **Circuit text editor:** write a circuit as text, simulate it next to the editor, draw it as a schematic (and back), see `docs/CIRCUIT-TEXT.md`; Russian: текстовый редактор схем с живой симуляцией.
-- **Export to Minecraft:** a circuit of gates becomes real redstone (datapack for Java 1.21; multi-level wires, colour-coded blocks, repeated parts as tiles; Russian: несколько уровней, цвета, плитки), see `docs/MINECRAFT.md`.
+- **Export to Minecraft:** a circuit of gates becomes real redstone (datapack for Java 1.21): PathFinder layout on a 3D grid, a control wall with switches, name signs and indicator lamps, output lamps below, colour legend in chat; a 4-bit adder is 45x19x33 blocks. Verified on a real server. See `docs/MINECRAFT.md`. Русский: экспорт схемы в настоящий редстоун (датапак для Java 1.21), стена управления с рычагами, табличками и лампами, компактная раскладка.
 - Circuits move in both directions: `.cct` can be opened and saved (the export is readable by the real LogicWorks 4), and the native `.lcraft` format additionally keeps colours, sizes and custom parts.
 - Open source: you can study how the simulator works and add your own parts and models.
 
