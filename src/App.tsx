@@ -1484,7 +1484,7 @@ export default function App() {
             void (async () => {
               if (kind === 'lcraft') {
                 const path = await saveTextAs(safeFileName(p.name, '.lcraft'), serializeProject(p, userLibs));
-                if (path) notify('Saved ' + path.split(/[\\/]/).pop());
+                if (path) notify(t('Saved') + ' ' + path.split(/[\\/]/).pop());
               } else if (kind === 'cct') await exportCctFile(p);
               else await withBusy(() => exportMinecraftFile(p)).then((show) => show?.());
             })();
