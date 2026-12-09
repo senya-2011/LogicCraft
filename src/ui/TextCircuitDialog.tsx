@@ -86,6 +86,7 @@ export function TextCircuitDialog({
     <ClassicDialog
       title={t('Circuit code')}
       width={920}
+      resizable={{ height: 600, minWidth: 640, minHeight: 440 }}
       onClose={onClose}
       buttons={
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%' }}>
@@ -109,10 +110,10 @@ export function TextCircuitDialog({
         </div>
       }
     >
-      <div style={{ display: 'flex', gap: 12 }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <CodeEditor value={text} onChange={(v) => { setText(v); onText(v); }} errorLines={compiled.errors.map((e) => e.line)} height={360} />
-          <div style={{ marginTop: 6, minHeight: 54, fontSize: 12, color: '#a00' }}>
+      <div style={{ display: 'flex', gap: 12, flex: 1, minHeight: 0 }}>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+          <CodeEditor value={text} onChange={(v) => { setText(v); onText(v); }} errorLines={compiled.errors.map((e) => e.line)} />
+          <div style={{ marginTop: 6, height: 62, overflow: 'auto', flexShrink: 0, fontSize: 12, color: '#a00' }}>
             {compiled.errors.slice(0, 4).map((e, k) => (
               <div key={k}>{t('Line')} {e.line}: {trText(e.message)}</div>
             ))}
@@ -120,7 +121,7 @@ export function TextCircuitDialog({
             {msg && <div style={{ color: '#664' }}>{msg}</div>}
           </div>
         </div>
-        <div style={{ width: 290, fontSize: 13, maxHeight: 420, overflowY: 'auto' }}>
+        <div style={{ width: 290, fontSize: 13, overflowY: 'auto', flexShrink: 0 }}>
           <div style={{ marginBottom: 6 }}>
             <button className="win-btn" style={{ fontWeight: tab === 'sim' ? 700 : 400 }} onClick={() => setTab('sim')}>{t('Simulation')}</button>{' '}
             <button className="win-btn" style={{ fontWeight: tab === 'ref' ? 700 : 400 }} onClick={() => setTab('ref')}>{t('Reference')}</button>

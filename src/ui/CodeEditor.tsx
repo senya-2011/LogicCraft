@@ -5,6 +5,7 @@ const FUNCS = ['and', 'or', 'xor', 'nand', 'nor', 'xnor', 'not', 'buf'];
 const FONT = '13px ui-monospace, Menlo, Consolas, monospace';
 const LH = 18;
 const PAD = 6;
+const GW = 42;
 
 type Kind = 'kw' | 'fn' | 'num' | 'op' | 'com' | 'id';
 const COLOR: Record<Kind, string> = { kw: '#0b4ea2', fn: '#7a2fa3', num: '#b35a00', op: '#c0262d', com: '#6b8e5a', id: '#111' };
@@ -36,7 +37,7 @@ function tokens(line: string): { s: string; k: Kind }[] {
 }
 
 /** a text area with syntax colours and name/command completion */
-export function CodeEditor({ value, onChange, errorLines, height }: { value: string; onChange: (v: string) => void; errorLines: number[]; height: number }) {
+export function CodeEditor({ value, onChange, errorLines }: { value: string; onChange: (v: string) => void; errorLines: number[] }) {
   const ta = useRef<HTMLTextAreaElement>(null);
   const [scroll, setScroll] = useState({ top: 0, left: 0 });
   const [caret, setCaret] = useState(0);
@@ -88,12 +89,17 @@ export function CodeEditor({ value, onChange, errorLines, height }: { value: str
   const lines = value.split('\n');
   const errs = new Set(errorLines);
   const pre = before.split('\n');
-  const popLeft = PAD + (pre[pre.length - 1].length - word.length) * cw - scroll.left;
+  const popLeft = GW + PAD + (pre[pre.length - 1].length - word.length) * cw - scroll.left;
   const popTop = PAD + pre.length * LH - scroll.top;
 
   return (
-    <div style={{ position: 'relative', height, border: '2px inset #999', background: '#fff', overflow: 'hidden' }}>
-      <div aria-hidden style={{ position: 'absolute', left: 0, top: 0, transform: `translate(${-scroll.left}px, ${-scroll.top}px)`, padding: PAD, font: FONT, lineHeight: `${LH}px`, whiteSpace: 'pre', pointerEvents: 'none' }}>
+    <div style={{ position: 'relative', flex: 1, minHeight: 80, border: '2px inset #999', background: '#fff', overflow: 'hidden' }}>
+      <div aria-hidden style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: GW, background: '#e4e4e4', borderRight: '1px solid #999', overflow: 'hidden', pointerEvents: 'none' }}>
+        <div style={{ transform: `translateY(${-scroll.top}px)`, padding: `${PAD}px 6px`, font: FONT, lineHeight: `${LH}px`, textAlign: 'right', color: '#777' }}>
+          {lines.map((_, i) => <div key={i} style={{ height: LH, color: errs.has(i + 1) ? '#c00' : undefined, fontWeight: errs.has(i + 1) ? 700 : undefined }}>{i + 1}</div>)}
+        </div>
+      </div>
+      <div aria-hidden style={{ position: 'absolute', left: GW, top: 0, transform: `translate(${-scroll.left}px, ${-scroll.top}px)`, padding: PAD, font: FONT, lineHeight: `${LH}px`, whiteSpace: 'pre', pointerEvents: 'none' }}>
         {lines.map((l, i) => (
           <div key={i} style={{ height: LH, background: errs.has(i + 1) ? '#fdd' : undefined, minWidth: 600 }}>
             {tokens(l).map((p, j) => <span key={j} style={{ color: COLOR[p.k] }}>{p.s}</span>)}
@@ -125,7 +131,7 @@ export function CodeEditor({ value, onChange, errorLines, height }: { value: str
           }
         }}
         style={{
-          position: 'absolute', inset: 0, width: '100%', height: '100%', margin: 0, padding: PAD, border: 0, outline: 'none', resize: 'none', boxSizing: 'border-box',
+          position: 'absolute', left: GW, top: 0, right: 0, bottom: 0, margin: 0, padding: PAD, border: 0, outline: 'none', resize: 'none', boxSizing: 'border-box',
           font: FONT, lineHeight: `${LH}px`, whiteSpace: 'pre', overflow: 'auto', background: 'transparent', color: 'transparent', caretColor: '#000', tabSize: 2,
         }}
       />

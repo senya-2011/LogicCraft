@@ -31,7 +31,7 @@ cout = (a & b) | (cin & (a ^ b))
 Signals may be used before they are defined, so latches are written naturally: `q = nor(r, qn)` and `qn = nor(s, q)`. Errors are shown with the line number.
 
 ## Editor
-The editor colours commands, functions, numbers, operators and comments, marks the lines with errors, and completes as you type: commands at the start of a line, functions (`xor(`) and the signal names already used in the text. Arrow keys choose, **Tab** or **Enter** accepts, **Esc** closes. A `.lctext` file can be opened with **File → Open** (the editor opens straight away) or with *Open text...* in the editor.
+The editor colours commands, functions, numbers, operators and comments, marks the lines with errors, and completes as you type: commands at the start of a line, functions (`xor(`) and the signal names already used in the text. The editor has line numbers (lines with errors are red) and the window can be resized by its bottom-right corner. Arrow keys choose, **Tab** or **Enter** accepts, **Esc** closes. A `.lctext` file can be opened with **File → Open** (the editor opens straight away) or with *Open text...* in the editor.
 
 ## Buttons
 - **Simulation** (right): click an input to switch it; lamps show the outputs. It uses the same reduction to NOR cells as the Minecraft export.
