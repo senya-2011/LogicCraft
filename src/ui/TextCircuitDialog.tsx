@@ -40,6 +40,8 @@ const REF: [string, string][] = [
   ['# comment   // comment', 'Comment to the end of the line. A statement may continue on the next line while ( is open.'],
 ];
 
+let panelMemo = 290;
+
 export function TextCircuitDialog({
   initial,
   initialTab,
@@ -66,6 +68,8 @@ export function TextCircuitDialog({
   const example = getLang() === 'ru' ? HELP_RU : HELP;
   const [text, setText] = useState(initial || example);
   const [msg, setMsg] = useState('');
+  const [panelW, setPanelW] = useState(panelMemo);
+  const row = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<'sim' | 'ref'>(initialTab ?? 'sim');
   const [toggled, setToggled] = useState<Record<string, 0 | 1>>({});
   const [result, setResult] = useState<RunResult | null>(null);
@@ -140,13 +144,13 @@ export function TextCircuitDialog({
       onClose={onClose}
       buttons={
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%' }}>
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
             <span style={{ width: 90 }}>{t('Schematic')}:</span>
             <button className="win-btn" onClick={() => { const r = fromSheet(); edit(r.text); setToggled({}); setMsg(r.warnings.map(trText).join(' ')); }}>{t('From this sheet')}</button>
             <button className="win-btn" onClick={() => withProject((p) => onDrawHere(p, text))}>{t('Draw on this sheet')}</button>
             <button className="win-btn default" onClick={() => withProject((p) => onDrawNew(p, text))}>{t('Draw in a new tab')}</button>
           </div>
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
             <span style={{ width: 90 }}>{t('Export')}:</span>
             <button className="win-btn" onClick={() => void onOpen().then((v) => { if (v != null) { edit(v); setToggled({}); setMsg(''); } })}>{t('Open text...')}</button>
             <button className="win-btn" onClick={() => onSave(text)}>{t('Save text...')}</button>
@@ -160,7 +164,7 @@ export function TextCircuitDialog({
         </div>
       }
     >
-      <div style={{ display: 'flex', gap: 12, flex: 1, minHeight: 0 }}>
+      <div ref={row} style={{ display: 'flex', flex: 1, minHeight: 0 }}>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
           <CodeEditor value={text} onChange={edit} errorLines={shown ? shown.errors.map((e) => e.line) : []} onRun={start} />
           <div style={{ marginTop: 6, height: 62, overflow: 'auto', flexShrink: 0, fontSize: 12, color: '#a00' }}>
@@ -172,7 +176,22 @@ export function TextCircuitDialog({
             {msg && <div style={{ color: '#664' }}>{msg}</div>}
           </div>
         </div>
-        <div style={{ width: 290, fontSize: 13, overflowY: 'auto', flexShrink: 0 }}>
+        <div
+          title="↔"
+          style={{ width: 10, flexShrink: 0, cursor: 'col-resize', display: 'flex', justifyContent: 'center' }}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            const x0 = e.clientX, w0 = panelW;
+            const total = row.current?.clientWidth ?? 900;
+            const move = (m: PointerEvent) => { const w = Math.max(150, Math.min(total - 220, w0 - (m.clientX - x0))); panelMemo = w; setPanelW(w); };
+            const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+            window.addEventListener('pointermove', move);
+            window.addEventListener('pointerup', up);
+          }}
+        >
+          <div style={{ width: 2, background: '#999', borderRight: '1px solid #fff' }} />
+        </div>
+        <div style={{ width: panelW, fontSize: 13, overflowY: 'auto', flexShrink: 0 }}>
           <div style={{ marginBottom: 6, display: 'flex', gap: 4, alignItems: 'center' }}>
             {running ? (
               <button className="win-btn" title={t('Stop')} style={{ minWidth: 30, color: '#c00', fontWeight: 700 }} onClick={stop}>■</button>
