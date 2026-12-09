@@ -125,8 +125,8 @@ export function exportMinecraft(sheet: Sheet, defs: Map<string, PartDef>, opts: 
     name,
     size: [lay.grid.sx, lay.grid.sy, lay.grid.sz],
     note: 'Positions are relative to the structure corner (the block the structure is placed from). The floor is y=0, wires y=1..3.',
-    inputs: lay.inputs.map((i) => ({ id: i.id, name: i.name, kind: i.kind, initial: i.initial, pos: [i.x, i.y, i.z] })),
-    outputs: lay.outputs.map((o) => ({ id: o.id, name: o.name, pos: [o.x, o.y, o.z] })),
+    inputs: lay.inputs.map((i) => ({ id: i.id, name: i.name, kind: i.kind, initial: i.initial, pos: [i.x, i.y, i.z], mount: `face=${i.face ?? 'floor'},facing=${i.facing ?? 'east'}`, lamp: i.lamp, sign: i.sign })),
+    outputs: lay.outputs.map((o) => ({ id: o.id, name: o.name, pos: [o.x, o.y, o.z], sign: o.sign })),
     stats: lay.stats,
   };
   const mapJson = JSON.stringify(map, null, 2);

@@ -97,6 +97,6 @@ describe('floors', () => {
     // switches and lamps stand in one column (the west wall), whatever the floor
     expect(new Set(tall.layout.inputs.map((i) => i.x)).size).toBe(1);
     expect(new Set(tall.layout.outputs.map((o) => o.x)).size).toBe(1);
-    expect(tall.layout.outputs[0].x).toBe(tall.layout.inputs[0].x);
+    expect(tall.layout.outputs[0].x).toBe(tall.layout.inputs[0].lamp![0]); // the lever stands on the west face of its lamp block, which is in the same wall as the output lamps
   });
 });

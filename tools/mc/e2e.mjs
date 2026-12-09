@@ -38,11 +38,15 @@ try {
     const res = await R.cmd(`execute positioned ${ox} ${floor + 1} ${oz} run function ${info.namespace}:place_${info.name}`);
     await R.cmd('tick sprint 60'); await sleep(800);
     const pos = (p) => `${ox + p[0]} ${floor + p[1]} ${oz + p[2]}`;
-    const setLever = (i, on) => R.cmd(`setblock ${pos(i.pos)} minecraft:lever[face=floor,facing=east,powered=${on}]`);
+    const setLever = async (i, on) => {
+      await R.cmd(`setblock ${pos(i.pos)} minecraft:lever[${i.mount},powered=${on}]`);
+      // a click on a lever updates the neighbours of the block it is attached to; setblock does not: do it by hand
+      if (i.mount.includes('face=wall')) { const w = [i.pos[0] + 1, i.pos[1], i.pos[2]]; await R.cmd(`setblock ${pos(w)} minecraft:stone`); await R.cmd(`setblock ${pos(w)} minecraft:dirt`); }
+    };
     const lamp = async (o) => (await R.cmd(`execute if block ${pos(o.pos)} minecraft:redstone_lamp[lit=true]`)).includes('passed');
     const steps = info.map.stats.criticalPathTicks * 6 + 100;
     for (const i of info.map.inputs.slice(0, 2)) {
-      const r = await R.cmd(`data get block ${pos([i.pos[0] - 1, i.pos[1], i.pos[2]])} front_text.messages[0]`);
+      const r = await R.cmd(`data get block ${pos(i.sign)} front_text.messages[0]`);
       if (!r.includes(i.name)) { fails++; console.log(`  FAIL ${n}: sign of ${i.name}: ${r.trim()}`); }
     }
     // the initial state (all inputs as exported) must already be consistent
@@ -55,7 +59,7 @@ try {
       // the lamp under every lever shows its state
       for (const i of info.map.inputs) {
         if (i.kind !== 'lever') continue;
-        const lit = (await R.cmd(`execute if block ${pos([i.pos[0], i.pos[1] - 1, i.pos[2]])} minecraft:redstone_lamp[lit=true]`)).includes('passed');
+        const lit = (await R.cmd(`execute if block ${pos(i.lamp)} minecraft:redstone_lamp[lit=true]`)).includes('passed');
         if (lit !== !!v.in[i.id]) { got.__lamp = i.id; }
       }
       const want = v.out;
@@ -70,6 +74,20 @@ try {
         for (const d of info.dust) {
           const off = (await R.cmd(`execute if block ${pos([d.x, d.y, d.z])} minecraft:redstone_wire[power=0]`)).includes('passed');
           if (off === !!v.nets[d.net]) bad.push(`net${d.net}@${d.x},${d.y},${d.z}${off ? ' (off, want on)' : ' (on, want off)'}`);
+        }
+        if (process.env.PEEK) {
+          const i = info.map.inputs[0];
+          for (const [dx, dy, dz, b] of [[0, 0, 0, 'minecraft:lever'], [1, 0, 0, '#minecraft:wool'], [1, -1, 0, 'minecraft:redstone_lamp'], [2, 0, 0, 'minecraft:redstone_wire'], [1, 1, 0, 'minecraft:air']]) {
+            const r = await R.cmd(`execute if block ${pos([i.pos[0] + dx, i.pos[1] + dy, i.pos[2] + dz])} ${b}`);
+            console.log('   peek', dx, dy, dz, b, r.includes('passed') ? 'YES' : 'no');
+          }
+          const lv = await R.cmd(`execute if block ${pos(i.pos)} minecraft:lever[powered=true]`);
+          console.log('   lever powered:', lv.includes('passed'));
+          for (let pw = 0; pw < 16; pw++) if ((await R.cmd(`execute if block ${pos([i.pos[0] + 2, i.pos[1], i.pos[2]])} minecraft:redstone_wire[power=${pw}]`)).includes('passed')) console.log('   dust power', pw);
+          for (const [dx, dy, dz, b] of [[1, -1, 0, 'minecraft:redstone_lamp[lit=true]'], [2, 0, 0, 'minecraft:redstone_wire[power=15]'], [2, 0, 0, 'minecraft:redstone_wire[power=14]'], [1, 0, 0, 'minecraft:green_concrete'], [1, 0, 0, 'minecraft:redstone_lamp'], [0, 1, 0, 'minecraft:oak_wall_sign']]) {
+            const r = await R.cmd(`execute if block ${pos([i.pos[0] + dx, i.pos[1] + dy, i.pos[2] + dz])} ${b}`);
+            console.log('   peek2', dx, dy, dz, b, r.includes('passed') ? 'YES' : 'no');
+          }
         }
         console.log('   dust differing:', bad.slice(0, 60).join(' ') || 'none');
         console.log('   torches differing from the model:', wrong.join(' ') || 'none');

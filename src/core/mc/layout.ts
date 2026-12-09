@@ -28,9 +28,17 @@ export interface PlacedPort {
   id: string;
   name: string;
   partId: string;
+  /** block of the device: the lever / button, or the lamp of an output */
   x: number;
   y: number;
   z: number;
+  /** how a lever or button is mounted (on the wall panel: west face; on the floor in tile mode) */
+  face?: 'wall' | 'floor';
+  facing?: 'west' | 'east';
+  /** the lamp that shows the state of a switch */
+  lamp?: [number, number, number];
+  /** the sign with the name */
+  sign?: [number, number, number];
 }
 
 export interface LayoutResult {
@@ -452,7 +460,16 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
   if (!isModule) {
     F = Math.max(1, Math.min(12, prm.fx * prm.fy));
   }
-  const NL = isModule ? prm.NL : Math.max(prm.NL, F > 1 ? F * K : 0);
+  // control panel: a vertical wall west of the circuit, switches in rows on top, lamps below (4 blocks between rows)
+  const panel = lampsFirst;
+  const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
+  const nPanel = nl.inputs.length + nl.outputs.length;
+  const perRow = Math.max(12, Math.ceil(Math.sqrt(nPanel) * 2.5));
+  const outRows = Math.ceil(nl.outputs.length / perRow);
+  const inRows = Math.ceil(nl.inputs.length / perRow);
+  const panelTop = panel ? 2 * Math.max(0, outRows + inRows - 1) + 3 : 0;
+  const NL = isModule ? prm.NL : Math.max(prm.NL, F > 1 ? F * K : 0, panelTop);
+  let startX = 0; // first node column of the gates
   const CH = Math.max(PX, 5); // free channels around tiles: wires of other nets run there
   const yOf = new Map<number, number>(); // net -> node row of its driver
   const colX: number[] = [0];
@@ -476,7 +493,30 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
     const keyed = items.map((it) => ({ it, b: bary(it) }));
     keyed.sort((x, y) => x.b - y.b || keyFor(x.it) - keyFor(y.it) || x.it.idx - y.it.idx);
     cols[c] = keyed.map((k) => k.it);
-    if (cols_mode && c > 0 && groupOf(c) !== groupOf(c - 1)) colX[c] = 0; // the next group of columns starts a new floor above the first one
+    if (panel && c === 0) {
+      const ins = cols[0].filter((it) => it.kind === 'in').sort((a, b) => natural(nl.inputs[a.idx].name, nl.inputs[b.idx].name));
+      const outs = cols[0].filter((it) => it.kind === 'out').sort((a, b) => natural(nl.outputs[a.idx].name, nl.outputs[b.idx].name));
+      let endRow = 0;
+      const put = (list: Item[], firstRow: number) =>
+        list.forEach((it, k) => {
+          const row = firstRow + Math.floor(k / perRow);
+          it.ni = 1;
+          it.nj = 1 + (k % perRow) * PY;
+          it.lv = 2 * row;
+          endRow = Math.max(endRow, it.nj + PY);
+          if (it.kind === 'in') yOf.set(nl.inputs[it.idx].net, it.nj);
+        });
+      put(outs, 0);
+      put(ins, outRows);
+      cols[0] = [...outs, ...ins];
+      maxCursor = Math.max(maxCursor, endRow);
+      const w0 = PX + 3; // the wall stands a little apart from the circuit
+      maxRight = Math.max(maxRight, w0);
+      colX.push(w0);
+      startX = w0;
+      continue;
+    }
+    if (cols_mode && c > 0 && groupOf(c) !== groupOf(c - 1)) colX[c] = startX; // the next group of columns starts a new floor above the first one
     let colW = PX + (FY > 1 && foldable(c) ? prm.xgap : 0);
     for (const it of cols[c]) if (it.kind === 'macro') colW = Math.max(colW, childGeo[it.idx].W + CH);
     // the first column (switches and lamps) stays on the ground floor unless it is much taller than the others
@@ -554,6 +594,12 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
         });
         continue;
       }
+      if (panel && (it.kind === 'in' || it.kind === 'out')) {
+        blockEdge(ni, nj, 0, it.lv, it.lv);
+        if (it.kind === 'in') nets[nl.inputs[it.idx].net].source = { i: ni + 1, j: nj, lv: it.lv, kind: 'in' };
+        else nets[nl.outputs[it.idx].net].sinks.push({ i: ni + 1, j: nj, lv: it.lv });
+        continue;
+      }
       blockNode(ni, nj, it.lv);
       if (it.kind === 'gate') {
         const g = nl.gates[it.idx];
@@ -575,6 +621,10 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
         nets[nl.outputs[it.idx].net].sinks.push({ i: ni - 1, j: nj, lv: it.lv });
       }
     }
+  }
+  if (panel) {
+    // the wall: no wire may cross the two node columns of the panel
+    for (let i = 0; i < 2; i++) for (let j = 0; j < H; j++) for (let L = 0; L < NL; L++) R.nodeUse[L][R.node(i, j)] = BLOCK;
   }
   // terminal nodes belong to their net (or stay blocked when the net is not routed)
   const routed = (n: Net) => !!n.source && n.sinks.length > 0;
@@ -664,6 +714,35 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
             putDust(cx, y, cz, s.net);
           }
         }
+      } else if (panel && it.kind === 'in') {
+        const inp = nl.inputs[it.idx];
+        const back = colors ? conc(INPUT_COLOR) : STONE;
+        // wall panel: the lever is on the west face of a solid block (it powers the block and the dust beside it), the indicator lamp is right below, the sign on the block above
+        grid.set(x, y, z, inp.kind === 'block' ? 'minecraft:redstone_block' : back);
+        if (inp.kind !== 'block') grid.set(x, y - 1, z, blockString('minecraft:redstone_lamp', { lit: false }));
+        grid.set(x, y + 1, z, back);
+        const dev = inp.kind === 'lever' ? blockString('minecraft:lever', { face: 'wall', facing: 'west', powered: false }) : inp.kind === 'button' ? blockString('minecraft:stone_button', { face: 'wall', facing: 'west', powered: false }) : '';
+        if (dev) grid.set(x - 1, y, z, dev);
+        grid.set(x - 1, y + 1, z, blockString('minecraft:oak_wall_sign', { facing: 'west', waterlogged: false }));
+        geo.signs.push({ x: x - 1, y: y + 1, z, text: inp.name });
+        geo.inputs.push({ id: inp.id, name: inp.name, partId: inp.partId, kind: inp.kind, initial: inp.initial, x: x - 1, y, z, face: 'wall', facing: 'west', lamp: inp.kind === 'block' ? undefined : [x, y - 1, z], sign: [x - 1, y + 1, z] });
+        if (nets[inp.net].sinks.length) {
+          under(x + 1, z);
+          putDust(x + 1, y, z, inp.net);
+          geo.sources.push({ x: x + 1, y, z, net: inp.net });
+        }
+      } else if (panel && it.kind === 'out') {
+        const o = nl.outputs[it.idx];
+        const back = colors ? conc(OUTPUT_COLOR) : STONE;
+        grid.set(x, y, z, blockString('minecraft:redstone_lamp', { lit: false }));
+        grid.set(x, y + 1, z, back);
+        grid.set(x - 1, y + 1, z, blockString('minecraft:oak_wall_sign', { facing: 'west', waterlogged: false }));
+        geo.signs.push({ x: x - 1, y: y + 1, z, text: o.name });
+        geo.outputs.push({ id: o.id, name: o.name, partId: o.partId, x, y, z, sign: [x - 1, y + 1, z] });
+        if (nets[o.net].source) {
+          under(x + 1, z);
+          putDust(x + 1, y, z, o.net);
+        }
       } else if (it.kind === 'in') {
         const inp = nl.inputs[it.idx];
         geo.inPorts[it.idx].j = it.nj;
@@ -678,7 +757,7 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
           under(x - 1, z);
           grid.set(x - 1, y, z, blockString('minecraft:oak_sign', { rotation: 4, waterlogged: false }));
           geo.signs.push({ x: x - 1, y, z, text: inp.name });
-          geo.inputs.push({ id: inp.id, name: inp.name, partId: inp.partId, kind: inp.kind, initial: inp.initial, x, y, z });
+          geo.inputs.push({ id: inp.id, name: inp.name, partId: inp.partId, kind: inp.kind, initial: inp.initial, x, y, z, face: 'floor', facing: 'east', lamp: [x, y - 1, z], sign: [x - 1, y, z] });
         }
         if (nets[inp.net].sinks.length) {
           under(x + 1, z);
@@ -866,8 +945,8 @@ function assemble(nl: McNetlist, top: Geo, prm: Params): LayoutResult | { error:
   }
   for (const i of top.inputs) {
     const inp = nl.inputs.find((x) => x.id === i.id)!;
-    if (inp.kind === 'lever') grid.set(i.x, i.y, i.z, blockString('minecraft:lever', { face: 'floor', facing: 'east', powered: on(inp.net) }));
-    if (inp.kind !== 'block') grid.set(i.x, i.y - 1, i.z, blockString('minecraft:redstone_lamp', { lit: inp.kind === 'lever' && on(inp.net) }));
+    if (inp.kind === 'lever') grid.set(i.x, i.y, i.z, blockString('minecraft:lever', { face: i.face ?? 'floor', facing: i.facing ?? 'east', powered: on(inp.net) }));
+    if (inp.kind !== 'block' && i.lamp) grid.set(i.lamp[0], i.lamp[1], i.lamp[2], blockString('minecraft:redstone_lamp', { lit: inp.kind === 'lever' && on(inp.net) }));
   }
   place(top, 0, 0, val, 0, true);
 
