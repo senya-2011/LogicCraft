@@ -50,7 +50,7 @@ fn check_path(path: &str, allowed: &[&str]) -> Result<(), String> {
 }
 
 const READ_EXT: &[&str] = &["cct", "lcraft", "lclib", "lwlab", "json", "clf"];
-const WRITE_EXT: &[&str] = &["lcraft", "lclib", "lwlab", "json", "cct", "svg", "png"];
+const WRITE_EXT: &[&str] = &["lcraft", "lclib", "lwlab", "json", "cct", "svg", "png", "zip"];
 
 #[tauri::command]
 fn read_text_file(path: String) -> Result<String, String> {
@@ -146,6 +146,8 @@ mod tests {
         assert!(check_path("notes.txt", READ_EXT).is_err());
         assert!(check_path("no-extension", READ_EXT).is_err());
         assert!(check_path("image.png", WRITE_EXT).is_ok());
+        assert!(check_path("circuit.zip", WRITE_EXT).is_ok());
+        assert!(check_path("circuit.zip", READ_EXT).is_err());
         assert!(check_path("image.png", READ_EXT).is_err());
     }
 

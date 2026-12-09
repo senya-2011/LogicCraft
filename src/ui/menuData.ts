@@ -60,6 +60,7 @@ function buildMenusRaw(recent: RecentItem[], docs: DocItem[]): MenuDef[] {
         sep,
         item('file.importCct', '&Import LogicWorks .cct...'),
         item('file.exportCct', 'Export LogicWorks .cct...'),
+        item('file.exportMinecraft', 'Export to Minecraft (redstone)...'),
         item('file.exportSvg', 'Export SVG...'),
         item('file.exportPng', 'Export PNG...'),
         item('file.embedLibs', 'Include Libraries in Saved Files'),
