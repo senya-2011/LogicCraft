@@ -50,7 +50,7 @@ function tokenize(src: string, line: number, errors: TextError[]): Tok[] {
     if (/\s/.test(c)) i++;
     else if (/[A-Za-z_]/.test(c)) {
       let j = i + 1;
-      while (j < src.length && /[A-Za-z0-9_.\[\]]/.test(src[j])) j++;
+      while (j < src.length && /[A-Za-z0-9_.[\]]/.test(src[j])) j++;
       out.push({ t: 'id', s: src.slice(i, j) });
       i = j;
     } else if (/[0-9]/.test(c)) {
@@ -189,7 +189,7 @@ function parseText(text: string, errors: TextError[]): Parsed {
       const kind = decl[1].toLowerCase();
       const rest = decl[2];
       // "out name = expr" declares the probe and the signal at once
-      const assign = kind.startsWith('out') ? /^([A-Za-z_][A-Za-z0-9_.\[\]]*)\s*=(.*)$/.exec(rest) : null;
+      const assign = kind.startsWith('out') ? /^([A-Za-z_][A-Za-z0-9_.[\]]*)\s*=(.*)$/.exec(rest) : null;
       if (assign) {
         res.outputs.push({ name: assign[1], line });
         const toks = tokenize(assign[2], line, errors);
@@ -203,7 +203,7 @@ function parseText(text: string, errors: TextError[]): Parsed {
       for (const part of rest.split(',')) {
         const p = part.trim();
         if (!p) continue;
-        const d = /^([A-Za-z_][A-Za-z0-9_.\[\]]*)\s*(?:=\s*([01]))?$/.exec(p);
+        const d = /^([A-Za-z_][A-Za-z0-9_.[\]]*)\s*(?:=\s*([01]))?$/.exec(p);
         if (!d) {
           errors.push({ line, message: `cannot read "${p}" in the ${kind} line` });
           continue;
@@ -216,7 +216,7 @@ function parseText(text: string, errors: TextError[]): Parsed {
       }
       continue;
     }
-    const a = /^([A-Za-z_][A-Za-z0-9_.\[\]]*)\s*=(.*)$/.exec(src);
+    const a = /^([A-Za-z_][A-Za-z0-9_.[\]]*)\s*=(.*)$/.exec(src);
     if (!a) {
       errors.push({ line, message: `cannot read the line "${src.slice(0, 40)}"` });
       continue;
@@ -302,7 +302,7 @@ class Graph {
     if (args.length === 1) return inv ? { node: this.add('gate', NOT_DEF, args, line) } : args[0];
     const finalAr = arities(op, inv);
     const baseAr = arities(op, false);
-    let cur = [...args];
+    const cur = [...args];
     // more arguments than one gate has inputs: fold the first ones into plain gates
     while (!finalAr.includes(cur.length) || (cur.length > Math.max(...finalAr))) {
       const a = [...baseAr].reverse().find((x) => x <= cur.length && x >= 2);

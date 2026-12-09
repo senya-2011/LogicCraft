@@ -1266,7 +1266,7 @@ function placeGrid(nl: McNetlist, gItems: Item[], iItems: Item[], oItems: Item[]
     return 0;
   };
   // start temperature: a few times the spread of the cost changes of random moves (the start is not random, so less than VPR's 20x)
-  let T = 0;
+  let T: number;
   {
     const ds: number[] = [];
     for (let k = 0; k < Math.min(1000, N * 2); k++) if (tryMove(0, true) === 0) ds.push(lastD);

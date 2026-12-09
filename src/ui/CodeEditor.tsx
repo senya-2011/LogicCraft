@@ -15,20 +15,20 @@ function tokens(line: string): { s: string; k: Kind }[] {
   const out: { s: string; k: Kind }[] = [];
   const ci = line.search(/#|\/\//);
   const code = ci < 0 ? line : line.slice(0, ci);
-  const re = /[A-Za-z_][\w.[\]]*|\d+|\s+|./g;
+  const re = /[\p{L}_][\p{L}\w.[\]]*|\d+|\s+|./gu;
   let first = true;
   for (const m of code.matchAll(re)) {
     const s = m[0];
     let k: Kind = 'id';
     if (/^\s+$/.test(s)) { out.push({ s, k: 'id' }); continue; }
-    if (/^[A-Za-z_]/.test(s)) {
+    if (/^[\p{L}_]/u.test(s)) {
       const l = s.toLowerCase();
       const next = code.slice((m.index ?? 0) + s.length).trimStart()[0];
       if (first && KEYWORDS.includes(l)) k = 'kw';
       else if (FUNCS.includes(l) && next === '(') k = 'fn';
       else if (l === 'out' || l === 'in') k = 'kw';
     } else if (/^\d+$/.test(s)) k = 'num';
-    else k = 'op';
+    else k = '~&^|=(),'.includes(s) ? 'op' : 'id';
     first = false;
     out.push({ s, k });
   }
@@ -37,7 +37,7 @@ function tokens(line: string): { s: string; k: Kind }[] {
 }
 
 /** a text area with syntax colours and name/command completion */
-export function CodeEditor({ value, onChange, errorLines }: { value: string; onChange: (v: string) => void; errorLines: number[] }) {
+export function CodeEditor({ value, onChange, errorLines, onRun }: { value: string; onChange: (v: string) => void; errorLines: number[]; onRun?: () => void }) {
   const ta = useRef<HTMLTextAreaElement>(null);
   const [scroll, setScroll] = useState({ top: 0, left: 0 });
   const [caret, setCaret] = useState(0);
@@ -87,16 +87,27 @@ export function CodeEditor({ value, onChange, errorLines }: { value: string; onC
   };
 
   const lines = value.split('\n');
+  const [boxH, setBoxH] = useState(400);
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setBoxH(el.clientHeight));
+    ro.observe(el);
+    setBoxH(el.clientHeight);
+    return () => ro.disconnect();
+  }, []);
+  const numCount = Math.max(lines.length, Math.ceil((boxH - 2 * PAD) / LH) + 1);
   const errs = new Set(errorLines);
   const pre = before.split('\n');
   const popLeft = GW + PAD + (pre[pre.length - 1].length - word.length) * cw - scroll.left;
   const popTop = PAD + pre.length * LH - scroll.top;
 
   return (
-    <div style={{ position: 'relative', flex: 1, minHeight: 80, border: '2px inset #999', background: '#fff', overflow: 'hidden' }}>
+    <div ref={box} onKeyDown={(e) => { if (onRun && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); onRun(); } }} style={{ position: 'relative', flex: 1, minHeight: 80, border: '2px inset #999', background: '#fff', overflow: 'hidden' }}>
       <div aria-hidden style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: GW, background: '#e4e4e4', borderRight: '1px solid #999', overflow: 'hidden', pointerEvents: 'none' }}>
         <div style={{ transform: `translateY(${-scroll.top}px)`, padding: `${PAD}px 6px`, font: FONT, lineHeight: `${LH}px`, textAlign: 'right', color: '#777' }}>
-          {lines.map((_, i) => <div key={i} style={{ height: LH, color: errs.has(i + 1) ? '#c00' : undefined, fontWeight: errs.has(i + 1) ? 700 : undefined }}>{i + 1}</div>)}
+          {Array.from({ length: numCount }, (_, i) => <div key={i} style={{ height: LH, color: i >= lines.length ? '#aaa' : errs.has(i + 1) ? '#c00' : undefined, fontWeight: errs.has(i + 1) ? 700 : undefined }}>{i + 1}</div>)}
         </div>
       </div>
       <div aria-hidden style={{ position: 'absolute', left: GW, top: 0, transform: `translate(${-scroll.left}px, ${-scroll.top}px)`, padding: PAD, font: FONT, lineHeight: `${LH}px`, whiteSpace: 'pre', pointerEvents: 'none' }}>
@@ -120,7 +131,7 @@ export function CodeEditor({ value, onChange, errorLines }: { value: string; onC
           if (open) {
             if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => (s + 1) % items.length); return; }
             if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => (s + items.length - 1) % items.length); return; }
-            if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); accept(items[Math.min(sel, items.length - 1)]); return; }
+            if ((e.key === 'Enter' && !e.ctrlKey && !e.metaKey) || e.key === 'Tab') { e.preventDefault(); accept(items[Math.min(sel, items.length - 1)]); return; }
             if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setClosed(true); return; }
           }
           if (e.key === 'Tab') {

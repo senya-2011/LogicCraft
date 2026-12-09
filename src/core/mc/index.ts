@@ -87,6 +87,7 @@ function entryFunctions(lay: LayoutResult, namespace: string, name: string, colo
 function signCommands(lay: LayoutResult): string {
   return lay.signs
     .map((sg) => {
+      // eslint-disable-next-line no-control-regex
       const text = sg.text.replace(/[\\"'\u0000-\u001f]/g, '').slice(0, 15) || '?';
       return `data merge block ~${sg.x || ''} ~${sg.y - 1 || ''} ~${sg.z || ''} {front_text:{messages:['"${text}"','""','""','""']}}`;
     })
