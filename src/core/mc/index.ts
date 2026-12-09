@@ -32,16 +32,31 @@ export interface McExportResult {
   warnings: string[];
 }
 
-/** big circuits need their chunks loaded (a /forceload command takes at most 256 chunks): the commands as a comment */
-function forceloadHint(lay: LayoutResult): string {
+/** /forceload commands (relative to the corner the circuit is placed from) that load the chunks of the circuit; one command takes at most 256 chunks */
+function forceloadCommands(lay: LayoutResult): string[] {
   const sx = lay.grid.sx;
   const sz = lay.grid.sz;
-  if (Math.ceil(sx / 16 + 1) * Math.ceil(sz / 16 + 1) <= 100) return '';
   const zChunks = Math.ceil(sz / 16) + 1;
   const strip = Math.max(16, Math.floor(240 / zChunks) * 16);
-  const lines: string[] = ['# big circuit: load its chunks first (run once, several commands because one takes at most 256 chunks):'];
-  for (let x = 0; x < sx; x += strip) lines.push(`#   /forceload add ~${x || ''} ~ ~${Math.min(x + strip, sx) - 1} ~${sz - 1}`);
-  return lines.join('\n') + '\n';
+  const cmds: string[] = [];
+  for (let x = 0; x < sx; x += strip) cmds.push(`forceload add ~${x || ''} ~ ~${Math.min(x + strip, sx) - 1} ~${sz - 1}`);
+  return cmds;
+}
+
+/** the chat message of place_<name>: what to run to load this circuit's chunks, copyable and clickable */
+function chatHint(lay: LayoutResult, namespace: string, name: string): string {
+  const cmds = forceloadCommands(lay);
+  const chunks = (Math.ceil(lay.grid.sx / 16) + 1) * (Math.ceil(lay.grid.sz / 16) + 1);
+  const t = (o: unknown) => `tellraw @s ${JSON.stringify(o)}`;
+  const lines = [
+    t([
+      { text: `[LogicCraft] ${name}: ${lay.grid.sx}x${lay.grid.sy}x${lay.grid.sz} blocks, about ${chunks} chunks. `, color: 'green' },
+      { text: '[load chunks]', color: 'aqua', underlined: true, click_event: { action: 'run_command', command: `/function ${namespace}:load_${name}` }, hover_event: { action: 'show_text', value: 'Runs the /forceload commands below (stand at the circuit corner)' } },
+      { text: ' Загрузить чанки: нажмите кнопку или скопируйте команды ниже, стоя в углу схемы.', color: 'gray' },
+    ]),
+  ];
+  for (const c of cmds) lines.push(t({ text: '  /' + c, color: 'yellow', click_event: { action: 'copy_to_clipboard', value: '/' + c }, hover_event: { action: 'show_text', value: 'Click to copy' } }));
+  return lines.join('\n');
 }
 
 /** commands that re-place every torch of the circuit (relative to the structure corner, which is ~ ~-1 ~) */
@@ -95,7 +110,11 @@ export function exportMinecraft(sheet: Sheet, defs: Map<string, PartDef>, opts: 
     { path: `data/${namespace}/structure/${name}.nbt`, data: nbt },
     {
       path: `data/${namespace}/function/place_${name}.mcfunction`,
-      data: enc.encode(`# LogicCraft: builds the circuit "${name}" with its corner under your feet (the floor replaces the block below you)\n${forceloadHint(lay)}place template ${namespace}:${name} ~ ~-1 ~\n# blocks placed from a structure are not re-evaluated: re-place every torch so that the whole circuit settles\n${refresh(lay)}\n`),
+      data: enc.encode(`# LogicCraft: builds the circuit "${name}" with its corner under your feet (the floor replaces the block below you)\n${chatHint(lay, namespace, name)}\nplace template ${namespace}:${name} ~ ~-1 ~\n# blocks placed from a structure are not re-evaluated: re-place every torch so that the whole circuit settles\n${refresh(lay)}\n`),
+    },
+    {
+      path: `data/${namespace}/function/load_${name}.mcfunction`,
+      data: enc.encode(`# LogicCraft: loads the chunks of "${name}" (run it where you will place the circuit, before place_${name}; the chunks stay loaded until /forceload remove all)\n${forceloadCommands(lay).join('\n')}\n`),
     },
     { path: `${name}.mcmap.json`, data: enc.encode(mapJson) },
   ];
