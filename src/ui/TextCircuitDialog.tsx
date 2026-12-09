@@ -85,16 +85,24 @@ export function TextCircuitDialog({
       width={920}
       onClose={onClose}
       buttons={
-        <>
-          <button className="win-btn" onClick={() => { const r = fromSheet(); setText(r.text); onText(r.text); setToggled({}); setMsg(r.warnings.map(trText).join(' ')); }}>{t('From this sheet')}</button>
-          <button className="win-btn" onClick={() => onSave(text)}>{t('Save text...')}</button>
-          <button className="win-btn" disabled={!ok} onClick={() => ok && onExport('lcraft', compiled.project!)}>{t('Export .lcraft')}</button>
-          <button className="win-btn" disabled={!ok} onClick={() => ok && onExport('cct', compiled.project!)}>{t('Export .cct')}</button>
-          <button className="win-btn" disabled={!ok} onClick={() => ok && onExport('minecraft', compiled.project!)}>{t('Export to Minecraft')}</button>
-          <button className="win-btn" disabled={!ok} onClick={() => ok && onDrawHere(compiled.project!, text)}>{t('Draw on this sheet')}</button>
-          <button className="win-btn default" disabled={!ok} onClick={() => ok && onDrawNew(compiled.project!, text)}>{t('Draw in a new tab')}</button>
-          <button className="win-btn" onClick={onClose}>{t('Close')}</button>
-        </>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%' }}>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <span style={{ width: 90 }}>{t('Schematic')}:</span>
+            <button className="win-btn" onClick={() => { const r = fromSheet(); setText(r.text); onText(r.text); setToggled({}); setMsg(r.warnings.map(trText).join(' ')); }}>{t('From this sheet')}</button>
+            <button className="win-btn" disabled={!ok} onClick={() => ok && onDrawHere(compiled.project!, text)}>{t('Draw on this sheet')}</button>
+            <button className="win-btn default" disabled={!ok} onClick={() => ok && onDrawNew(compiled.project!, text)}>{t('Draw in a new tab')}</button>
+          </div>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <span style={{ width: 90 }}>{t('Export')}:</span>
+            <button className="win-btn" onClick={() => onSave(text)}>{t('Save text...')}</button>
+            <button className="win-btn" disabled={!ok} onClick={() => ok && onExport('lcraft', compiled.project!)}>{t('Export .lcraft')}</button>
+            <button className="win-btn" disabled={!ok} onClick={() => ok && onExport('cct', compiled.project!)}>{t('Export .cct')}</button>
+            <button className="win-btn" disabled={!ok} onClick={() => ok && onExport('minecraft', compiled.project!)}>{t('Export to Minecraft')}</button>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <button className="win-btn" onClick={onClose}>{t('Close')}</button>
+          </div>
+        </div>
       }
     >
       <div style={{ display: 'flex', gap: 12 }}>

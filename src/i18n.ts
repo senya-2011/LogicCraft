@@ -3,6 +3,8 @@ import { useSyncExternalStore } from 'react';
 export type Lang = 'en' | 'ru';
 
 const RU: Record<string, string> = {
+  'Schematic': 'Схема',
+  'Export': 'Экспорт',
   '&IDE': '&IDE',
   '&Circuit Code Editor...': '&Редактор кода схем...',
   'Code &Reference...': '&Справка по коду...',
