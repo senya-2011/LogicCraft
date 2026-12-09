@@ -32,6 +32,7 @@
 | [Код схемы](docs/CIRCUIT-TEXT.ru.md) ([EN](docs/CIRCUIT-TEXT.md)) | текстовый язык и меню **Код**: схема текстом, симуляция, рисование, экспорт |
 | [Экспорт в Minecraft](docs/MINECRAFT.ru.md) ([EN](docs/MINECRAFT.md)) | датапак с редстоуном: как пользоваться, цвета, стена управления, ограничения, тесты |
 | [Раскладка редстоуна](docs/MC-LAYOUT.ru.md) ([EN](docs/MC-LAYOUT.md)) | размещение и трассировка PathFinder, замеры, оценки по SHA-256 |
+| [SHA-256 / Bitcoin](docs/SHA256.ru.md) ([EN](docs/SHA256.md)) | SHA-256 и доказательство работы Bitcoin текстом схемы, сверено с `node:crypto` |
 | [Формат `.cct`](docs/cct-format.md) | на что опирается экспорт в LogicWorks 4 (только английский) |
 | [Тестирование](docs/TESTING.md) · [Выпуск релизов](docs/RELEASING.md) · [Участие в проекте](CONTRIBUTING.md) | для разработчиков (английский) |
 | [Реестр задач](docs/TASKS.md) · [Оригинальный интерфейс](docs/ORIGINAL_UI.md) · [Ревью](docs/REVIEW.md) | что ещё не сделано, меню LogicWorks 4, ревью кода (английский) |

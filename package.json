@@ -19,6 +19,7 @@
     "check": "npm run typecheck && npm run check:parts",
     "bump": "node scripts/bump-version.mjs",
     "examples:mc": "esbuild tools/mc/make-zips.ts --bundle --platform=node --format=esm --outfile=build/mc-zips.mjs --log-level=error && node build/mc-zips.mjs",
+    "sha:text": "esbuild tools/text/gen.ts --bundle --platform=node --format=esm --outfile=build/sha-text-gen.mjs --log-level=error && node build/sha-text-gen.mjs",
     "examples": "esbuild tools/make-examples.ts --bundle --platform=node --format=esm --outfile=build/make-examples.mjs --log-level=error && node build/make-examples.mjs",
     "check:vectors": "esbuild tools/check-vectors.ts --bundle --platform=node --format=esm --outfile=build/check-vectors.mjs --log-level=error && node build/check-vectors.mjs",
     "check:clf": "esbuild tools/check-clf.ts --bundle --platform=node --format=esm --outfile=build/check-clf.mjs --log-level=error && node build/check-clf.mjs",

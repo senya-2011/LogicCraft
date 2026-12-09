@@ -63,7 +63,7 @@ export interface McNetlist {
   errors: string[];
 }
 
-class Builder {
+export class Builder {
   netCount = 0;
   role: McRole = 'nor';
   gates: McGate[] = [];

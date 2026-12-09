@@ -76,4 +76,17 @@ qn = nor(s, q)
     expect(compileCircuit('in a\nout y\ny = b\n').errors[0].message).toMatch(/never defined/);
     expect(compileCircuit('in a\nout y\ny = not(a, a)\n').errors[0].message).toMatch(/exactly one/);
   });
+
+  it('the direct netlist path computes the same as the drawn sheet', () => {
+    const src = `in a, b, c, d\nout x, y, z\nx = a ^ b ^ c\ny = nand(a, b, c, d) | ~(c & d)\nz = xnor(a, d) & nor(b, c, d)`;
+    const c = compileCircuit(src, { netlistOnly: true });
+    expect(c.errors).toEqual([]);
+    for (let k = 0; k < 16; k++) {
+      const v = { a: k & 1, b: (k >> 1) & 1, c: (k >> 2) & 1, d: (k >> 3) & 1 };
+      const init = new Map(c.netlist!.inputs.map((i) => [i.id, (v as Record<string, number>)[i.name] as 0 | 1]));
+      const ev = evalNetlist(c.netlist!, init);
+      const direct = Object.fromEntries(c.netlist!.outputs.map((o) => [o.name, ev.v[o.net]]));
+      expect(direct).toEqual(run(src, v));
+    }
+  });
 });

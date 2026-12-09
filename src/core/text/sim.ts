@@ -1,6 +1,5 @@
 import { compileCircuit } from './lang';
-import { evalNetlist, lowerSheet, type McNetlist } from '../mc/lower';
-import { BUILTIN_MAP } from '../parts/library';
+import { evalNetlist, type McNetlist } from '../mc/lower';
 
 export interface RunResult {
   errors: { line: number; message: string }[];
@@ -19,16 +18,12 @@ export class CircuitSim {
   private simErrors: string[] = [];
 
   run(text: string, toggled: Record<string, 0 | 1> = {}): RunResult {
-    const c = compileCircuit(text);
+    const c = compileCircuit(text, { netlistOnly: true });
     this.errors = c.errors;
     this.inputs = c.inputs;
     this.nl = undefined;
     this.simErrors = [];
-    if (c.project && !c.errors.length) {
-      const nl = lowerSheet(c.project.sheets[0], BUILTIN_MAP, { tiles: false });
-      if (nl.errors.length) this.simErrors = nl.errors;
-      else this.nl = nl;
-    }
+    if (c.netlist && !c.errors.length) this.nl = c.netlist;
     return this.eval(toggled);
   }
 

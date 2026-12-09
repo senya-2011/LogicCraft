@@ -32,6 +32,7 @@ It is a modern replacement for the classic **LogicWorks 4**: the same familiar i
 | [Circuit code](docs/CIRCUIT-TEXT.md) ([RU](docs/CIRCUIT-TEXT.ru.md)) | the text language and the **Code** menu: write a circuit as text, simulate, draw, export |
 | [Export to Minecraft](docs/MINECRAFT.md) ([RU](docs/MINECRAFT.ru.md)) | redstone datapack: how to use it, colours, control wall, limits, tests |
 | [Redstone layout](docs/MC-LAYOUT.md) ([RU](docs/MC-LAYOUT.ru.md)) | placement and PathFinder routing, measurements, SHA-256 estimates |
+| [SHA-256 / Bitcoin](docs/SHA256.md) ([RU](docs/SHA256.ru.md)) | SHA-256 and the Bitcoin proof of work as circuit text, verified against `node:crypto` |
 | [`.cct` format](docs/cct-format.md) | what the LogicWorks 4 exporter relies on |
 | [Testing](docs/TESTING.md) · [Releasing](docs/RELEASING.md) · [Contributing](CONTRIBUTING.md) | for developers |
 | [Task register](docs/TASKS.md) · [Original UI](docs/ORIGINAL_UI.md) · [Review](docs/REVIEW.md) | what is not done yet, LogicWorks 4 menus, the code review |

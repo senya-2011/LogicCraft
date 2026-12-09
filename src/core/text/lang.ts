@@ -15,6 +15,7 @@
 import { createEmptyProject, pinWorld, type PartDef, type PartInstance, type Point, type Project, type Sheet, type Wire } from '../model';
 import { BUILTIN_DEFS, BUILTIN_MAP } from '../parts/library';
 import { buildNetlist } from '../connectivity';
+import { Builder, type McInput, type McNetlist, type McOutput, type McRole } from '../mc/lower';
 
 export interface TextError {
   line: number;
@@ -27,6 +28,8 @@ export interface Compiled {
   name: string;
   inputs: { name: string; initial: 0 | 1; button: boolean }[];
   outputs: string[];
+  /** the NOR netlist, when asked for (`netlistOnly`): no sheet is drawn, so it is fast for huge circuits */
+  netlist?: McNetlist;
 }
 
 /* ------------------------------------------------------------------ */
@@ -321,7 +324,7 @@ class Graph {
 
 const DEFS = BUILTIN_MAP;
 
-export function compileCircuit(text: string): Compiled {
+export function compileCircuit(text: string, opts: { netlistOnly?: boolean } = {}): Compiled {
   const errors: TextError[] = [];
   const parsed = parseText(text, errors);
   const g = new Graph(errors);
@@ -369,6 +372,38 @@ export function compileCircuit(text: string): Compiled {
   if (!parsed.inputs.length && !parsed.outputs.length) {
     errors.push({ line: 1, message: 'the circuit has no inputs and no outputs' });
     return result();
+  }
+
+  if (opts.netlistOnly) {
+    // straight to NOR cells: the net of a node is its index
+    const b = new Builder();
+    b.netCount = g.nodes.length;
+    const inputs: McInput[] = [];
+    const outputs: McOutput[] = [];
+    const warnings: string[] = [];
+    for (const n of g.nodes) {
+      const args = ins.get(n)!.map((a) => (a ? a.id : b.net()));
+      if (n.kind === 'in') inputs.push({ id: `i${n.id}`, partId: `i${n.id}`, name: n.name!, kind: n.defId === 'Pushbutton' ? 'button' : 'lever', net: n.id, initial: n.value ?? 0 });
+      else if (n.kind === 'const') { if (n.value) inputs.push({ id: `c${n.id}`, partId: `c${n.id}`, name: `const${n.id}`, kind: 'block', net: n.id, initial: 1 }); }
+      else if (n.kind === 'probe') outputs.push({ id: `o${n.id}`, partId: `o${n.id}`, name: n.name!, net: args[0] });
+      else {
+        const bh = BUILTIN_MAP.get(n.defId)!.behavior;
+        if (bh.kind === 'not' || bh.kind === 'buffer') {
+          b.role = 'not';
+          if (bh.kind === 'not') b.not(args[0], n.id);
+          else b.not(b.not(args[0]), n.id);
+        } else {
+          const op = bh.op ?? 'and';
+          const role: McRole = op === 'and' ? 'and' : op === 'or' ? (bh.invertedOutput ? 'nor' : 'or') : 'xor';
+          b.role = role;
+          const inv = !!bh.invertedOutput;
+          if (op === 'and') void (inv ? b.nand(args, n.id) : b.and(args, n.id));
+          else if (op === 'or') void (inv ? b.nor_(args, n.id) : b.or(args, n.id));
+          else void (inv ? b.xnor(args, n.id) : b.xor(args, n.id));
+        }
+      }
+    }
+    return { ...result(), netlist: { netCount: b.netCount, macros: [], modules: new Map(), inputs, outputs, gates: b.gates, warnings, errors: [] } };
   }
 
   // columns by logic depth (loops are cut where they come back)
