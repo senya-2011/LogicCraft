@@ -57,7 +57,7 @@ export function FloatingWindow({ title, children, buttons, onClose, memoKey, min
     ? { position: 'fixed', left: 0, top: 0, width: '100vw', height: '100vh', maxHeight: 'none', zIndex: 400 }
     : { position: 'fixed', left: box.x, top: box.y, width: box.w, height: box.h, maxHeight: 'none', zIndex: 400 };
   return (
-    <div className="win-dialog" style={style}>
+    <div className="win-dialog" data-floating style={style}>
       <div className="win-title" onPointerDown={drag} onDoubleClick={() => set({ box, max: !max })} style={{ cursor: 'move', userSelect: 'none' }}>
         <span>{title}</span>
         <button className="win-close" style={{ marginRight: 2 }} title={t('Dock left')} onClick={() => dock('left')}>◧</button>
