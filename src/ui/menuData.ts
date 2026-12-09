@@ -63,7 +63,6 @@ function buildMenusRaw(recent: RecentItem[], docs: DocItem[]): MenuDef[] {
         sep,
         item('file.importCct', '&Import LogicWorks .cct...'),
         item('file.exportCct', 'Export LogicWorks .cct...'),
-        item('file.circuitText', 'Circuit &Text Editor...'),
         item('file.exportMinecraft', 'Export to Minecraft (redstone)...', undefined, MC_ICON),
         item('file.exportSvg', 'Export SVG...'),
         item('file.exportPng', 'Export PNG...'),
@@ -167,6 +166,10 @@ function buildMenusRaw(recent: RecentItem[], docs: DocItem[]): MenuDef[] {
         item('sim.faster', 'Faster'),
         item('sim.slower', 'Slower'),
       ],
+    },
+    {
+      label: 'Te&xt',
+      entries: [item('file.circuitText', '&Circuit Text Editor...'), item('text.reference', 'Text &Reference...')],
     },
     {
       label: '&Window',

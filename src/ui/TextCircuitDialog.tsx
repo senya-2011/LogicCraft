@@ -14,23 +14,46 @@ cout = (a & b) | (cin & (a ^ b))
 # functions: and or xor nand nor xnor not buf (any number of arguments)
 # a signal may be used before it is defined: q = nor(r, qn)  qn = nor(s, q)  is a latch`;
 
+const REF: [string, string][] = [
+  ['circuit full adder', 'Title of the circuit (optional).'],
+  ['in a, b, c', 'Switches: the inputs. "in a = 1" starts on.'],
+  ['button go', 'A push button (on only while pressed).'],
+  ['out sum, cout', 'Probes (lamps): the outputs. Every output must be defined.'],
+  ['y = a & b', 'Defines the signal y. Any name: letters, digits, _ . [ ].'],
+  ['out y = a | b', 'Declares the output y and defines it at once.'],
+  ['~a   a & b   a ^ b   a | b', 'NOT, AND, XOR, OR. Strongest first: ~  &  ^  |. Use ( ) to group.'],
+  ['and(a, b, c)  or(..)  xor(..)', 'Functions with any number of arguments.'],
+  ['nand(..)  nor(..)  xnor(..)', 'The same gates with an inverted output.'],
+  ['not(a)   buf(a)', 'Inverter and buffer (one argument).'],
+  ['0   1', 'Constants: ground and +5V.'],
+  ['q = nor(r, qn)', 'A signal may be used before it is defined: this is how latches (loops) are written.'],
+  ['# comment   // comment', 'Comment to the end of the line. A statement may continue on the next line while ( is open.'],
+];
+
 export function TextCircuitDialog({
   initial,
+  initialTab,
   fromSheet,
   onDrawHere,
   onDrawNew,
   onSave,
+  onExport,
+  onText,
   onClose,
 }: {
   initial: string;
+  initialTab?: 'sim' | 'ref';
   fromSheet: () => { text: string; warnings: string[] };
   onDrawHere: (p: Project, text: string) => void;
   onDrawNew: (p: Project, text: string) => void;
   onSave: (text: string) => void;
+  onExport: (kind: 'lcraft' | 'cct' | 'minecraft', p: Project) => void;
+  onText: (text: string) => void;
   onClose: () => void;
 }) {
   const [text, setText] = useState(initial || HELP);
   const [msg, setMsg] = useState('');
+  const [tab, setTab] = useState<'sim' | 'ref'>(initialTab ?? 'sim');
   const [toggled, setToggled] = useState<Record<string, 0 | 1>>({});
   const compiled = useMemo(() => compileCircuit(text), [text]);
   const sim = useMemo(() => {
@@ -52,8 +75,11 @@ export function TextCircuitDialog({
       onClose={onClose}
       buttons={
         <>
-          <button className="win-btn" onClick={() => { const r = fromSheet(); setText(r.text); setToggled({}); setMsg(r.warnings.join(' ')); }}>{t('From this sheet')}</button>
+          <button className="win-btn" onClick={() => { const r = fromSheet(); setText(r.text); onText(r.text); setToggled({}); setMsg(r.warnings.join(' ')); }}>{t('From this sheet')}</button>
           <button className="win-btn" onClick={() => onSave(text)}>{t('Save text...')}</button>
+          <button className="win-btn" disabled={!ok} onClick={() => ok && onExport('lcraft', compiled.project!)}>{t('Export .lcraft')}</button>
+          <button className="win-btn" disabled={!ok} onClick={() => ok && onExport('cct', compiled.project!)}>{t('Export .cct')}</button>
+          <button className="win-btn" disabled={!ok} onClick={() => ok && onExport('minecraft', compiled.project!)}>{t('Export to Minecraft')}</button>
           <button className="win-btn" disabled={!ok} onClick={() => ok && onDrawHere(compiled.project!, text)}>{t('Draw on this sheet')}</button>
           <button className="win-btn default" disabled={!ok} onClick={() => ok && onDrawNew(compiled.project!, text)}>{t('Draw in a new tab')}</button>
           <button className="win-btn" onClick={onClose}>{t('Close')}</button>
@@ -65,7 +91,7 @@ export function TextCircuitDialog({
           <textarea
             value={text}
             spellCheck={false}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => { setText(e.target.value); onText(e.target.value); }}
             style={{ width: '100%', height: 360, fontFamily: 'ui-monospace, Menlo, Consolas, monospace', fontSize: 13, resize: 'none', boxSizing: 'border-box', tabSize: 2 }}
           />
           <div style={{ marginTop: 6, minHeight: 54, fontSize: 12, color: '#a00' }}>
@@ -76,11 +102,24 @@ export function TextCircuitDialog({
             {msg && <div style={{ color: '#664' }}>{msg}</div>}
           </div>
         </div>
-        <div style={{ width: 250, fontSize: 13 }}>
-          <b>{t('Simulation')}</b>
-          {ok && sim ? (
+        <div style={{ width: 290, fontSize: 13, maxHeight: 420, overflowY: 'auto' }}>
+          <div style={{ marginBottom: 6 }}>
+            <button className="win-btn" style={{ fontWeight: tab === 'sim' ? 700 : 400 }} onClick={() => setTab('sim')}>{t('Simulation')}</button>{' '}
+            <button className="win-btn" style={{ fontWeight: tab === 'ref' ? 700 : 400 }} onClick={() => setTab('ref')}>{t('Reference')}</button>
+          </div>
+          {tab === 'ref' ? (
+            <div>
+              {REF.map(([code, en]) => (
+                <div key={code} style={{ margin: '0 0 7px' }}>
+                  <code style={{ background: '#fff', padding: '0 3px', fontSize: 12, whiteSpace: 'pre-wrap' }}>{code}</code>
+                  <div style={{ color: '#333' }}>{t(en)}</div>
+                </div>
+              ))}
+              <button className="win-btn" style={{ minWidth: 0, padding: '0 8px' }} onClick={() => { setText(HELP); onText(HELP); setToggled({}); }}>{t('Insert the example')}</button>
+            </div>
+          ) : ok && sim ? (
             <>
-              <div style={{ margin: '8px 0 4px' }}>{t('Inputs (click to switch)')}</div>
+              <div style={{ margin: '4px 0' }}>{t('Inputs (click to switch)')}</div>
               {ins.map((i) => (
                 <div key={i.name}>
                   <button className="win-btn" style={{ minWidth: 56, background: val(i.name, i.initial) ? '#cfe8c8' : undefined }} onClick={() => setToggled((m) => ({ ...m, [i.name]: val(i.name, i.initial) ? 0 : 1 }))}>
@@ -95,10 +134,7 @@ export function TextCircuitDialog({
                   {o.name} = {o.v}
                 </div>
               ))}
-              <div style={{ marginTop: 10, color: '#555' }}>
-                {t('NOR cells for Minecraft (before optimising)')}: {sim.cells}
-                {!sim.stable && <div>{t('The circuit does not settle (it oscillates).')}</div>}
-              </div>
+              {!sim.stable && <div style={{ marginTop: 10, color: '#a00' }}>{t('The circuit does not settle (it oscillates).')}</div>}
             </>
           ) : (
             <div style={{ color: '#777', marginTop: 8 }}>{t('Fix the errors to simulate.')}</div>

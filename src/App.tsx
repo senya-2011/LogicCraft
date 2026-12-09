@@ -85,7 +85,7 @@ type DialogState =
   | { kind: 'attributes' }
   | { kind: 'libraries' }
   | { kind: 'userLibs' }
-  | { kind: 'circuitText'; text: string }
+  | { kind: 'circuitText'; text: string; tab?: 'sim' | 'ref' }
   | { kind: 'makePart'; error?: string }
   | { kind: 'popUp' }
   | { kind: 'missingLibs'; refs: { libId: string; name: string }[] }
@@ -217,6 +217,7 @@ export default function App() {
   const [autoAdd, setAutoAdd] = useState(true);
   const [showLibrary, setShowLibrary] = useState(true);
   const [dialog, setDialog] = useState<DialogState>(null);
+  const circuitTextRef = useRef('');
   const [statusMsg, setStatusMsg] = useState('Ready');
   const [projectPath, setProjectPath] = useState<string | null>(null);
   const projectPathRef = useRef<string | null>(null);
@@ -762,17 +763,17 @@ export default function App() {
     if (path) notify('PNG exported');
   }, [sheet, defs, project.name, notify]);
 
-  const exportCctFile = useCallback(async () => {
+  const exportCctFile = useCallback(async (override?: Project) => {
     try {
       const db = await loadLwSymbolDb();
       // user-made parts are written as the circuits inside them (the original LogicWorks does not know them)
-      const work = clone(project);
-      const wsheet = work.sheets[Math.min(sheetIdx, work.sheets.length - 1)];
+      const work = clone(override ?? project);
+      const wsheet = work.sheets[Math.min(override ? 0 : sheetIdx, work.sheets.length - 1)];
       const expandWarnings = expandAll(work, wsheet);
       const wdefs = new Map([...BUILTIN_DEFS, ...work.customDefs].map((d) => [d.id, d] as [string, PartDef]));
       const r = exportCct(work, { ...wsheet, ...normalizeForExport(wsheet, wdefs) }, db);
       r.warnings.push(...expandWarnings);
-      const path = await saveBytesAs(safeFileName(project.name, '.cct'), r.bytes);
+      const path = await saveBytesAs(safeFileName(work.name, '.cct'), r.bytes);
       if (!path) return;
       const lines = [`${path.split(/[\\/]/).pop()}: ${r.stats.parts} parts, ${r.stats.nets} nets.`, ...r.warnings];
       if (r.warnings.length) setDialog({ kind: 'message', title: 'Export LogicWorks .cct', lines });
@@ -782,14 +783,14 @@ export default function App() {
     }
   }, [project, sheet, notify]);
 
-  const exportMinecraftFile = useCallback(async () => {
+  const exportMinecraftFile = useCallback(async (override?: Project) => {
     try {
       // let the busy overlay appear before the (synchronous) layout work starts
       await new Promise((r) => window.setTimeout(r, 350));
-      const work = clone(project);
-      const wsheet = work.sheets[Math.min(sheetIdx, work.sheets.length - 1)];
+      const work = clone(override ?? project);
+      const wsheet = work.sheets[Math.min(override ? 0 : sheetIdx, work.sheets.length - 1)];
       const wdefs = new Map([...BUILTIN_DEFS, ...work.customDefs].map((d) => [d.id, d] as [string, PartDef]));
-      const r = exportMinecraft(wsheet, wdefs, { name: project.name });
+      const r = exportMinecraft(wsheet, wdefs, { name: work.name });
       const title = t('Export to Minecraft');
       if ('errors' in r) {
         return () => setDialog({ kind: 'message', title, lines: r.errors.map(trMc) });
@@ -1158,7 +1159,8 @@ export default function App() {
         case 'file.exportSvg': void withBusy(exportSvg); break;
         case 'file.exportPng': void withBusy(exportPng); break;
         case 'file.exportCct': void withBusy(exportCctFile); break;
-        case 'file.circuitText': setDialog({ kind: 'circuitText', text: sheet.parts.length ? sheetToText(sheet, defs, project.name).text : '' }); break;
+        case 'text.reference': setDialog({ kind: 'circuitText', text: circuitTextRef.current || (sheet.parts.length ? sheetToText(sheet, defs, project.name).text : ''), tab: 'ref' }); break;
+        case 'file.circuitText': setDialog({ kind: 'circuitText', text: circuitTextRef.current || (sheet.parts.length ? sheetToText(sheet, defs, project.name).text : '') }); break;
         case 'file.exportMinecraft': void withBusy(exportMinecraftFile).then((show) => show?.()); break;
         case 'file.print':
           try { printSheet(project, sheet, defs); } catch (e) { notify(e instanceof Error ? e.message : 'Print failed', true); }
@@ -1473,9 +1475,20 @@ export default function App() {
       {dialog?.kind === 'circuitText' && (
         <TextCircuitDialog
           initial={dialog.text}
+          initialTab={dialog.tab}
           fromSheet={() => sheetToText(sheet, defs, project.name)}
           onClose={() => setDialog(null)}
           onSave={(text) => void saveTextAs('circuit.lctext', text)}
+          onText={(text) => { circuitTextRef.current = text; }}
+          onExport={(kind, p) => {
+            void (async () => {
+              if (kind === 'lcraft') {
+                const path = await saveTextAs(safeFileName(p.name, '.lcraft'), serializeProject(p, userLibs));
+                if (path) notify('Saved ' + path.split(/[\\/]/).pop());
+              } else if (kind === 'cct') await exportCctFile(p);
+              else await withBusy(() => exportMinecraftFile(p)).then((show) => show?.());
+            })();
+          }}
           onDrawHere={(p) => {
             updateProject((d) => {
               const target = d.sheets[Math.min(sheetIdx, d.sheets.length - 1)];
