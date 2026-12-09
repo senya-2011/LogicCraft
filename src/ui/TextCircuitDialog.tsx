@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ClassicDialog } from './ClassicDialog';
+import { FloatingWindow } from './FloatingWindow';
 import { CodeEditor } from './CodeEditor';
 import { getLang, t } from '../i18n';
 import { trText } from '../core/text/messages';
@@ -134,10 +134,9 @@ export function TextCircuitDialog({
   const val = (name: string, initial: 0 | 1) => toggled[name] ?? initial;
   const lamp = (on: boolean): React.CSSProperties => ({ display: 'inline-block', width: 14, height: 14, borderRadius: 7, border: '1px solid #000', background: on ? '#ffd23a' : '#555', marginRight: 6, verticalAlign: 'middle' });
   return (
-    <ClassicDialog
+    <FloatingWindow
       title={t('Circuit code')}
-      width={920}
-      resizable={{ height: 600, minWidth: 640, minHeight: 440 }}
+      memoKey="circuit-code"
       onClose={onClose}
       buttons={
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%' }}>
@@ -226,6 +225,6 @@ export function TextCircuitDialog({
           )}
         </div>
       </div>
-    </ClassicDialog>
+    </FloatingWindow>
   );
 }

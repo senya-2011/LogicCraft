@@ -86,7 +86,6 @@ type DialogState =
   | { kind: 'attributes' }
   | { kind: 'libraries' }
   | { kind: 'userLibs' }
-  | { kind: 'circuitText'; text: string; tab?: 'sim' | 'ref' }
   | { kind: 'makePart'; error?: string }
   | { kind: 'popUp' }
   | { kind: 'missingLibs'; refs: { libId: string; name: string }[] }
@@ -219,6 +218,8 @@ export default function App() {
   const [showLibrary, setShowLibrary] = useState(true);
   const [dialog, setDialog] = useState<DialogState>(null);
   const circuitTextRef = useRef('');
+  /** the code editor is a floating window beside the sheet, not a modal dialog */
+  const [codeWin, setCodeWin] = useState<{ text: string; tab?: 'sim' | 'ref'; n: number } | null>(null);
   const [statusMsg, setStatusMsg] = useState('Ready');
   const [projectPath, setProjectPath] = useState<string | null>(null);
   const projectPathRef = useRef<string | null>(null);
@@ -647,7 +648,7 @@ export default function App() {
       if (f.name.toLowerCase().endsWith('.lctext')) {
         const text = new TextDecoder('utf-8').decode(f.bytes);
         circuitTextRef.current = text;
-        setDialog({ kind: 'circuitText', text });
+        setCodeWin((w) => ({ text, n: (w?.n ?? 0) + 1 }));
       } else if (f.name.toLowerCase().endsWith('.cct')) {
         const r = importCct(f.bytes, f.name);
         showProject(r.project, null, r.bounds);
@@ -1164,8 +1165,8 @@ export default function App() {
         case 'file.exportSvg': void withBusy(exportSvg); break;
         case 'file.exportPng': void withBusy(exportPng); break;
         case 'file.exportCct': void withBusy(exportCctFile); break;
-        case 'text.reference': setDialog({ kind: 'circuitText', text: circuitTextRef.current || (sheet.parts.length ? sheetToText(sheet, defs, project.name).text : ''), tab: 'ref' }); break;
-        case 'file.circuitText': setDialog({ kind: 'circuitText', text: circuitTextRef.current || (sheet.parts.length ? sheetToText(sheet, defs, project.name).text : '') }); break;
+        case 'text.reference': setCodeWin((w) => ({ text: circuitTextRef.current || (sheet.parts.length ? sheetToText(sheet, defs, project.name).text : ''), tab: 'ref', n: (w?.n ?? 0) + 1 })); break;
+        case 'file.circuitText': setCodeWin((w) => w ?? { text: circuitTextRef.current || (sheet.parts.length ? sheetToText(sheet, defs, project.name).text : ''), n: 1 }); break;
         case 'file.exportMinecraft': void withBusy(exportMinecraftFile).then((show) => show?.()); break;
         case 'file.print':
           try { printSheet(project, sheet, defs); } catch (e) { notify(e instanceof Error ? e.message : 'Print failed', true); }
@@ -1477,12 +1478,13 @@ export default function App() {
           <ul>{dialog.refs.map((r) => <li key={r.libId}><b>{r.name}</b></li>)}</ul>
         </ClassicDialog>
       )}
-      {dialog?.kind === 'circuitText' && (
+      {codeWin && (
         <TextCircuitDialog
-          initial={dialog.text}
-          initialTab={dialog.tab}
+          key={codeWin.n}
+          initial={codeWin.text}
+          initialTab={codeWin.tab}
           fromSheet={() => sheetToText(sheet, defs, project.name)}
-          onClose={() => setDialog(null)}
+          onClose={() => setCodeWin(null)}
           onSave={(text) => void saveTextAs('circuit.lctext', text)}
           onOpen={() => openTextFile()}
           onText={(text) => { circuitTextRef.current = text; }}
@@ -1504,7 +1506,6 @@ export default function App() {
               target.labels = [];
             });
             setSelection(new Set());
-            setDialog(null);
             window.setTimeout(() => fitContent(), 50);
           }}
           onDrawNew={(p) => {
@@ -1512,7 +1513,6 @@ export default function App() {
               await newProject();
               doc.reset(p);
               setSheetIdx(0);
-              setDialog(null);
               window.setTimeout(() => fitContent(), 50);
             })();
           }}
