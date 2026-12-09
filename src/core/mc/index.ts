@@ -43,20 +43,35 @@ function forceloadCommands(lay: LayoutResult): string[] {
   return cmds;
 }
 
-/** the chat message of place_<name>: what to run to load this circuit's chunks, copyable and clickable */
-function chatHint(lay: LayoutResult, namespace: string, name: string): string {
-  const cmds = forceloadCommands(lay);
-  const chunks = (Math.ceil(lay.grid.sx / 16) + 1) * (Math.ceil(lay.grid.sz / 16) + 1);
-  const t = (o: unknown) => `tellraw @s ${JSON.stringify(o)}`;
-  const lines = [
-    t([
-      { text: `[LogicCraft] ${name}: ${lay.grid.sx}x${lay.grid.sy}x${lay.grid.sz} blocks, about ${chunks} chunks. `, color: 'green' },
-      { text: '[load chunks]', color: 'aqua', underlined: true, click_event: { action: 'run_command', command: `/function ${namespace}:load_${name}` }, hover_event: { action: 'show_text', value: 'Runs the /forceload commands below (stand at the circuit corner)' } },
-      { text: ' Загрузить чанки: нажмите кнопку или скопируйте команды ниже, стоя в углу схемы.', color: 'gray' },
-    ]),
-  ];
-  for (const c of cmds) lines.push(t({ text: '  /' + c, color: 'yellow', click_event: { action: 'copy_to_clipboard', value: '/' + c }, hover_event: { action: 'show_text', value: 'Click to copy' } }));
-  return lines.join('\n');
+/** one command does everything: place_<name> loads the chunks, waits until they are loaded and then builds the circuit where the command was run */
+function entryFunctions(lay: LayoutResult, namespace: string, name: string): { place: string; wait: string; build: string } {
+  const sx = lay.grid.sx;
+  const sz = lay.grid.sz;
+  const chunks = (Math.ceil(sx / 16) + 1) * (Math.ceil(sz / 16) + 1);
+  const tag = `lc_${name}`;
+  const t = (o: unknown) => `tellraw @a ${JSON.stringify(o)}`;
+  const place = [
+    `# LogicCraft: ONE command builds the circuit "${name}": stand where its north-west corner should be and run /function ${namespace}:place_${name}`,
+    `# (the floor replaces the block below you). It loads the chunks, waits for them and builds the circuit; the chunks stay loaded (/forceload remove all releases them).`,
+    `kill @e[type=minecraft:marker,tag=${tag}]`,
+    `summon minecraft:marker ~ ~ ~ {Tags:["${tag}"]}`,
+    ...forceloadCommands(lay),
+    t({ text: `[LogicCraft] ${name}: ${sx}x${lay.grid.sy}x${sz} blocks, loading about ${chunks} chunks; the circuit appears in a few seconds. Схема появится через несколько секунд.`, color: 'green' }),
+    `schedule function ${namespace}:wait_${name} 2t replace`,
+  ].join('\n');
+  const loaded = `if loaded ~ ~ ~ if loaded ~${sx - 1} ~ ~ if loaded ~ ~ ~${sz - 1} if loaded ~${sx - 1} ~ ~${sz - 1}`;
+  const wait = [
+    `# LogicCraft: builds the circuit as soon as all its chunks are loaded, otherwise checks again in half a second`,
+    `execute at @e[type=minecraft:marker,tag=${tag},limit=1] ${loaded} run return run function ${namespace}:build_${name}`,
+    `schedule function ${namespace}:wait_${name} 10t replace`,
+  ].join('\n');
+  const build = [
+    `# LogicCraft: places the circuit "${name}" at the marker (run by wait_${name})`,
+    `execute at @e[type=minecraft:marker,tag=${tag},limit=1] run function ${namespace}:put_${name}`,
+    `kill @e[type=minecraft:marker,tag=${tag}]`,
+    t({ text: `[LogicCraft] ${name}: готово / done.`, color: 'green' }),
+  ].join('\n');
+  return { place, wait, build };
 }
 
 /** commands that re-place every torch of the circuit (relative to the structure corner, which is ~ ~-1 ~) */
@@ -105,16 +120,16 @@ export function exportMinecraft(sheet: Sheet, defs: Map<string, PartDef>, opts: 
     stats: lay.stats,
   };
   const mapJson = JSON.stringify(map, null, 2);
+  const entry = entryFunctions(lay, namespace, name);
   const files = [
     { path: 'pack.mcmeta', data: enc.encode(JSON.stringify({ pack: { description: `LogicCraft export: ${name}`, pack_format: 94, min_format: 94, max_format: 94 } })) },
     { path: `data/${namespace}/structure/${name}.nbt`, data: nbt },
+    { path: `data/${namespace}/function/place_${name}.mcfunction`, data: enc.encode(entry.place + '\n') },
+    { path: `data/${namespace}/function/wait_${name}.mcfunction`, data: enc.encode(entry.wait + '\n') },
+    { path: `data/${namespace}/function/build_${name}.mcfunction`, data: enc.encode(entry.build + '\n') },
     {
-      path: `data/${namespace}/function/place_${name}.mcfunction`,
-      data: enc.encode(`# LogicCraft: builds the circuit "${name}" with its corner under your feet (the floor replaces the block below you)\n${chatHint(lay, namespace, name)}\nplace template ${namespace}:${name} ~ ~-1 ~\n# blocks placed from a structure are not re-evaluated: re-place every torch so that the whole circuit settles\n${refresh(lay)}\n`),
-    },
-    {
-      path: `data/${namespace}/function/load_${name}.mcfunction`,
-      data: enc.encode(`# LogicCraft: loads the chunks of "${name}" (run it where you will place the circuit, before place_${name}; the chunks stay loaded until /forceload remove all)\n${forceloadCommands(lay).join('\n')}\n`),
+      path: `data/${namespace}/function/put_${name}.mcfunction`,
+      data: enc.encode(`# LogicCraft: the structure, placed with its corner under the executing position (the floor replaces the block below)\nplace template ${namespace}:${name} ~ ~-1 ~\n# blocks placed from a structure are not re-evaluated: re-place every torch so that the whole circuit settles\n${refresh(lay)}\n`),
     },
     { path: `${name}.mcmap.json`, data: enc.encode(mapJson) },
   ];

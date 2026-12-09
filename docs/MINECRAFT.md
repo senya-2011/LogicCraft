@@ -6,7 +6,7 @@ File → **Export to Minecraft (redstone)...** turns a sheet of gates, switches 
 1. Build a circuit from basic gates (AND/OR/NAND/NOR/XOR/XNOR with any inputs, NOT, buffer), switches, push buttons, `+5V`, LEDs and Binary Probes (custom parts made of these are expanded).
 2. File → Export to Minecraft. Save the `.zip`.
 3. Put the zip into `<world>/datapacks/`, run `/reload` in the world.
-4. Stand where the north-west corner of the circuit should be and run `/function logiccraft:place_<name>`.
+4. Stand where the north-west corner of the circuit should be and run the **one** command `/function logiccraft:place_<name>`. It loads the chunks of the circuit (`/forceload`, several commands for big circuits since one takes at most 256 chunks), waits until they are loaded and builds the circuit, then says "done" in chat. The chunks stay loaded (`/forceload remove all` releases them).
 5. Levers are the switches (push buttons become stone buttons, `+5V` a redstone block), redstone lamps are the LEDs/probes. The circuit is built on a coloured floor (see the legend); wires run on several levels (up to 4) at y+1, y+3, y+5, y+7, so signals cross without touching.
 
 The zip also contains `<name>.mcmap.json`: size, and the position of every input and output relative to the structure corner (for scripts that drive the circuit over RCON).
@@ -29,7 +29,7 @@ Instead of one wide plate, the gates, switches and lamps are cut into **floors**
 `lower.ts` reduces everything to NOR gates with 1–3 inputs (De Morgan, XOR = NOR(NOR(a,b), AND(a,b))); repeated parts become modules with macro instances. `layout.ts` puts gates and tiles in columns by logic depth, routes every net with A* over a grid of nodes on N levels (ramps between levels, repeaters on long runs) and stamps tiles. Every NOR is a block with up to three input wires and a redstone torch as output. `structure.ts`/`nbt.ts`/`zip.ts` write the structure file and the datapack without dependencies. After placing, the function re-places each torch so that the whole circuit settles (blocks placed from a structure are not re-evaluated otherwise).
 
 ## Examples
-`examples/minecraft/` holds `.lcraft` schematics and ready datapack zips: `gates-showcase` (every gate in its colour), `sr-latch` (memory), `ripple-adder-4bit` (tiles, 535x9x101), `ripple-adder-4bit-floors` (the same adder without tiles on 2 floors, 195x13x93), `adder-3-floors` (full adder on 3 floors, 89x19x21), `full-adder`, `nested-adder`. Big circuits need loaded chunks: one `/forceload add` takes at most 256 chunks, so use several commands (`place_<name>` prints them in chat, clickable and copyable, and `load_<name>` runs them). Regenerate with `npm run examples` and `npm run examples:mc`.
+`examples/minecraft/` holds `.lcraft` schematics and ready datapack zips: `gates-showcase` (every gate in its colour), `sr-latch` (memory), `ripple-adder-4bit` (tiles, 535x9x101), `ripple-adder-4bit-floors` (the same adder without tiles on 2 floors, 195x13x93), `adder-3-floors` (full adder on 3 floors, 89x19x21), `full-adder`, `nested-adder`. Every zip is built with one command; big circuits load their chunks automatically (tested from a cold start on the 535x101 adder). Regenerate with `npm run examples` and `npm run examples:mc`.
 
 ## Verified
 - `tests/unit/mc-lower.test.ts`, `mc-export.test.ts`: the lowered netlist equals the simulator; tiles and colours.

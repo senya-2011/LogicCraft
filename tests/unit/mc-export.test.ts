@@ -35,7 +35,7 @@ describe('minecraft export', () => {
     const dv = new DataView(z.buffer, z.byteOffset, z.byteLength);
     const end = z.length - 22;
     expect(dv.getUint32(end, true)).toBe(0x06054b50);
-    expect(dv.getUint16(end + 10, true)).toBe(5);
+    expect(dv.getUint16(end + 10, true)).toBe(7);
     let off = dv.getUint32(end + 16, true);
     const names: string[] = [];
     for (let i = 0; i < 4; i++) {

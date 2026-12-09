@@ -796,16 +796,27 @@ export default function App() {
       const st = r.stats;
       const file = path.split(/[\\/]/).pop();
       const ru = getLang() === 'ru';
+      const cmd = `/function ${r.namespace}:place_${r.name}`;
       const lines = ru
         ? [
             `${file}: вентилей ${st.gates}, повторителей ${st.repeaters}, блоков ${st.blocks}, размер ${st.sizeX}×${st.sizeY}×${st.sizeZ}; сигнал проходит от входа к выходу примерно за ${st.criticalPathTicks} тактов редстоуна.`,
-            `Minecraft Java 1.21.x: положите zip в папку <мир>/datapacks, выполните /reload, встаньте в юго-западный угол будущей схемы и выполните: /function ${r.namespace}:place_${r.name}`,
-            'Входы — рычаги и кнопки, выходы — лампы. Их координаты записаны в файле .mcmap.json внутри архива.',
+            'Что делать (Minecraft Java 1.21.x), по порядку:',
+            '1. Положите этот zip (не распаковывая) в папку <мир>/datapacks (мир: Singleplayer → выбрать мир → Edit → Open World Folder).',
+            '2. Зайдите в мир (в творческом режиме или с читами) и выполните /reload.',
+            '3. Встаньте там, где должен быть северо-западный угол схемы (схема растёт на восток, юг и вверх; блок под ногами заменится полом).',
+            `4. Выполните ОДНУ команду: ${cmd}`,
+            'Она сама загрузит нужные чанки, дождётся их и построит схему за несколько секунд; в чате появится «готово». Ничего запускать второй раз не нужно.',
+            'Входы — рычаги и кнопки (стоят у западной стены), выходы — лампы (у восточной). Их координаты записаны в файле .mcmap.json внутри архива.',
           ]
         : [
             `${file}: ${st.gates} gates, ${st.repeaters} repeaters, ${st.blocks} blocks, ${st.sizeX}x${st.sizeY}x${st.sizeZ}; about ${st.criticalPathTicks} redstone ticks from input to output.`,
-            `Minecraft Java 1.21.x: put the zip into <world>/datapacks, run /reload, stand where the south-west corner should be and run: /function ${r.namespace}:place_${r.name}`,
-            'Levers and buttons are the inputs, lamps the outputs. Their positions are listed in the .mcmap.json inside the zip.',
+            'What to do (Minecraft Java 1.21.x), in order:',
+            '1. Put this zip (do not unpack it) into <world>/datapacks (Singleplayer: select the world, Edit, Open World Folder).',
+            '2. Open the world (creative mode or cheats on) and run /reload.',
+            '3. Stand where the north-west corner of the circuit should be (it grows east, south and up; the block under you is replaced by the floor).',
+            `4. Run ONE command: ${cmd}`,
+            'It loads the chunks itself, waits for them and builds the circuit in a few seconds; the chat says "done". Nothing has to be run twice.',
+            'Inputs are levers and buttons (west wall), outputs are lamps (east wall). Their positions are listed in the .mcmap.json inside the zip.',
           ];
       return () => setDialog({ kind: 'message', title, lines: [...lines, ...r.warnings.map(trMc)] });
     } catch (e) {
