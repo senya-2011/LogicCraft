@@ -17,6 +17,7 @@ import { BUILTIN_DEFS, defsByCategory, registerLwDevices } from './core/parts/li
 import { importCct } from './core/io/cct';
 import { exportCct } from './core/io/cctExport';
 import { exportMinecraft } from './core/mc';
+import { trMc } from './core/mc/messages';
 import { parseProject, resolveLibRefs, safeFileName, serializeProject } from './core/io/project';
 import { autoConnectPart, remapSymbolPins, normalizeForExport, patchPart, cloneItemsFromProject, deleteItems, mirrorPart, newLabel, pasteItems, rotatePart } from './core/edit';
 import { svgStringForSheet, printSheet } from './core/io/export';
@@ -780,27 +781,33 @@ export default function App() {
 
   const exportMinecraftFile = useCallback(async () => {
     try {
+      // let the busy overlay appear before the (synchronous) layout work starts
+      await new Promise((r) => window.setTimeout(r, 350));
       const work = clone(project);
       const wsheet = work.sheets[Math.min(sheetIdx, work.sheets.length - 1)];
       const wdefs = new Map([...BUILTIN_DEFS, ...work.customDefs].map((d) => [d.id, d] as [string, PartDef]));
       const r = exportMinecraft(wsheet, wdefs, { name: project.name });
+      const title = t('Export to Minecraft');
       if ('errors' in r) {
-        setDialog({ kind: 'message', title: 'Export to Minecraft', lines: r.errors });
-        return;
+        return () => setDialog({ kind: 'message', title, lines: r.errors.map(trMc) });
       }
       const path = await saveBytesAs(`${r.name}.zip`, r.zip);
       if (!path) return;
       const st = r.stats;
-      setDialog({
-        kind: 'message',
-        title: 'Export to Minecraft',
-        lines: [
-          `${path.split(/[\\/]/).pop()}: ${st.gates} gates, ${st.repeaters} repeaters, ${st.blocks} blocks, ${st.sizeX}x${st.sizeY}x${st.sizeZ}; about ${st.criticalPathTicks} redstone ticks from input to output.`,
-          `Minecraft Java 1.21.x: put the zip into <world>/datapacks, run /reload, stand where the south-west corner should be and run: /function ${r.namespace}:place_${r.name}`,
-          'Levers and lamps are listed in the .mcmap.json inside the zip. Levers/buttons are the inputs, lamps the outputs.',
-          ...r.warnings,
-        ],
-      });
+      const file = path.split(/[\\/]/).pop();
+      const ru = getLang() === 'ru';
+      const lines = ru
+        ? [
+            `${file}: вентилей ${st.gates}, повторителей ${st.repeaters}, блоков ${st.blocks}, размер ${st.sizeX}×${st.sizeY}×${st.sizeZ}; сигнал проходит от входа к выходу примерно за ${st.criticalPathTicks} тактов редстоуна.`,
+            `Minecraft Java 1.21.x: положите zip в папку <мир>/datapacks, выполните /reload, встаньте в юго-западный угол будущей схемы и выполните: /function ${r.namespace}:place_${r.name}`,
+            'Входы — рычаги и кнопки, выходы — лампы. Их координаты записаны в файле .mcmap.json внутри архива.',
+          ]
+        : [
+            `${file}: ${st.gates} gates, ${st.repeaters} repeaters, ${st.blocks} blocks, ${st.sizeX}x${st.sizeY}x${st.sizeZ}; about ${st.criticalPathTicks} redstone ticks from input to output.`,
+            `Minecraft Java 1.21.x: put the zip into <world>/datapacks, run /reload, stand where the south-west corner should be and run: /function ${r.namespace}:place_${r.name}`,
+            'Levers and buttons are the inputs, lamps the outputs. Their positions are listed in the .mcmap.json inside the zip.',
+          ];
+      return () => setDialog({ kind: 'message', title, lines: [...lines, ...r.warnings.map(trMc)] });
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Export failed', true);
     }
@@ -1137,7 +1144,7 @@ export default function App() {
         case 'file.exportSvg': void withBusy(exportSvg); break;
         case 'file.exportPng': void withBusy(exportPng); break;
         case 'file.exportCct': void withBusy(exportCctFile); break;
-        case 'file.exportMinecraft': void withBusy(exportMinecraftFile); break;
+        case 'file.exportMinecraft': void withBusy(exportMinecraftFile).then((show) => show?.()); break;
         case 'file.print':
           try { printSheet(project, sheet, defs); } catch (e) { notify(e instanceof Error ? e.message : 'Print failed', true); }
           break;

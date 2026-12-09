@@ -61,6 +61,7 @@ button { cursor: default; }
 .menu-item:hover:not(:disabled) { background: var(--navy); color: #fff; }
 .menu-item:disabled { color: var(--face-dark); text-shadow: 1px 1px 0 var(--white); }
 .menu-check { width: 14px; display: inline-block; }
+.menu-icon { width: 14px; height: 14px; vertical-align: -2px; image-rendering: pixelated; }
 .menu-label { flex: 1; white-space: nowrap; }
 .menu-shortcut { color: inherit; margin-left: 18px; font-size: 10px; }
 .menu-sep { height: 2px; border-top: 1px solid var(--shadow); border-bottom: 1px solid var(--white); margin: 3px 2px; }

@@ -1,9 +1,12 @@
+import { MC_ICON } from './mcIcon';
 export interface MenuAction {
   id: string;
   label: string;
   shortcut?: string;
   check?: () => boolean;
   disabled?: boolean;
+  /** small picture shown before the label (data URI) */
+  icon?: string;
   /** task id from docs/TASKS.md for items that are not implemented yet */
   stub?: string;
 }
@@ -16,8 +19,8 @@ export interface MenuDef {
   entries: MenuEntry[];
 }
 
-function item(id: string, label: string, shortcut?: string): MenuAction {
-  return { id, label, shortcut };
+function item(id: string, label: string, shortcut?: string, icon?: string): MenuAction {
+  return { id, label, shortcut, icon };
 }
 const sep: MenuSeparator = { sep: true };
 
@@ -60,7 +63,7 @@ function buildMenusRaw(recent: RecentItem[], docs: DocItem[]): MenuDef[] {
         sep,
         item('file.importCct', '&Import LogicWorks .cct...'),
         item('file.exportCct', 'Export LogicWorks .cct...'),
-        item('file.exportMinecraft', 'Export to Minecraft (redstone)...'),
+        item('file.exportMinecraft', 'Export to Minecraft (redstone)...', undefined, MC_ICON),
         item('file.exportSvg', 'Export SVG...'),
         item('file.exportPng', 'Export PNG...'),
         item('file.embedLibs', 'Include Libraries in Saved Files'),

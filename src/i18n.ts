@@ -3,6 +3,8 @@ import { useSyncExternalStore } from 'react';
 export type Lang = 'en' | 'ru';
 
 const RU: Record<string, string> = {
+  'Export to Minecraft (redstone)...': 'Экспорт в Minecraft (редстоун)...',
+  'Export to Minecraft': 'Экспорт в Minecraft',
   'Part': 'Деталь',
   'Pins': 'Выводы',
   'Redo': 'Повторить',
