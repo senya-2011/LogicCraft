@@ -3,7 +3,7 @@ import { lowerSheet } from '../../src/core/mc/lower';
 import { layoutNetlist } from '../../src/core/mc/layout';
 import { BUILTIN_DEFS } from '../../src/core/parts/library';
 import { buildRippleAdder } from './demos';
-(globalThis as { MCDEBUG?: boolean }).MCDEBUG = true;
+(globalThis as { PGAP?: number }).PGAP = Number(process.env.PGAP ?? 0);
 const [, , bits = '4', floors = '0', pitch = '0'] = process.argv;
 const p = buildRippleAdder(Number(bits));
 const defs = new Map([...BUILTIN_DEFS, ...p.customDefs].map((d) => [d.id, d]));

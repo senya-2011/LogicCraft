@@ -87,41 +87,59 @@ interface Net {
 const DI = [1, 0, -1, 0];
 const DJ = [0, 1, 0, -1];
 
+/** binary min-heap on two parallel typed arrays (no object per entry) */
 class Heap {
-  private a: { f: number; v: number }[] = [];
-  get size() {
-    return this.a.length;
+  private f = new Float64Array(1024);
+  private v = new Int32Array(1024);
+  size = 0;
+  topV = 0;
+  clear() {
+    this.size = 0;
   }
   push(f: number, v: number) {
-    const a = this.a;
-    a.push({ f, v });
-    let i = a.length - 1;
+    if (this.size === this.f.length) {
+      const nf = new Float64Array(this.size * 2);
+      nf.set(this.f);
+      this.f = nf;
+      const nv = new Int32Array(this.size * 2);
+      nv.set(this.v);
+      this.v = nv;
+    }
+    const F = this.f;
+    const V = this.v;
+    let i = this.size++;
     while (i > 0) {
       const p = (i - 1) >> 1;
-      if (a[p].f <= a[i].f) break;
-      [a[p], a[i]] = [a[i], a[p]];
+      if (F[p] <= f) break;
+      F[i] = F[p];
+      V[i] = V[p];
       i = p;
     }
+    F[i] = f;
+    V[i] = v;
   }
-  pop(): { f: number; v: number } {
-    const a = this.a;
-    const top = a[0];
-    const last = a.pop()!;
-    if (a.length) {
-      a[0] = last;
+  /** removes the smallest entry; its value is in topV */
+  pop() {
+    const F = this.f;
+    const V = this.v;
+    this.topV = V[0];
+    const n = --this.size;
+    if (n > 0) {
+      const f = F[n];
+      const v = V[n];
       let i = 0;
       for (;;) {
-        const l = 2 * i + 1;
-        const r = l + 1;
-        let m = i;
-        if (l < a.length && a[l].f < a[m].f) m = l;
-        if (r < a.length && a[r].f < a[m].f) m = r;
-        if (m === i) break;
-        [a[m], a[i]] = [a[i], a[m]];
+        let m = 2 * i + 1;
+        if (m >= n) break;
+        if (m + 1 < n && F[m + 1] < F[m]) m++;
+        if (F[m] >= f) break;
+        F[i] = F[m];
+        V[i] = V[m];
         i = m;
       }
+      F[i] = f;
+      V[i] = v;
     }
-    return top;
   }
 }
 
@@ -145,12 +163,24 @@ class Router {
   /** set when a ramp would have to share its low node with a level 1 wire of the same net */
   bad = false;
   readonly NL: number;
+  // search state shared by all route() calls (a stamp tells which entries belong to the current search)
+  private gArr: Int32Array;
+  private stamp: Int32Array;
+  private prevArr: Int32Array;
+  private prevRamp: Uint8Array;
+  private cur = 0;
+  private heap = new Heap();
   constructor(W: number, H: number, NL: number) {
     this.W = W;
     this.H = H;
     this.NL = NL;
     this.nodeUse = Array.from({ length: NL }, () => new Int32Array(W * H).fill(FREE));
     this.edgeUse = Array.from({ length: NL }, () => new Int32Array(2 * W * H).fill(FREE));
+    const n = 3 * NL * W * H;
+    this.gArr = new Int32Array(n);
+    this.stamp = new Int32Array(n);
+    this.prevArr = new Int32Array(n);
+    this.prevRamp = new Uint8Array(n);
   }
   node(i: number, j: number): number {
     return j * this.W + i;
@@ -176,69 +206,83 @@ class Router {
     const S = W * H;
     const NLS = this.NL * S;
     // a state is (ramps in a row, level, node): a climb needs a flat cell (with a repeater) after two ramps, the signal would die
-    const key = (L: number, i: number, j: number, c = 0) => c * NLS + L * S + j * W + i;
     const goalNode = tl * S + tj * W + ti;
     if (tree.has(goalNode)) return true;
-    const g = new Map<number, number>();
-    const prev = new Map<number, { from: number; ramp: boolean }>();
-    const heap = new Heap();
+    const { gArr, stamp, prevArr, prevRamp, heap } = this;
+    const cur = ++this.cur;
+    heap.clear();
     const h = (i: number, j: number) => Math.abs(i - ti) + Math.abs(j - tj);
-    for (const s of tree) {
-      g.set(s, 0);
-      const L = Math.floor(s / S);
-      const r = s - L * S;
-      heap.push(h(r % W, Math.floor(r / W)), s);
+    for (const s0 of tree) {
+      gArr[s0] = 0;
+      stamp[s0] = cur;
+      prevArr[s0] = -1;
+      const L = Math.floor(s0 / S);
+      const r = s0 - L * S;
+      heap.push(h(r % W, Math.floor(r / W)), s0);
     }
-    const ok = (L: number, i: number, j: number) => {
-      const o = this.nodeUse[L][this.node(i, j)];
-      return o === FREE || o === n;
+    const nodeUse = this.nodeUse;
+    const edgeUse = this.edgeUse;
+    const NL = this.NL;
+    const relax = (from: number, to: number, cost: number, ramp: number, hh: number) => {
+      if (stamp[to] === cur && gArr[to] <= cost) return;
+      stamp[to] = cur;
+      gArr[to] = cost;
+      prevArr[to] = from;
+      prevRamp[to] = ramp;
+      heap.push(cost + hh, to);
     };
     while (heap.size) {
-      const { v } = heap.pop();
-      if (v % NLS === goalNode) {
+      heap.pop();
+      const v = heap.topV;
+      const c = Math.floor(v / NLS);
+      const vn = v - c * NLS;
+      if (vn === goalNode) {
         // walk back to the tree and commit every step
-        let cur = v;
+        let at = v;
         for (;;) {
-          const p = prev.get(cur);
-          if (!p) break;
-          this.commit(n, p.from % NLS, cur % NLS, p.ramp);
-          tree.add(cur % NLS);
-          cur = p.from;
+          const pf = prevArr[at];
+          if (pf < 0) break;
+          this.commit(n, pf % NLS, at % NLS, prevRamp[at] === 1);
+          tree.add(at % NLS);
+          at = pf;
         }
         tree.add(goalNode);
         return !this.bad;
       }
-      const c = Math.floor(v / NLS);
-      const vn = v % NLS;
       const L = Math.floor(vn / S);
       const r = vn - L * S;
-      const i = r % W;
       const j = Math.floor(r / W);
-      const gv = g.get(v)!;
-      const from = prev.get(v)?.from;
-      const fromR = from === undefined ? -1 : (from % NLS) % S;
+      const i = r - j * W;
+      const gv = gArr[v];
+      const from = prevArr[v];
+      const fromR = from < 0 ? -1 : (from % NLS) % S;
+      const nuL = nodeUse[L];
+      const euL = edgeUse[L];
       for (let d = 0; d < 4; d++) {
         const ni = i + DI[d];
         const nj = j + DJ[d];
-        if (!this.inb(ni, nj)) continue;
-        if (this.node(ni, nj) === fromR) continue; // never go back over the edge we just used (on another level)
-        const e = this.edge(i, j, d);
+        if (ni < 0 || nj < 0 || ni >= W || nj >= H) continue;
+        const nn = nj * W + ni;
+        if (nn === fromR) continue; // never go back over the edge we just used (on another level)
+        const e = d === 0 ? r : d === 1 ? S + r : d === 2 ? r - 1 : S + r - W;
+        if (euL[e] !== FREE) continue;
+        const hh = h(ni, nj);
         // a plain edge cell on level L, a ramp cell uses the two levels it joins
-        if (this.edgeUse[L][e] === FREE && ok(L, ni, nj)) this.relax(v, key(L, ni, nj, 0), gv + 1, false, g, prev, heap, h(ni, nj));
+        const o = nuL[nn];
+        if (o === FREE || o === n) relax(v, L * S + nn, gv + 1, 0, hh);
         if (c >= 2) continue;
         // ramps to the neighbouring levels: the level above the low end must stay free (air above the dust)
-        if (L + 1 < this.NL && this.edgeUse[L][e] === FREE && this.edgeUse[L + 1][e] === FREE && this.upFree(L + 1, i, j, n) && ok(L + 1, ni, nj)) this.relax(v, key(L + 1, ni, nj, c + 1), gv + 4, true, g, prev, heap, h(ni, nj));
-        if (L > 0 && this.edgeUse[L][e] === FREE && this.edgeUse[L - 1][e] === FREE && this.upFree(L, ni, nj, n) && ok(L - 1, ni, nj)) this.relax(v, key(L - 1, ni, nj, c + 1), gv + 4, true, g, prev, heap, h(ni, nj));
+        if (L + 1 < NL && edgeUse[L + 1][e] === FREE && this.upFree(L + 1, i, j, n)) {
+          const o2 = nodeUse[L + 1][nn];
+          if (o2 === FREE || o2 === n) relax(v, (c + 1) * NLS + (L + 1) * S + nn, gv + 4, 1, hh);
+        }
+        if (L > 0 && edgeUse[L - 1][e] === FREE && this.upFree(L, ni, nj, n)) {
+          const o2 = nodeUse[L - 1][nn];
+          if (o2 === FREE || o2 === n) relax(v, (c + 1) * NLS + (L - 1) * S + nn, gv + 4, 1, hh);
+        }
       }
     }
     return false;
-  }
-  private relax(from: number, to: number, cost: number, ramp: boolean, g: Map<number, number>, prev: Map<number, { from: number; ramp: boolean }>, heap: Heap, hh: number) {
-    const old = g.get(to);
-    if (old !== undefined && old <= cost) return;
-    g.set(to, cost);
-    prev.set(to, { from, ramp });
-    heap.push(cost + hh, to);
   }
   private commit(n: number, from: number, to: number, ramp: boolean) {
     const S = this.W * this.H;
@@ -367,32 +411,40 @@ export function layoutNetlist(nl: McNetlist, opts: LayoutOptions = {}): LayoutRe
   // every plan gets its first layout that routes; the one with the smallest footprint wins (a few plans are tried, not all)
   let best: LayoutResult | undefined;
   let tried = 0;
+  // a failed attempt costs as much as a whole routing: big circuits try fewer plans (the first plans are the most likely ones to fit)
+  const maxTried = nl.gates.length > 400 ? 1 : nl.gates.length > 200 ? 2 : 4;
   const area = (r: LayoutResult) => Math.sqrt(r.stats.sizeX * r.stats.sizeZ) * 0.6 + Math.max(r.stats.sizeX, r.stats.sizeZ) * 0.4;
-  for (const plan of plans) {
-    if (tried >= 4) break;
-    let found: LayoutResult | undefined;
-    search: for (const pitch of pitches) {
-      for (const xgap of plan.fy > 1 ? [0, 2, 4] : [0]) {
-        for (const order of ['near', 'far'] as const) {
-          const prm: Params = { pitch, order, NL: levels, colors, fx: plan.fx, fy: plan.fy, xgap, modules: new Map() };
-          const g = buildGeo(nl, prm, false);
-          if ('error' in g) {
-            last = g.error;
-            continue;
+  // pass 1 tries the 'near' order only (a failed attempt costs as much as a whole routing); the 'far' order is a last resort when nothing routed at all
+  for (const orders of [['near'], ['far']] as const) {
+    if (best) break;
+    for (const plan of plans) {
+      if (tried >= maxTried) break;
+      let found: LayoutResult | undefined;
+      search: for (const pitch of pitches) {
+        for (const xgap of plan.fy > 1 ? [0, 2, 4] : [0]) {
+          for (const order of orders) {
+            const prm: Params = { pitch, order, NL: levels, colors, fx: plan.fx, fy: plan.fy, xgap, modules: new Map() };
+            const t0 = Date.now();
+            const g = buildGeo(nl, prm, false);
+            if ((globalThis as { MCDEBUG?: boolean }).MCDEBUG) console.log('try', JSON.stringify(plan), pitch, xgap, order, 'error' in g ? g.error.slice(0, 60) : 'ok', Date.now() - t0, 'ms');
+            if ('error' in g) {
+              last = g.error;
+              continue;
+            }
+            const r = assemble(nl, g, prm);
+            if ('error' in r) {
+              last = r.error;
+              continue;
+            }
+            found = r;
+            break search;
           }
-          const r = assemble(nl, g, prm);
-          if ('error' in r) {
-            last = r.error;
-            continue;
-          }
-          found = r;
-          break search;
         }
       }
+      if (!found) continue;
+      tried++;
+      if (!best || area(found) < area(best)) best = found;
     }
-    if (!found) continue;
-    tried++;
-    if (!best || area(found) < area(best)) best = found;
   }
   return best ?? { error: last };
 }
@@ -510,7 +562,7 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
       put(ins, outRows);
       cols[0] = [...outs, ...ins];
       maxCursor = Math.max(maxCursor, endRow);
-      const w0 = PX + 3; // the wall stands a little apart from the circuit
+      const w0 = PX + 3 + Number((globalThis as { PGAP?: number }).PGAP ?? 0) * Math.ceil(nPanel / 4); // the wall stands a little apart from the circuit; the wires of all its switches and lamps need room to fan out
       maxRight = Math.max(maxRight, w0);
       colX.push(w0);
       startX = w0;
