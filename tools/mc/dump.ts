@@ -2,10 +2,13 @@
 import { exportMinecraft } from '../../src/core/mc';
 import { BUILTIN_DEFS } from '../../src/core/parts/library';
 import { buildAdder } from '../demos';
+import { buildSrLatch } from './demos';
 const [, , , x0s, x1s, z0s, z1s] = process.argv;
-const p = buildAdder(0, 0, 0);
+const which = process.argv[2];
+const p = which === 'latch' ? buildSrLatch() : buildAdder(0, 0, 0);
+const floors = Number(process.env.FLOORS ?? 0);
 const defs = new Map([...BUILTIN_DEFS, ...p.customDefs].map((d) => [d.id, d]));
-const r = exportMinecraft(p.sheets[0], defs, { name: 'adder' });
+const r = exportMinecraft(p.sheets[0], defs, { name: 'adder', floors });
 if ('errors' in r) throw new Error(r.errors.join());
 const g = r.layout.grid;
 const ch = (b: string) => {

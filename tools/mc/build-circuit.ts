@@ -34,13 +34,18 @@ const circuits: Record<string, Project> = {
   showcase: buildGateShowcase(),
   ripple2: buildRippleAdder(2),
   srlatch: buildSrLatch(),
+  // the same circuits spread over floors
+  adderF3: buildAdder(),
+  showcaseF4: buildGateShowcase(),
+  latchF2: buildSrLatch(),
 };
+const FLOORS: Record<string, number> = { adderF3: 3, showcaseF4: 4, latchF2: 2 };
 const only = process.argv[2];
 for (const [name, project] of Object.entries(circuits)) {
   if (only && only !== name) continue;
   const defs = new Map([...BUILTIN_DEFS, ...project.customDefs].map((d) => [d.id, d]));
   const sheet = project.sheets[0];
-  const r = exportMinecraft(sheet, defs, { name });
+  const r = exportMinecraft(sheet, defs, { name, floors: FLOORS[name] });
   if ('errors' in r) {
     console.log(name, 'ERROR', r.errors);
     process.exitCode = 1;
@@ -54,7 +59,7 @@ for (const [name, project] of Object.entries(circuits)) {
     vectors.push({ nets: Array.from(v), in: Object.fromEntries(nl.inputs.map((i) => [i.id, vals.get(i.id) ?? 0])), out: Object.fromEntries(nl.outputs.map((o) => [o.id, v[o.net]])) });
     return v;
   };
-  if (name === 'srlatch') {
+  if (name === 'srlatch' || name === 'latchF2') {
     // a latch remembers: apply the steps in order, every step starts from the previous state
     let prev: Uint8Array | undefined;
     for (const [sv, rv] of [[1, 0], [0, 0], [0, 1], [0, 0], [1, 0], [0, 0], [0, 1], [0, 0]]) prev = row(new Map<string, 0 | 1>([['sS', sv as 0 | 1], ['sR', rv as 0 | 1]]), prev);

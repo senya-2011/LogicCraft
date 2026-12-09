@@ -53,6 +53,8 @@ export interface LayoutOptions {
   levels?: number;
   /** colour the blocks by the kind of gate and by wire level (default true) */
   colors?: boolean;
+  /** number of floors the gates are spread over (1..8); default: chosen so that the footprint is roughly square */
+  floors?: number;
 }
 
 interface Item {
@@ -62,12 +64,14 @@ interface Item {
   /** node of the block / device (for a macro: its top-left node, the corner of its ring) */
   ni: number;
   nj: number;
+  /** wire level of the floor the item stands on (0 = ground) */
+  lv: number;
 }
 
 interface Net {
   id: number;
-  source?: { i: number; j: number; kind: 'gate' | 'in' | 'macro' };
-  sinks: { i: number; j: number }[];
+  source?: { i: number; j: number; lv: number; kind: 'gate' | 'in' | 'macro' };
+  sinks: { i: number; j: number; lv: number }[];
 }
 
 const DI = [1, 0, -1, 0];
@@ -126,7 +130,7 @@ class Router {
   /** owner of node (level, i, j): FREE, BLOCK or a net id */
   nodeUse: Int32Array[];
   /** owner of the edge (horizontal then vertical) */
-  edgeUse: Int32Array;
+  edgeUse: Int32Array[];
   segs = new Map<number, Seg[]>();
   /** set when a ramp would have to share its low node with a level 1 wire of the same net */
   bad = false;
@@ -136,7 +140,7 @@ class Router {
     this.H = H;
     this.NL = NL;
     this.nodeUse = Array.from({ length: NL }, () => new Int32Array(W * H).fill(FREE));
-    this.edgeUse = new Int32Array(2 * W * H).fill(FREE);
+    this.edgeUse = Array.from({ length: NL }, () => new Int32Array(2 * W * H).fill(FREE));
   }
   node(i: number, j: number): number {
     return j * this.W + i;
@@ -151,18 +155,20 @@ class Router {
   /** the node above a ramp's low end must stay empty (it may be reserved for the net itself) */
   private upFree(L: number, i: number, j: number, n: number): boolean {
     const u = this.nodeUse[L][this.node(i, j)];
-    return u === FREE || u === n;
+    return u === FREE || u === -(n + 3); // -(n+3): kept free above a terminal of net n for its own ramp
   }
   inb(i: number, j: number): boolean {
     return i >= 0 && j >= 0 && i < this.W && j < this.H;
   }
-  /** connect `sink` (level 0 node) to the already routed part of net n; false when impossible */
-  route(n: number, tree: Set<number>, ti: number, tj: number): boolean {
+  /** connect `sink` (a node on level tl) to the already routed part of net n; false when impossible */
+  route(n: number, tree: Set<number>, tl: number, ti: number, tj: number): boolean {
     const { W, H } = this;
     const S = W * H;
-    const key = (L: number, i: number, j: number) => L * S + j * W + i;
-    const goal = key(0, ti, tj);
-    if (tree.has(goal)) return true;
+    const NLS = this.NL * S;
+    // a state is (ramps in a row, level, node): a climb needs a flat cell (with a repeater) after two ramps, the signal would die
+    const key = (L: number, i: number, j: number, c = 0) => c * NLS + L * S + j * W + i;
+    const goalNode = tl * S + tj * W + ti;
+    if (tree.has(goalNode)) return true;
     const g = new Map<number, number>();
     const prev = new Map<number, { from: number; ramp: boolean }>();
     const heap = new Heap();
@@ -179,37 +185,40 @@ class Router {
     };
     while (heap.size) {
       const { v } = heap.pop();
-      if (v === goal) {
+      if (v % NLS === goalNode) {
         // walk back to the tree and commit every step
         let cur = v;
         for (;;) {
           const p = prev.get(cur);
           if (!p) break;
-          this.commit(n, p.from, cur, p.ramp);
-          tree.add(cur);
+          this.commit(n, p.from % NLS, cur % NLS, p.ramp);
+          tree.add(cur % NLS);
           cur = p.from;
         }
-        tree.add(goal);
+        tree.add(goalNode);
         return !this.bad;
       }
-      const L = Math.floor(v / S);
-      const r = v - L * S;
+      const c = Math.floor(v / NLS);
+      const vn = v % NLS;
+      const L = Math.floor(vn / S);
+      const r = vn - L * S;
       const i = r % W;
       const j = Math.floor(r / W);
       const gv = g.get(v)!;
       const from = prev.get(v)?.from;
-      const fromR = from === undefined ? -1 : from - Math.floor(from / S) * S;
+      const fromR = from === undefined ? -1 : (from % NLS) % S;
       for (let d = 0; d < 4; d++) {
         const ni = i + DI[d];
         const nj = j + DJ[d];
         if (!this.inb(ni, nj)) continue;
         if (this.node(ni, nj) === fromR) continue; // never go back over the edge we just used (on another level)
-        if (this.edgeUse[this.edge(i, j, d)] !== FREE) continue;
-        // plain edge on the same level
-        if (ok(L, ni, nj)) this.relax(v, key(L, ni, nj), gv + 1, false, g, prev, heap, h(ni, nj));
+        const e = this.edge(i, j, d);
+        // a plain edge cell on level L, a ramp cell uses the two levels it joins
+        if (this.edgeUse[L][e] === FREE && ok(L, ni, nj)) this.relax(v, key(L, ni, nj, 0), gv + 1, false, g, prev, heap, h(ni, nj));
+        if (c >= 2) continue;
         // ramps to the neighbouring levels: the level above the low end must stay free (air above the dust)
-        if (L + 1 < this.NL && this.upFree(L + 1, i, j, n) && ok(L + 1, ni, nj)) this.relax(v, key(L + 1, ni, nj), gv + 4, true, g, prev, heap, h(ni, nj));
-        if (L > 0 && this.upFree(L, ni, nj, n) && ok(L - 1, ni, nj)) this.relax(v, key(L - 1, ni, nj), gv + 4, true, g, prev, heap, h(ni, nj));
+        if (L + 1 < this.NL && this.edgeUse[L][e] === FREE && this.edgeUse[L + 1][e] === FREE && this.upFree(L + 1, i, j, n) && ok(L + 1, ni, nj)) this.relax(v, key(L + 1, ni, nj, c + 1), gv + 4, true, g, prev, heap, h(ni, nj));
+        if (L > 0 && this.edgeUse[L][e] === FREE && this.edgeUse[L - 1][e] === FREE && this.upFree(L, ni, nj, n) && ok(L - 1, ni, nj)) this.relax(v, key(L - 1, ni, nj, c + 1), gv + 4, true, g, prev, heap, h(ni, nj));
       }
     }
     return false;
@@ -232,16 +241,19 @@ class Router {
     const b = dec(to);
     let d = 0;
     for (; d < 4; d++) if (a[1] + DI[d] === b[1] && a[2] + DJ[d] === b[2]) break;
-    if (this.edgeUse[this.edge(a[1], a[2], d)] !== FREE) this.bad = true; // the same edge used twice in one path
-    this.edgeUse[this.edge(a[1], a[2], d)] = n;
+    const e = this.edge(a[1], a[2], d);
+    for (const L of ramp ? [a[0], b[0]] : [a[0]]) {
+      if (this.edgeUse[L][e] !== FREE) this.bad = true; // the same cell used twice in one path
+      this.edgeUse[L][e] = n;
+    }
     this.nodeUse[a[0]][this.node(a[1], a[2])] = n;
     this.nodeUse[b[0]][this.node(b[1], b[2])] = n;
     if (ramp) {
       // the low end needs air above its dust: nobody may use the next level there
       const low = a[0] < b[0] ? a : b;
       const up = this.nodeUse[low[0] + 1][this.node(low[1], low[2])];
-      if (up !== FREE && up !== n) this.bad = true;
-      this.nodeUse[low[0] + 1][this.node(low[1], low[2])] = BLOCK;
+      if (up !== FREE && up !== -(n + 3)) this.bad = true;
+      if (up === FREE) this.nodeUse[low[0] + 1][this.node(low[1], low[2])] = BLOCK;
     }
     const list = this.segs.get(n) ?? [];
     list.push({ a, b, ramp });
@@ -298,7 +310,21 @@ interface Params {
   order: 'near' | 'far';
   NL: number;
   colors: boolean;
+  floors: number; // 0 = auto
   modules: Map<string, Geo>;
+}
+
+/** number of floors that makes the footprint roughly square (1 when there are tiles or few gates) */
+function autoFloors(nl: McNetlist, pitch: number): number {
+  if (nl.macros.length) return 1;
+  const level = depthsOf(nl);
+  const maxLevel = level.reduce((m, x) => Math.max(m, x), 0);
+  const count = new Array(maxLevel + 2).fill(0);
+  count[0] = nl.inputs.length;
+  level.forEach((l) => count[l]++);
+  count[maxLevel + 1] = nl.outputs.length;
+  const tallest = Math.max(...count) * pitch;
+  return Math.max(1, Math.min(8, Math.round(tallest / (count.length * pitch))));
 }
 
 export function layoutNetlist(nl: McNetlist, opts: LayoutOptions = {}): LayoutResult | { error: string } {
@@ -307,8 +333,12 @@ export function layoutNetlist(nl: McNetlist, opts: LayoutOptions = {}): LayoutRe
   const colors = opts.colors ?? true;
   let last = 'routing failed';
   for (const pitch of pitches) {
+    // as many floors as make the footprint roughly square, then fewer when the wires do not fit
+    const f0 = opts.floors ? Math.min(8, opts.floors) : autoFloors(nl, pitch);
+    const cands = opts.floors ? [f0] : [...new Set([f0, Math.ceil(f0 / 2), 1].filter((f) => f <= f0))];
+    for (const F of cands)
     for (const order of ['near', 'far'] as const) {
-      const prm: Params = { pitch, order, NL: levels, colors, modules: new Map() };
+      const prm: Params = { pitch, order, NL: levels, colors, floors: F, modules: new Map() };
       const g = buildGeo(nl, prm, false);
       if ('error' in g) {
         last = g.error;
@@ -326,7 +356,8 @@ export function layoutNetlist(nl: McNetlist, opts: LayoutOptions = {}): LayoutRe
 }
 
 function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error: string } {
-  const { pitch, NL, colors } = prm;
+  const { pitch, colors } = prm;
+  const K = 3; // wire levels per floor
   const PX = pitch;
   const PY = pitch;
   const G = nl.gates.length;
@@ -348,10 +379,10 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
 
   // ---- placement: columns by logic depth, rows by barycentre of the nets that feed an item ----
   const cols: Item[][] = Array.from({ length: maxLevel + 2 }, () => []);
-  nl.inputs.forEach((_, idx) => cols[0].push({ kind: 'in', idx, col: 0, ni: 0, nj: 0 }));
-  nl.gates.forEach((_, idx) => cols[level[idx]].push({ kind: 'gate', idx, col: level[idx], ni: 0, nj: 0 }));
-  nl.macros.forEach((_, idx) => cols[level[G + idx]].push({ kind: 'macro', idx, col: level[G + idx], ni: 0, nj: 0 }));
-  nl.outputs.forEach((_, idx) => cols[maxLevel + 1].push({ kind: 'out', idx, col: maxLevel + 1, ni: 0, nj: 0 }));
+  nl.inputs.forEach((_, idx) => cols[0].push({ kind: 'in', idx, col: 0, ni: 0, nj: 0, lv: 0 }));
+  nl.gates.forEach((_, idx) => cols[level[idx]].push({ kind: 'gate', idx, col: level[idx], ni: 0, nj: 0, lv: 0 }));
+  nl.macros.forEach((_, idx) => cols[level[G + idx]].push({ kind: 'macro', idx, col: level[G + idx], ni: 0, nj: 0, lv: 0 }));
+  nl.outputs.forEach((_, idx) => cols[maxLevel + 1].push({ kind: 'out', idx, col: maxLevel + 1, ni: 0, nj: 0, lv: 0 }));
   // which output does each item (mostly) serve? Items of one output stay together: inputs are ordered by it
   const keyOf = new Map<string, number>();
   {
@@ -378,6 +409,13 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
   }
   const keyFor = (it: Item): number => keyOf.get(`${it.kind === 'in' ? 'i' : it.kind === 'gate' ? 'g' : 'm'}${it.idx}`) ?? 1e6 + it.idx;
   const hasMacro = nl.macros.length > 0;
+  // floors: columns without tiles are cut into F stacks standing on top of each other (levels 0, K, 2K, ...)
+  const foldable = (c: number) => !isModule && !cols[c].some((it) => it.kind === 'macro');
+  let F = 1;
+  if (!isModule) {
+    F = Math.max(1, Math.min(8, prm.floors));
+  }
+  const NL = isModule ? prm.NL : Math.max(prm.NL, F > 1 ? F * K : 0);
   const CH = Math.max(PX, 5); // free channels around tiles: wires of other nets run there
   const yOf = new Map<number, number>(); // net -> node row of its driver
   const colX: number[] = [0];
@@ -398,8 +436,15 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
     cols[c] = keyed.map((k) => k.it);
     let colW = PX;
     for (const it of cols[c]) if (it.kind === 'macro') colW = Math.max(colW, childGeo[it.idx].W + CH);
-    let cursor = isModule ? 1 : hasMacro ? CH : 0; // a module keeps its top ring row free
-    for (const it of cols[c]) {
+    const nF = foldable(c) ? F : 1;
+    const start = isModule ? 1 : hasMacro ? CH : 0; // a module keeps its top ring row free
+    const curs: number[] = new Array(nF).fill(start);
+    const total = cols[c].length;
+    let cursor = start;
+    cols[c].forEach((it, k) => {
+      const fl = Math.min(nF - 1, Math.floor((k * nF) / total));
+      it.lv = fl * K;
+      cursor = curs[fl];
       it.ni = colX[c] + 1;
       if (it.kind === 'macro') {
         const g = childGeo[it.idx];
@@ -416,8 +461,9 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
         if (out >= 0) yOf.set(out, it.nj);
         cursor = it.nj - 1 + PY;
       }
-    }
-    maxCursor = Math.max(maxCursor, cursor);
+      curs[fl] = cursor;
+    });
+    maxCursor = Math.max(maxCursor, ...curs);
     colX.push(colX[c] + colW);
   }
   const lastCol = cols.length - 1;
@@ -427,11 +473,15 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
   const R = new Router(W, H, NL);
   const nets: Net[] = Array.from({ length: nl.netCount }, (_, id) => ({ id, sinks: [] }));
   const gateSlots = new Map<number, { dir: number; net: number }[]>(); // gate -> input slots (dir: 2 W, 3 N, 1 S)
-  const blockEdge = (i: number, j: number, d: number) => {
-    R.edgeUse[R.edge(i, j, d)] = BLOCK;
+  /** close the cell between node (i,j) and its neighbour on levels lo..hi (default: all) */
+  const blockEdge = (i: number, j: number, d: number, lo = 0, hi = NL - 1) => {
+    for (let L = lo; L <= Math.min(hi, NL - 1); L++) R.edgeUse[L][R.edge(i, j, d)] = BLOCK;
   };
-  const blockNode = (i: number, j: number) => {
-    for (let L = 0; L < NL; L++) R.nodeUse[L][R.node(i, j)] = BLOCK;
+  const blockNode = (i: number, j: number, lv = 0) => {
+    // without floors the whole column is closed; with floors only the span of the floor (wires of other floors pass elsewhere)
+    const lo = F > 1 ? lv : 0;
+    const hi = F > 1 ? Math.min(NL - 1, lv + K - 1) : NL - 1;
+    for (let L = lo; L <= hi; L++) R.nodeUse[L][R.node(i, j)] = BLOCK;
   };
   if (isModule) {
     // the ring of nodes around a module belongs to whoever places it: no wire of the module may use it
@@ -452,30 +502,30 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
           blockNode(i, j);
           for (let d = 0; d < 4; d++) blockEdge(i, j, d);
         }
-        m.inputs.forEach((net, k) => nets[net].sinks.push({ i: ni, j: nj + g.inPorts[k].j }));
+        m.inputs.forEach((net, k) => nets[net].sinks.push({ i: ni, j: nj + g.inPorts[k].j, lv: 0 }));
         m.outputs.forEach((net, k) => {
-          nets[net].source = { i: ni + g.W - 1, j: nj + g.outPorts[k].j, kind: 'macro' };
+          nets[net].source = { i: ni + g.W - 1, j: nj + g.outPorts[k].j, lv: 0, kind: 'macro' };
         });
         continue;
       }
-      blockNode(ni, nj);
+      blockNode(ni, nj, it.lv);
       if (it.kind === 'gate') {
         const g = nl.gates[it.idx];
         const dirs = [2, 3, 1];
         const sl = g.inputs.map((net, k) => ({ dir: dirs[k], net }));
         gateSlots.set(it.idx, sl);
         for (const s of sl) {
-          blockEdge(ni, nj, s.dir);
-          nets[s.net].sinks.push({ i: ni + DI[s.dir], j: nj + DJ[s.dir] });
+          blockEdge(ni, nj, s.dir, it.lv, it.lv);
+          nets[s.net].sinks.push({ i: ni + DI[s.dir], j: nj + DJ[s.dir], lv: it.lv });
         }
-        blockEdge(ni, nj, 0);
-        nets[g.output].source = { i: ni + 1, j: nj, kind: 'gate' };
+        blockEdge(ni, nj, 0, it.lv, it.lv + 1);
+        nets[g.output].source = { i: ni + 1, j: nj, lv: it.lv, kind: 'gate' };
       } else if (it.kind === 'in') {
-        blockEdge(ni, nj, 0);
-        nets[nl.inputs[it.idx].net].source = { i: ni + 1, j: nj, kind: 'in' };
+        blockEdge(ni, nj, 0, it.lv, it.lv);
+        nets[nl.inputs[it.idx].net].source = { i: ni + 1, j: nj, lv: it.lv, kind: 'in' };
       } else {
-        blockEdge(ni, nj, 2);
-        nets[nl.outputs[it.idx].net].sinks.push({ i: ni - 1, j: nj });
+        blockEdge(ni, nj, 2, it.lv, it.lv);
+        nets[nl.outputs[it.idx].net].sinks.push({ i: ni - 1, j: nj, lv: it.lv });
       }
     }
   }
@@ -485,11 +535,11 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
     const terms = [...(n.source ? [n.source] : []), ...n.sinks];
     for (const t of terms) {
       const idx = R.node(t.i, t.j);
-      const cur = R.nodeUse[0][idx];
+      const cur = R.nodeUse[t.lv][idx];
       if (cur !== FREE && cur !== n.id) return { error: `two terminals collide at node ${t.i},${t.j} (owner ${cur}, net ${n.id}, ${isModule ? 'module' : 'top'})` };
-      R.nodeUse[0][idx] = routed(n) ? n.id : BLOCK;
+      R.nodeUse[t.lv][idx] = routed(n) ? n.id : BLOCK;
       // nobody may cross over a terminal on the next level: its own wire needs a way up
-      if (routed(n) && NL > 1 && R.nodeUse[1][idx] === FREE) R.nodeUse[1][idx] = n.id;
+      if (routed(n) && t.lv + 1 < NL && R.nodeUse[t.lv + 1][idx] === FREE) R.nodeUse[t.lv + 1][idx] = -(n.id + 3);
     }
   }
 
@@ -498,12 +548,12 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
   const dist = (n: Net) => Math.max(...n.sinks.map((s) => Math.abs(s.i - n.source!.i) + Math.abs(s.j - n.source!.j)));
   todo.sort((a, b) => (prm.order === 'near' ? dist(a) - dist(b) : dist(b) - dist(a)));
   for (const n of todo) {
-    const tree = new Set<number>([R.node(n.source!.i, n.source!.j)]);
+    const tree = new Set<number>([n.source!.lv * W * H + R.node(n.source!.i, n.source!.j)]);
     const sinks = [...n.sinks].sort((a, b) => Math.abs(a.i - n.source!.i) + Math.abs(a.j - n.source!.j) - (Math.abs(b.i - n.source!.i) + Math.abs(b.j - n.source!.j)));
-    for (const t of sinks) if (!R.route(n.id, tree, t.i, t.j)) {
+    for (const t of sinks) if (!R.route(n.id, tree, t.lv, t.i, t.j)) {
       if ((globalThis as { MCDEBUG?: boolean }).MCDEBUG) {
         const o = (i: number, j: number) => [...Array(NL).keys()].map((L) => (R.inb(i, j) ? R.nodeUse[L][R.node(i, j)] : 'x')).join('/');
-        const e = (i: number, j: number, d: number) => (R.inb(i + DI[d], j + DJ[d]) ? R.edgeUse[R.edge(i, j, d)] : 'x');
+        const e = (i: number, j: number, d: number) => (R.inb(i + DI[d], j + DJ[d]) ? R.edgeUse[0][R.edge(i, j, d)] : 'x');
         console.log('sink', t.i, t.j, 'net', n.id, 'self', o(t.i, t.j));
         for (let d = 0; d < 4; d++) console.log(' dir', d, 'node', o(t.i + DI[d], t.j + DJ[d]), 'edge', e(t.i, t.j, d));
         console.log('src', n.source!.i, n.source!.j, 'tree size', tree.size);
@@ -548,41 +598,54 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
       }
       const x = 2 * it.ni;
       const z = 2 * it.nj;
+      const y = 2 * it.lv + 1;
+      // on an upper floor everything stands on a support block of that floor's colour
+      const under = (ux: number, uz: number) => {
+        if (it.lv > 0) grid.set(ux, y - 1, uz, supportBlock(it.lv));
+      };
       if (it.kind === 'gate') {
         const g = nl.gates[it.idx];
-        grid.set(x, 1, z, gateBlock(g.role));
-        geo.torches.push({ x: x + 1, y: 1, z, net: g.output });
-        grid.set(x + 1, 1, z, blockString('minecraft:redstone_wall_torch', { facing: 'east', lit: false }));
-        if (nets[g.output].sinks.length) geo.sources.push({ x: x + 2, y: 1, z, net: g.output });
+        under(x, z);
+        grid.set(x, y, z, gateBlock(g.role));
+        geo.torches.push({ x: x + 1, y, z, net: g.output });
+        grid.set(x + 1, y, z, blockString('minecraft:redstone_wall_torch', { facing: 'east', lit: false }));
+        if (nets[g.output].sinks.length) geo.sources.push({ x: x + 2, y, z, net: g.output });
         for (const s of gateSlots.get(it.idx)!) {
           const [cx, cz] = cell(it.ni, it.nj, s.dir);
-          if (nets[s.net].source) putDust(cx, 1, cz, s.net);
+          if (nets[s.net].source) {
+            under(cx, cz);
+            putDust(cx, y, cz, s.net);
+          }
         }
       } else if (it.kind === 'in') {
         const inp = nl.inputs[it.idx];
         geo.inPorts[it.idx].j = it.nj;
         if (isModule) {
-          grid.set(x, 1, z, portRepeater);
+          grid.set(x, y, z, portRepeater);
         } else {
           const block = inp.kind === 'lever' ? blockString('minecraft:lever', { face: 'floor', facing: 'east', powered: false }) : inp.kind === 'button' ? blockString('minecraft:stone_button', { face: 'floor', facing: 'east', powered: false }) : 'minecraft:redstone_block';
-          grid.set(x, 1, z, block);
-          if (colors) grid.set(x, 0, z, conc(INPUT_COLOR));
-          geo.inputs.push({ id: inp.id, name: inp.name, partId: inp.partId, kind: inp.kind, initial: inp.initial, x, y: 1, z });
+          grid.set(x, y, z, block);
+          grid.set(x, y - 1, z, colors ? conc(INPUT_COLOR) : STONE);
+          geo.inputs.push({ id: inp.id, name: inp.name, partId: inp.partId, kind: inp.kind, initial: inp.initial, x, y, z });
         }
         if (nets[inp.net].sinks.length) {
-          putDust(x + 1, 1, z, inp.net);
-          if (!isModule) geo.sources.push({ x: x + 1, y: 1, z, net: inp.net });
+          under(x + 1, z);
+          putDust(x + 1, y, z, inp.net);
+          if (!isModule) geo.sources.push({ x: x + 1, y, z, net: inp.net });
         }
       } else {
         const o = nl.outputs[it.idx];
         geo.outPorts[it.idx].j = it.nj;
-        if (isModule) grid.set(x, 1, z, portRepeater);
+        if (isModule) grid.set(x, y, z, portRepeater);
         else {
-          grid.set(x, 1, z, blockString('minecraft:redstone_lamp', { lit: false }));
-          if (colors) grid.set(x, 0, z, conc(OUTPUT_COLOR));
-          geo.outputs.push({ id: o.id, name: o.name, partId: o.partId, x, y: 1, z });
+          grid.set(x, y, z, blockString('minecraft:redstone_lamp', { lit: false }));
+          grid.set(x, y - 1, z, colors ? conc(OUTPUT_COLOR) : STONE);
+          geo.outputs.push({ id: o.id, name: o.name, partId: o.partId, x, y, z });
         }
-        if (nets[o.net].source) putDust(x - 1, 1, z, o.net);
+        if (nets[o.net].source) {
+          under(x - 1, z);
+          putDust(x - 1, y, z, o.net);
+        }
       }
     }
   }
@@ -599,8 +662,8 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
   };
   for (const n of nets) {
     if (!n.source || !n.sinks.length) continue;
-    putNode(0, n.source.i, n.source.j, n.id);
-    for (const s of n.sinks) putNode(0, s.i, s.j, n.id);
+    putNode(n.source.lv, n.source.i, n.source.j, n.id);
+    for (const s of n.sinks) putNode(s.lv, s.i, s.j, n.id);
   }
   for (const [net, segs] of R.segs) {
     for (const s of segs) {
@@ -628,7 +691,7 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
       link(seg.a, seg.b, seg);
       link(seg.b, seg.a, seg);
     }
-    const root: [number, number, number] = [0, n.source!.i, n.source!.j];
+    const root: [number, number, number] = [n.source!.lv, n.source!.i, n.source!.j];
     const stack = [{ s: root, p: n.source!.kind === 'gate' ? 15 : 14, reps: 0 }];
     const seen = new Set([key(root)]);
     let maxReps = 0;
@@ -821,7 +884,7 @@ function assemble(nl: McNetlist, top: Geo, prm: Params): LayoutResult | { error:
     grid,
     inputs: top.inputs,
     outputs: top.outputs,
-    stats: { gates: countGates(nl), repeaters, blocks: grid.count(), sizeX: grid.sx, sizeY: grid.sy, sizeZ: grid.sz, pitch: prm.pitch, levels: prm.NL, criticalPathTicks: top.critical },
+    stats: { gates: countGates(nl), repeaters, blocks: grid.count(), sizeX: grid.sx, sizeY: grid.sy, sizeZ: grid.sz, pitch: prm.pitch, levels: (grid.sy - 1) / 2, criticalPathTicks: top.critical },
     netValues: val,
     torches: top.torches,
     dustCells: top.dust.map((d) => {

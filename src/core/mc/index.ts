@@ -11,6 +11,7 @@ export interface McExportOptions {
   pitch?: number;
   /** floors of wires above each other (2..6, default 4) */
   levels?: number;
+  floors?: number;
   /** colour the blocks by gate kind and wire level (default true) */
   colors?: boolean;
 }
@@ -57,7 +58,7 @@ export function exportMinecraft(sheet: Sheet, defs: Map<string, PartDef>, opts: 
   const nl = lowerSheet(sheet, defs);
   if (nl.errors.length) return { errors: nl.errors };
   if (!nl.inputs.length && !nl.outputs.length) return { errors: ['The sheet has no switches, buttons or probes: there is nothing to build.'] };
-  const lay = layoutNetlist(nl, { pitch: opts.pitch, levels: opts.levels, colors: opts.colors });
+  const lay = layoutNetlist(nl, { pitch: opts.pitch, levels: opts.levels, floors: opts.floors, colors: opts.colors });
   if ('error' in lay) return { errors: [`The circuit could not be routed (${lay.error}). Try a smaller circuit.`] };
   const name = safe(opts.name ?? sheet.name, 'circuit');
   const namespace = safe(opts.namespace ?? 'logiccraft', 'logiccraft');
