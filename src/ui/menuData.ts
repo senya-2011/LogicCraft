@@ -168,7 +168,7 @@ function buildMenusRaw(recent: RecentItem[], docs: DocItem[]): MenuDef[] {
       ],
     },
     {
-      label: '&IDE',
+      label: 'C&ode',
       entries: [item('file.circuitText', '&Circuit Code Editor...'), item('text.reference', 'Code &Reference...')],
     },
     {
