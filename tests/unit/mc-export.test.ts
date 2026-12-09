@@ -1,0 +1,62 @@
+import { gunzipSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import { exportMinecraft } from '../../src/core/mc';
+import { crc32 } from '../../src/core/mc/nbt';
+import { BUILTIN_DEFS } from '../../src/core/parts/library';
+import { buildAdder } from '../../tools/demos';
+
+const defs = new Map(BUILTIN_DEFS.map((d) => [d.id, d]));
+
+describe('minecraft export', () => {
+  const project = buildAdder(0, 0, 0);
+  const r = exportMinecraft(project.sheets[0], new Map([...defs, ...project.customDefs.map((d) => [d.id, d] as const)]), { name: 'Full Adder!' });
+
+  it('exports the full adder', () => {
+    expect('errors' in r).toBe(false);
+    if ('errors' in r) return;
+    expect(r.name).toBe('full_adder');
+    expect(r.stats.gates).toBeGreaterThan(5);
+    expect(r.layout.inputs).toHaveLength(3);
+    expect(r.layout.outputs).toHaveLength(2);
+  });
+
+  it('writes a readable gzip NBT structure', () => {
+    if ('errors' in r) throw new Error('export failed');
+    const raw = gunzipSync(r.nbt);
+    expect(raw[0]).toBe(10); // compound
+    expect(new TextDecoder().decode(raw)).toContain('DataVersion');
+    expect(new TextDecoder().decode(raw)).toContain('minecraft:redstone_wire');
+  });
+
+  it('writes a zip with the datapack files and valid checksums', () => {
+    if ('errors' in r) throw new Error('export failed');
+    const z = r.zip;
+    expect([...z.slice(0, 4)]).toEqual([0x50, 0x4b, 0x03, 0x04]);
+    const dv = new DataView(z.buffer, z.byteOffset, z.byteLength);
+    const end = z.length - 22;
+    expect(dv.getUint32(end, true)).toBe(0x06054b50);
+    expect(dv.getUint16(end + 10, true)).toBe(4);
+    let off = dv.getUint32(end + 16, true);
+    const names: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      expect(dv.getUint32(off, true)).toBe(0x02014b50);
+      const crc = dv.getUint32(off + 16, true);
+      const size = dv.getUint32(off + 24, true);
+      const nameLen = dv.getUint16(off + 28, true);
+      const lho = dv.getUint32(off + 42, true);
+      names.push(new TextDecoder().decode(z.slice(off + 46, off + 46 + nameLen)));
+      const start = lho + 30 + dv.getUint16(lho + 26, true);
+      expect(crc32(z.slice(start, start + size))).toBe(crc);
+      off += 46 + nameLen;
+    }
+    expect(names).toContain('pack.mcmeta');
+    expect(names).toContain('data/logiccraft/structure/full_adder.nbt');
+    expect(names).toContain('data/logiccraft/function/place_full_adder.mcfunction');
+  });
+
+  it('reports sheets without inputs or outputs', () => {
+    const empty = { ...project.sheets[0], parts: [], wires: [], labels: [] };
+    const e = exportMinecraft(empty, defs);
+    expect('errors' in e).toBe(true);
+  });
+});

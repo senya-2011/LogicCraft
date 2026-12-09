@@ -1,0 +1,84 @@
+import type { PartDef, Sheet } from '../model';
+import { layoutNetlist, type LayoutResult } from './layout';
+import { lowerSheet } from './lower';
+import { MC_VERSION, DATA_VERSION, structureNbt } from './structure';
+import { zipStored } from './zip';
+
+export interface McExportOptions {
+  /** name of the structure and the datapack (lower case letters, digits and underscores are kept) */
+  name?: string;
+  namespace?: string;
+  pitch?: number;
+}
+
+export interface McExportResult {
+  /** datapack zip: put it into <world>/datapacks, /reload, then run /function <namespace>:place_<name> */
+  zip: Uint8Array;
+  /** the bare structure file */
+  nbt: Uint8Array;
+  /** description of the levers/lamps (positions relative to the structure corner) for scripts */
+  mapJson: string;
+  name: string;
+  namespace: string;
+  stats: LayoutResult['stats'];
+  layout: LayoutResult;
+  warnings: string[];
+}
+
+/** commands that re-place every torch of the circuit (relative to the structure corner, which is ~ ~-1 ~) */
+function refresh(lay: LayoutResult): string {
+  const g = lay.grid;
+  const lines: string[] = [];
+  for (let y = 0; y < g.sy; y++)
+    for (let z = 0; z < g.sz; z++)
+      for (let x = 0; x < g.sx; x++) {
+        const b = g.get(x, y, z);
+        if (!b.startsWith('minecraft:redstone_wall_torch')) continue;
+        const pos = `~${x || ''} ~${y - 1 || ''} ~${z || ''}`;
+        lines.push(`setblock ${pos} minecraft:air`, `setblock ${pos} ${b}`);
+      }
+  return lines.join('\n');
+}
+
+const safe = (s: string, fallback: string) => {
+  const t = s
+    .toLowerCase()
+    .replace(/[^a-z0-9_]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return t || fallback;
+};
+
+/** Turn a sheet of gates, switches and probes into a redstone structure for Minecraft Java Edition. */
+export function exportMinecraft(sheet: Sheet, defs: Map<string, PartDef>, opts: McExportOptions = {}): McExportResult | { errors: string[] } {
+  const nl = lowerSheet(sheet, defs);
+  if (nl.errors.length) return { errors: nl.errors };
+  if (!nl.inputs.length && !nl.outputs.length) return { errors: ['The sheet has no switches, buttons or probes: there is nothing to build.'] };
+  const lay = layoutNetlist(nl, { pitch: opts.pitch });
+  if ('error' in lay) return { errors: [`The circuit could not be routed (${lay.error}). Try a smaller circuit.`] };
+  const name = safe(opts.name ?? sheet.name, 'circuit');
+  const namespace = safe(opts.namespace ?? 'logiccraft', 'logiccraft');
+  const nbt = structureNbt(lay.grid);
+  const enc = new TextEncoder();
+  const map = {
+    format: 'logiccraft-minecraft-map',
+    minecraft: MC_VERSION,
+    dataVersion: DATA_VERSION,
+    name,
+    size: [lay.grid.sx, lay.grid.sy, lay.grid.sz],
+    note: 'Positions are relative to the structure corner (the block the structure is placed from). The floor is y=0, wires y=1..3.',
+    inputs: lay.inputs.map((i) => ({ id: i.id, name: i.name, kind: i.kind, initial: i.initial, pos: [i.x, i.y, i.z] })),
+    outputs: lay.outputs.map((o) => ({ id: o.id, name: o.name, pos: [o.x, o.y, o.z] })),
+    stats: lay.stats,
+  };
+  const mapJson = JSON.stringify(map, null, 2);
+  const files = [
+    { path: 'pack.mcmeta', data: enc.encode(JSON.stringify({ pack: { description: `LogicCraft export: ${name}`, pack_format: 94, min_format: 94, max_format: 94 } })) },
+    { path: `data/${namespace}/structure/${name}.nbt`, data: nbt },
+    {
+      path: `data/${namespace}/function/place_${name}.mcfunction`,
+      data: enc.encode(`# LogicCraft: builds the circuit "${name}" with its corner under your feet (the floor replaces the block below you)\nplace template ${namespace}:${name} ~ ~-1 ~\n# blocks placed from a structure are not re-evaluated: re-place every torch so that the whole circuit settles\n${refresh(lay)}\n`),
+    },
+    { path: `${name}.mcmap.json`, data: enc.encode(mapJson) },
+  ];
+  return { zip: zipStored(files), nbt, mapJson, name, namespace, stats: lay.stats, layout: lay, warnings: nl.warnings };
+}
