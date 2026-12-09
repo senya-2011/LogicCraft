@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { ClassicDialog } from './ClassicDialog';
-import { t } from '../i18n';
+import { getLang, t } from '../i18n';
+import { trText } from '../core/text/messages';
+import { trMc } from '../core/mc/messages';
 import { compileCircuit } from '../core/text/lang';
 import { evalNetlist, lowerSheet } from '../core/mc/lower';
 import { BUILTIN_MAP } from '../core/parts/library';
@@ -13,6 +15,14 @@ sum  = a ^ b ^ cin      # ~ not   & and   ^ xor   | or
 cout = (a & b) | (cin & (a ^ b))
 # functions: and or xor nand nor xnor not buf (any number of arguments)
 # a signal may be used before it is defined: q = nor(r, qn)  qn = nor(s, q)  is a latch`;
+
+const HELP_RU = `circuit полный сумматор
+in a, b, cin            # переключатели (in a = 1: сразу включён), button x: кнопка
+out sum, cout           # пробы (лампы)
+sum  = a ^ b ^ cin      # ~ не   & и   ^ xor   | или
+cout = (a & b) | (cin & (a ^ b))
+# функции: and or xor nand nor xnor not buf (сколько угодно аргументов)
+# сигнал можно использовать до определения: q = nor(r, qn)  qn = nor(s, q) - защёлка`;
 
 const REF: [string, string][] = [
   ['circuit full adder', 'Title of the circuit (optional).'],
@@ -51,7 +61,8 @@ export function TextCircuitDialog({
   onText: (text: string) => void;
   onClose: () => void;
 }) {
-  const [text, setText] = useState(initial || HELP);
+  const example = getLang() === 'ru' ? HELP_RU : HELP;
+  const [text, setText] = useState(initial || example);
   const [msg, setMsg] = useState('');
   const [tab, setTab] = useState<'sim' | 'ref'>(initialTab ?? 'sim');
   const [toggled, setToggled] = useState<Record<string, 0 | 1>>({});
@@ -70,12 +81,12 @@ export function TextCircuitDialog({
   const ok = !!compiled.project && !compiled.errors.length;
   return (
     <ClassicDialog
-      title={t('Circuit text')}
+      title={t('Circuit code')}
       width={920}
       onClose={onClose}
       buttons={
         <>
-          <button className="win-btn" onClick={() => { const r = fromSheet(); setText(r.text); onText(r.text); setToggled({}); setMsg(r.warnings.join(' ')); }}>{t('From this sheet')}</button>
+          <button className="win-btn" onClick={() => { const r = fromSheet(); setText(r.text); onText(r.text); setToggled({}); setMsg(r.warnings.map(trText).join(' ')); }}>{t('From this sheet')}</button>
           <button className="win-btn" onClick={() => onSave(text)}>{t('Save text...')}</button>
           <button className="win-btn" disabled={!ok} onClick={() => ok && onExport('lcraft', compiled.project!)}>{t('Export .lcraft')}</button>
           <button className="win-btn" disabled={!ok} onClick={() => ok && onExport('cct', compiled.project!)}>{t('Export .cct')}</button>
@@ -96,9 +107,9 @@ export function TextCircuitDialog({
           />
           <div style={{ marginTop: 6, minHeight: 54, fontSize: 12, color: '#a00' }}>
             {compiled.errors.slice(0, 4).map((e, k) => (
-              <div key={k}>{t('Line')} {e.line}: {e.message}</div>
+              <div key={k}>{t('Line')} {e.line}: {trText(e.message)}</div>
             ))}
-            {sim?.errors.map((e, k) => <div key={`s${k}`}>{e}</div>)}
+            {sim?.errors.map((e, k) => <div key={`s${k}`}>{trMc(e)}</div>)}
             {msg && <div style={{ color: '#664' }}>{msg}</div>}
           </div>
         </div>
@@ -115,7 +126,7 @@ export function TextCircuitDialog({
                   <div style={{ color: '#333' }}>{t(en)}</div>
                 </div>
               ))}
-              <button className="win-btn" style={{ minWidth: 0, padding: '0 8px' }} onClick={() => { setText(HELP); onText(HELP); setToggled({}); }}>{t('Insert the example')}</button>
+              <button className="win-btn" style={{ minWidth: 0, padding: '0 8px' }} onClick={() => { setText(example); onText(example); setToggled({}); }}>{t('Insert the example')}</button>
             </div>
           ) : ok && sim ? (
             <>

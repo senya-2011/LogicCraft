@@ -1,6 +1,6 @@
 # Circuit text
 
-Text → Circuit Text Editor... opens a window with a text editor on the left and a live simulation on the right.
+IDE → Circuit Code Editor... opens a window with a text editor on the left and a live simulation on the right.
 
 ```
 circuit full adder

@@ -168,8 +168,8 @@ function buildMenusRaw(recent: RecentItem[], docs: DocItem[]): MenuDef[] {
       ],
     },
     {
-      label: 'Te&xt',
-      entries: [item('file.circuitText', '&Circuit Text Editor...'), item('text.reference', 'Text &Reference...')],
+      label: '&IDE',
+      entries: [item('file.circuitText', '&Circuit Code Editor...'), item('text.reference', 'Code &Reference...')],
     },
     {
       label: '&Window',
