@@ -1,0 +1,181 @@
+{
+  "format": "logiccraft-web",
+  "version": 1,
+  "name": "SR latch",
+  "sheets": [
+    {
+      "id": "sheet_mxfipldf_k_1uq1eh",
+      "name": "Circuit.cct",
+      "parts": [
+        {
+          "id": "sS",
+          "defId": "Binary Switch",
+          "x": -1200,
+          "y": 0,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "S",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "sR",
+          "defId": "Binary Switch",
+          "x": -1200,
+          "y": 700,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "R",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "n1",
+          "defId": "NOR-2",
+          "x": 0,
+          "y": 0,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "N1",
+          "props": {
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "n2",
+          "defId": "NOR-2",
+          "x": 0,
+          "y": 700,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "N2",
+          "props": {
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "pQ",
+          "defId": "Binary Probe",
+          "x": 1300,
+          "y": 0,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "Q",
+          "props": {
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "pQN",
+          "defId": "Binary Probe",
+          "x": 1300,
+          "y": 700,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "QN",
+          "props": {
+            "showRef": "1"
+          }
+        }
+      ],
+      "wires": [
+        {
+          "id": "w0",
+          "points": [
+            {
+              "x": -1000,
+              "y": 780
+            },
+            {
+              "x": 0,
+              "y": 70
+            }
+          ]
+        },
+        {
+          "id": "w1",
+          "points": [
+            {
+              "x": -1000,
+              "y": 80
+            },
+            {
+              "x": 0,
+              "y": 910
+            }
+          ]
+        },
+        {
+          "id": "w2",
+          "points": [
+            {
+              "x": 560,
+              "y": 140
+            },
+            {
+              "x": 1300,
+              "y": 70
+            }
+          ],
+          "netName": "Q"
+        },
+        {
+          "id": "w3",
+          "points": [
+            {
+              "x": 560,
+              "y": 140
+            },
+            {
+              "x": 0,
+              "y": 770
+            }
+          ],
+          "netName": "Q"
+        },
+        {
+          "id": "w4",
+          "points": [
+            {
+              "x": 560,
+              "y": 840
+            },
+            {
+              "x": 1300,
+              "y": 770
+            }
+          ],
+          "netName": "QN"
+        },
+        {
+          "id": "w5",
+          "points": [
+            {
+              "x": 560,
+              "y": 840
+            },
+            {
+              "x": 0,
+              "y": 210
+            }
+          ],
+          "netName": "QN"
+        }
+      ],
+      "labels": []
+    }
+  ],
+  "customDefs": [],
+  "settings": {
+    "grid": 10,
+    "showGrid": true,
+    "snap": true,
+    "showPinNames": true
+  },
+  "createdAt": "2026-12-09T02:37:27.027Z",
+  "updatedAt": "2026-12-09T02:37:27.027Z"
+}

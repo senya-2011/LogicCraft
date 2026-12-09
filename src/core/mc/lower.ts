@@ -180,6 +180,8 @@ export function lowerSheet(sheet: Sheet, defs: Map<string, PartDef>, opts: Lower
     b: Builder;
     nm: (globalNet: number) => number;
     top: boolean;
+    /** may repeated parts below this scope become tiles (only the outermost level is tiled) */
+    tiles: boolean;
     fail: boolean;
     macros: McMacro[];
   }
@@ -274,7 +276,7 @@ export function lowerSheet(sheet: Sheet, defs: Map<string, PartDef>, opts: Lower
   const lowerScope = (prefix: string, ctx: Ctx): void => {
     const parts = flat.sheet.parts.filter((p) => p.id.startsWith(prefix));
     const skip: string[] = [];
-    if (useTiles) {
+    if (ctx.tiles) {
       const insts = parts.filter((p) => instDef.has(p.id)).sort((x, y) => depthOf(x.id) - depthOf(y.id));
       for (const inst of insts) {
         if (skip.some((sp) => inst.id.startsWith(sp))) continue;
@@ -330,7 +332,7 @@ export function lowerSheet(sheet: Sheet, defs: Map<string, PartDef>, opts: Lower
     }
     const ports = [...mIn.map((i) => i.net), ...mOut.map((o) => o.net)];
     if (new Set(ports).size !== ports.length || !mIn.length || !mOut.length) return null;
-    const ctx: Ctx = { b: mb, nm, top: false, fail: false, macros: [] };
+    const ctx: Ctx = { b: mb, nm, top: false, tiles: false, fail: false, macros: [] };
     lowerScope(`${inst.id}/`, ctx);
     if (ctx.fail) return null;
     const mod: McNetlist = { netCount: mb.netCount, macros: ctx.macros, modules, inputs: mIn, outputs: mOut, gates: mb.gates, warnings: [], errors: [] };
@@ -345,7 +347,7 @@ export function lowerSheet(sheet: Sheet, defs: Map<string, PartDef>, opts: Lower
 
   const b = new Builder();
   b.netCount = gnl.nets.length;
-  const top: Ctx = { b, nm: (g) => g, top: true, fail: false, macros: [] };
+  const top: Ctx = { b, nm: (g) => g, top: true, tiles: useTiles, fail: false, macros: [] };
   lowerScope('', top);
 
   // every net may have at most one driver

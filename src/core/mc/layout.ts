@@ -148,6 +148,11 @@ class Router {
     if (d === 2) return this.node(i - 1, j);
     return this.W * this.H + this.node(i, j - 1);
   }
+  /** the node above a ramp's low end must stay empty (it may be reserved for the net itself) */
+  private upFree(L: number, i: number, j: number, n: number): boolean {
+    const u = this.nodeUse[L][this.node(i, j)];
+    return u === FREE || u === n;
+  }
   inb(i: number, j: number): boolean {
     return i >= 0 && j >= 0 && i < this.W && j < this.H;
   }
@@ -203,8 +208,8 @@ class Router {
         // plain edge on the same level
         if (ok(L, ni, nj)) this.relax(v, key(L, ni, nj), gv + 1, false, g, prev, heap, h(ni, nj));
         // ramps to the neighbouring levels: the level above the low end must stay free (air above the dust)
-        if (L + 1 < this.NL && this.nodeUse[L + 1][this.node(i, j)] === FREE && ok(L + 1, ni, nj)) this.relax(v, key(L + 1, ni, nj), gv + 4, true, g, prev, heap, h(ni, nj));
-        if (L > 0 && this.nodeUse[L][this.node(ni, nj)] === FREE && ok(L - 1, ni, nj)) this.relax(v, key(L - 1, ni, nj), gv + 4, true, g, prev, heap, h(ni, nj));
+        if (L + 1 < this.NL && this.upFree(L + 1, i, j, n) && ok(L + 1, ni, nj)) this.relax(v, key(L + 1, ni, nj), gv + 4, true, g, prev, heap, h(ni, nj));
+        if (L > 0 && this.upFree(L, ni, nj, n) && ok(L - 1, ni, nj)) this.relax(v, key(L - 1, ni, nj), gv + 4, true, g, prev, heap, h(ni, nj));
       }
     }
     return false;
@@ -235,7 +240,7 @@ class Router {
       // the low end needs air above its dust: nobody may use the next level there
       const low = a[0] < b[0] ? a : b;
       const up = this.nodeUse[low[0] + 1][this.node(low[1], low[2])];
-      if (up !== FREE) this.bad = true;
+      if (up !== FREE && up !== n) this.bad = true;
       this.nodeUse[low[0] + 1][this.node(low[1], low[2])] = BLOCK;
     }
     const list = this.segs.get(n) ?? [];
@@ -347,35 +352,69 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
   nl.gates.forEach((_, idx) => cols[level[idx]].push({ kind: 'gate', idx, col: level[idx], ni: 0, nj: 0 }));
   nl.macros.forEach((_, idx) => cols[level[G + idx]].push({ kind: 'macro', idx, col: level[G + idx], ni: 0, nj: 0 }));
   nl.outputs.forEach((_, idx) => cols[maxLevel + 1].push({ kind: 'out', idx, col: maxLevel + 1, ni: 0, nj: 0 }));
+  // which output does each item (mostly) serve? Items of one output stay together: inputs are ordered by it
+  const keyOf = new Map<string, number>();
+  {
+    const drv = new Map<number, string>();
+    nl.gates.forEach((g, i) => drv.set(g.output, `g${i}`));
+    nl.macros.forEach((m, k) => m.outputs.forEach((o) => drv.set(o, `m${k}`)));
+    const inOf = new Map<number, number>();
+    nl.inputs.forEach((i, idx) => inOf.set(i.net, idx));
+    nl.outputs.forEach((o, k) => {
+      const stack = [o.net];
+      const seenNets = new Set<number>();
+      while (stack.length) {
+        const net = stack.pop()!;
+        if (seenNets.has(net)) continue;
+        seenNets.add(net);
+        const idn = inOf.get(net);
+        if (idn !== undefined && !keyOf.has(`i${idn}`)) keyOf.set(`i${idn}`, k);
+        const d = drv.get(net);
+        if (!d || keyOf.has(d)) continue;
+        keyOf.set(d, k);
+        stack.push(...(d[0] === 'g' ? nl.gates[+d.slice(1)].inputs : nl.macros[+d.slice(1)].inputs));
+      }
+    });
+  }
+  const keyFor = (it: Item): number => keyOf.get(`${it.kind === 'in' ? 'i' : it.kind === 'gate' ? 'g' : 'm'}${it.idx}`) ?? 1e6 + it.idx;
+  const hasMacro = nl.macros.length > 0;
+  const CH = Math.max(PX, 5); // free channels around tiles: wires of other nets run there
   const yOf = new Map<number, number>(); // net -> node row of its driver
   const colX: number[] = [0];
   let maxCursor = 0;
   for (let c = 0; c < cols.length; c++) {
     const items = cols[c];
-    const bary = (it: Item): number => {
+    const inputYs = (it: Item): number[] => {
       const nets = it.kind === 'gate' ? nl.gates[it.idx].inputs : it.kind === 'macro' ? nl.macros[it.idx].inputs : it.kind === 'out' ? [nl.outputs[it.idx].net] : [];
-      const ys = nets.map((n) => yOf.get(n)).filter((y): y is number => y !== undefined);
-      return ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : it.idx * PY;
+      return nets.map((n) => yOf.get(n)).filter((y): y is number => y !== undefined);
     };
+    const desired = (it: Item): number | undefined => {
+      const ys = inputYs(it);
+      return ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : undefined;
+    };
+    const bary = (it: Item): number => desired(it) ?? keyFor(it) * 1000 + it.idx;
     const keyed = items.map((it) => ({ it, b: bary(it) }));
-    keyed.sort((x, y) => x.b - y.b || x.it.idx - y.it.idx);
+    keyed.sort((x, y) => x.b - y.b || keyFor(x.it) - keyFor(y.it) || x.it.idx - y.it.idx);
     cols[c] = keyed.map((k) => k.it);
     let colW = PX;
-    for (const it of cols[c]) if (it.kind === 'macro') colW = Math.max(colW, childGeo[it.idx].W);
-    let cursor = isModule ? 1 : 0; // a module keeps its top ring row free
+    for (const it of cols[c]) if (it.kind === 'macro') colW = Math.max(colW, childGeo[it.idx].W + CH);
+    let cursor = isModule ? 1 : hasMacro ? CH : 0; // a module keeps its top ring row free
     for (const it of cols[c]) {
       it.ni = colX[c] + 1;
       if (it.kind === 'macro') {
         const g = childGeo[it.idx];
         it.ni = colX[c];
-        it.nj = cursor;
+        const want = desired(it);
+        it.nj = Math.max(cursor, want === undefined ? 0 : Math.round(want - g.H / 2));
+        cursor = it.nj;
         nl.macros[it.idx].outputs.forEach((o, k) => yOf.set(o, cursor + g.outPorts[k].j));
-        cursor += g.H;
+        cursor += g.H + CH;
       } else {
-        it.nj = cursor + 1;
+        const want = desired(it);
+        it.nj = Math.max(cursor + 1, want === undefined ? 0 : Math.round(want));
         const out = it.kind === 'gate' ? nl.gates[it.idx].output : it.kind === 'in' ? nl.inputs[it.idx].net : -1;
         if (out >= 0) yOf.set(out, it.nj);
-        cursor += PY;
+        cursor = it.nj - 1 + PY;
       }
     }
     maxCursor = Math.max(maxCursor, cursor);
@@ -449,6 +488,8 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
       const cur = R.nodeUse[0][idx];
       if (cur !== FREE && cur !== n.id) return { error: `two terminals collide at node ${t.i},${t.j} (owner ${cur}, net ${n.id}, ${isModule ? 'module' : 'top'})` };
       R.nodeUse[0][idx] = routed(n) ? n.id : BLOCK;
+      // nobody may cross over a terminal on the next level: its own wire needs a way up
+      if (routed(n) && NL > 1 && R.nodeUse[1][idx] === FREE) R.nodeUse[1][idx] = n.id;
     }
   }
 
@@ -459,7 +500,16 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
   for (const n of todo) {
     const tree = new Set<number>([R.node(n.source!.i, n.source!.j)]);
     const sinks = [...n.sinks].sort((a, b) => Math.abs(a.i - n.source!.i) + Math.abs(a.j - n.source!.j) - (Math.abs(b.i - n.source!.i) + Math.abs(b.j - n.source!.j)));
-    for (const t of sinks) if (!R.route(n.id, tree, t.i, t.j)) return { error: `could not route net ${n.id}` };
+    for (const t of sinks) if (!R.route(n.id, tree, t.i, t.j)) {
+      if ((globalThis as { MCDEBUG?: boolean }).MCDEBUG) {
+        const o = (i: number, j: number) => [...Array(NL).keys()].map((L) => (R.inb(i, j) ? R.nodeUse[L][R.node(i, j)] : 'x')).join('/');
+        const e = (i: number, j: number, d: number) => (R.inb(i + DI[d], j + DJ[d]) ? R.edgeUse[R.edge(i, j, d)] : 'x');
+        console.log('sink', t.i, t.j, 'net', n.id, 'self', o(t.i, t.j));
+        for (let d = 0; d < 4; d++) console.log(' dir', d, 'node', o(t.i + DI[d], t.j + DJ[d]), 'edge', e(t.i, t.j, d));
+        console.log('src', n.source!.i, n.source!.j, 'tree size', tree.size);
+      }
+      return { error: `could not route net ${n.id} from ${n.source!.kind} ${n.source!.i},${n.source!.j} to ${t.i},${t.j}${R.bad ? ' (conflict)' : ''}${isModule ? ' in a module' : ''}` };
+    }
   }
 
   // ---- blocks ----

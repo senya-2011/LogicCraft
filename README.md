@@ -20,7 +20,7 @@ It is a modern replacement for the classic **LogicWorks 4**: the same familiar i
 **Why it exists**
 
 - The original LogicWorks only runs on old versions of Windows. LogicCraft runs anywhere, including without installation (the web version).
-- **Export to Minecraft:** a circuit of gates becomes real redstone (datapack for Java 1.21), see `docs/MINECRAFT.md`.
+- **Export to Minecraft:** a circuit of gates becomes real redstone (datapack for Java 1.21; multi-level wires, colour-coded blocks, repeated parts as tiles; Russian: несколько уровней, цвета, плитки), see `docs/MINECRAFT.md`.
 - Circuits move in both directions: `.cct` can be opened and saved (the export is readable by the real LogicWorks 4), and the native `.lcraft` format additionally keeps colours, sizes and custom parts.
 - Open source: you can study how the simulator works and add your own parts and models.
 

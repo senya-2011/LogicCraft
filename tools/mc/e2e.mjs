@@ -11,8 +11,7 @@ let fails = 0;
 try {
   await R.cmd('gamerule doDaylightCycle false');
   await R.cmd('tick freeze');
-  await R.cmd('forceload add -16 -16 200 260');
-  await sleep(6000);
+  await sleep(2000);
   mkdirSync(DIR + 'world/datapacks', { recursive: true });
   for (const n of names) copyFileSync(OUT + n + '.zip', DIR + `world/datapacks/${n}.zip`);
   console.log((await R.cmd('reload')).trim());
@@ -25,6 +24,10 @@ try {
     const [sx, sy, sz] = info.map.size;
     const ox = 2, oz = originZ;
     originZ += sz + 6;
+    // load only this circuit's area (the forceload limit is 256 chunks)
+    await R.cmd('forceload remove all');
+    await R.cmd(`forceload add ${ox - 8} ${oz - 8} ${ox + sx + 8} ${oz + sz + 8}`);
+    await sleep(3000 + Math.ceil(sx * sz / 40));
     const res = await R.cmd(`execute positioned ${ox} ${floor + 1} ${oz} run function ${info.namespace}:place_${info.name}`);
     await R.cmd('tick sprint 60'); await sleep(800);
     const pos = (p) => `${ox + p[0]} ${floor + p[1]} ${oz + p[2]}`;

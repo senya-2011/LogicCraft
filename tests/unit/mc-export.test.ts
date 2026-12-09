@@ -60,3 +60,26 @@ describe('minecraft export', () => {
     expect('errors' in e).toBe(true);
   });
 });
+
+describe('levels, colours and tiles', () => {
+  it('exports a repeated part as tiles and uses coloured blocks', async () => {
+    const { buildRippleAdder } = await import('../../tools/mc/demos');
+    const p = buildRippleAdder(2);
+    const defs = new Map([...BUILTIN_DEFS, ...p.customDefs].map((d) => [d.id, d]));
+    const r = exportMinecraft(p.sheets[0], defs, { name: 'ripple' });
+    if ('errors' in r) throw new Error(r.errors.join());
+    expect(r.layout.stats.gates).toBeGreaterThan(70);
+    let colored = 0;
+    const g = r.layout.grid;
+    for (let x = 0; x < g.sx; x += 2) for (let z = 0; z < g.sz; z += 2) if (g.name(x, 1, z).endsWith('_concrete')) colored++;
+    expect(colored).toBeGreaterThan(40);
+  });
+  it('can be exported without colours', async () => {
+    const { buildGateShowcase } = await import('../../tools/mc/demos');
+    const p = buildGateShowcase();
+    const defs = new Map([...BUILTIN_DEFS, ...p.customDefs].map((d) => [d.id, d]));
+    const r = exportMinecraft(p.sheets[0], defs, { name: 'g', colors: false });
+    if ('errors' in r) throw new Error(r.errors.join());
+    expect(r.layout.grid.name(0, 0, 0)).toBe('minecraft:stone');
+  });
+});
