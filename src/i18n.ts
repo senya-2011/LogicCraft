@@ -3,6 +3,18 @@ import { useSyncExternalStore } from 'react';
 export type Lang = 'en' | 'ru';
 
 const RU: Record<string, string> = {
+  'Circuit &Text Editor...': 'Текстовый редактор схем...',
+  'Circuit text': 'Текст схемы',
+  'From this sheet': 'Из этого листа',
+  'Save text...': 'Сохранить текст...',
+  'Draw on this sheet': 'Нарисовать на этом листе',
+  'Draw in a new tab': 'Нарисовать в новой вкладке',
+  'Simulation': 'Симуляция',
+  'Inputs (click to switch)': 'Входы (нажмите, чтобы переключить)',
+  'Outputs': 'Выходы',
+  'NOR cells for Minecraft (before optimising)': 'NOR-ячеек для Minecraft (до оптимизации)',
+  'The circuit does not settle (it oscillates).': 'Схема не успокаивается (колеблется).',
+  'Fix the errors to simulate.': 'Исправьте ошибки, чтобы запустить симуляцию.',
   'Export to Minecraft (redstone)...': 'Экспорт в Minecraft (редстоун)...',
   'Export to Minecraft': 'Экспорт в Minecraft',
   'Part': 'Деталь',

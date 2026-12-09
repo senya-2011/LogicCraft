@@ -35,6 +35,8 @@ import { LibraryPanel, type PendingPart } from './ui/LibraryPanel';
 import { TimingPanel } from './ui/TimingPanel';
 import { StatusBar } from './ui/StatusBar';
 import { ClassicDialog } from './ui/ClassicDialog';
+import { TextCircuitDialog } from './ui/TextCircuitDialog';
+import { sheetToText } from './core/text/lang';
 import { useWithBusy } from './ui/BusyOverlay';
 import { TopBar } from './ui/TopBar';
 import { colorFromName } from './core/parts/colors';
@@ -83,6 +85,7 @@ type DialogState =
   | { kind: 'attributes' }
   | { kind: 'libraries' }
   | { kind: 'userLibs' }
+  | { kind: 'circuitText'; text: string }
   | { kind: 'makePart'; error?: string }
   | { kind: 'popUp' }
   | { kind: 'missingLibs'; refs: { libId: string; name: string }[] }
@@ -806,7 +809,7 @@ export default function App() {
             '3. Встаньте там, где должен быть северо-западный угол схемы (схема растёт на восток, юг и вверх; блок под ногами заменится полом).',
             `4. Выполните ОДНУ команду: ${cmd}`,
             'Она сама загрузит нужные чанки, дождётся их и построит схему за несколько секунд; в чате появится «готово». Ничего запускать второй раз не нужно.',
-            'Входы — рычаги и кнопки (стоят у западной стены), выходы — лампы (у восточной). Их координаты записаны в файле .mcmap.json внутри архива.',
+            'Все рычаги и кнопки (с табличками и лампами-индикаторами) — наверху западной стены, лампы выходов — под ними на той же стене. Координаты записаны в файле .mcmap.json внутри архива.',
           ]
         : [
             `${file}: ${st.gates} gates, ${st.repeaters} repeaters, ${st.blocks} blocks, ${st.sizeX}x${st.sizeY}x${st.sizeZ}; about ${st.criticalPathTicks} redstone ticks from input to output.`,
@@ -816,7 +819,7 @@ export default function App() {
             '3. Stand where the north-west corner of the circuit should be (it grows east, south and up; the block under you is replaced by the floor).',
             `4. Run ONE command: ${cmd}`,
             'It loads the chunks itself, waits for them and builds the circuit in a few seconds; the chat says "done". Nothing has to be run twice.',
-            'Inputs are levers and buttons (west wall), outputs are lamps (east wall). Their positions are listed in the .mcmap.json inside the zip.',
+            'All levers and buttons (with name signs and indicator lamps) are at the top of the west wall, the output lamps below them on the same wall. Positions are listed in the .mcmap.json inside the zip.',
           ];
       return () => setDialog({ kind: 'message', title, lines: [...lines, ...r.warnings.map(trMc)] });
     } catch (e) {
@@ -1155,6 +1158,7 @@ export default function App() {
         case 'file.exportSvg': void withBusy(exportSvg); break;
         case 'file.exportPng': void withBusy(exportPng); break;
         case 'file.exportCct': void withBusy(exportCctFile); break;
+        case 'file.circuitText': setDialog({ kind: 'circuitText', text: sheet.parts.length ? sheetToText(sheet, defs, project.name).text : '' }); break;
         case 'file.exportMinecraft': void withBusy(exportMinecraftFile).then((show) => show?.()); break;
         case 'file.print':
           try { printSheet(project, sheet, defs); } catch (e) { notify(e instanceof Error ? e.message : 'Print failed', true); }
@@ -1465,6 +1469,35 @@ export default function App() {
           <p>{t('This project uses libraries that are not installed. Add them first (File with the .lclib extension), otherwise the parts from them are drawn but do nothing:')}</p>
           <ul>{dialog.refs.map((r) => <li key={r.libId}><b>{r.name}</b></li>)}</ul>
         </ClassicDialog>
+      )}
+      {dialog?.kind === 'circuitText' && (
+        <TextCircuitDialog
+          initial={dialog.text}
+          fromSheet={() => sheetToText(sheet, defs, project.name)}
+          onClose={() => setDialog(null)}
+          onSave={(text) => void saveTextAs('circuit.lctext', text)}
+          onDrawHere={(p) => {
+            updateProject((d) => {
+              const target = d.sheets[Math.min(sheetIdx, d.sheets.length - 1)];
+              const src = p.sheets[0];
+              target.parts = src.parts;
+              target.wires = src.wires;
+              target.labels = [];
+            });
+            setSelection(new Set());
+            setDialog(null);
+            window.setTimeout(() => fitContent(), 50);
+          }}
+          onDrawNew={(p) => {
+            void (async () => {
+              await newProject();
+              doc.reset(p);
+              setSheetIdx(0);
+              setDialog(null);
+              window.setTimeout(() => fitContent(), 50);
+            })();
+          }}
+        />
       )}
       {dialog?.kind === 'userLibs' && (
         <LibrariesDialog
