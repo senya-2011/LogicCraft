@@ -1,4 +1,4 @@
-import { evalNetlist, type McGate, type McInput, type McNetlist, type McOutput, type McRole } from './lower';
+import { countGates, evalNetlist, type McInput, type McNetlist, type McRole } from './lower';
 import { AIR, blockString, dustConnections, isSolidName, VoxelGrid } from './voxel';
 
 /**
@@ -56,18 +56,17 @@ export interface LayoutOptions {
 }
 
 interface Item {
-  kind: 'in' | 'gate' | 'out';
+  kind: 'in' | 'gate' | 'out' | 'macro';
   idx: number;
   col: number;
-  row: number;
-  /** node of the block / device */
+  /** node of the block / device (for a macro: its top-left node, the corner of its ring) */
   ni: number;
   nj: number;
 }
 
 interface Net {
   id: number;
-  source?: { i: number; j: number; kind: 'gate' | 'in' };
+  source?: { i: number; j: number; kind: 'gate' | 'in' | 'macro' };
   sinks: { i: number; j: number }[];
 }
 
@@ -245,25 +244,56 @@ class Router {
   }
 }
 
-function levelsOf(nl: McNetlist): number[] {
+/** logic depth of every gate (index 0..G-1) and macro (index G..G+M-1) */
+function depthsOf(nl: McNetlist): number[] {
+  const G = nl.gates.length;
+  const total = G + nl.macros.length;
   const driver = new Map<number, number>();
   nl.gates.forEach((g, i) => driver.set(g.output, i));
-  const level: number[] = new Array(nl.gates.length).fill(-1);
+  nl.macros.forEach((m, k) => m.outputs.forEach((o) => driver.set(o, G + k)));
+  const level: number[] = new Array(total).fill(-1);
   const visiting = new Set<number>();
-  const calc = (gi: number): number => {
-    if (level[gi] >= 0) return level[gi];
-    if (visiting.has(gi)) return 0;
-    visiting.add(gi);
+  const insOf = (n: number) => (n < G ? nl.gates[n].inputs : nl.macros[n - G].inputs);
+  const calc = (n: number): number => {
+    if (level[n] >= 0) return level[n];
+    if (visiting.has(n)) return 0;
+    visiting.add(n);
     let m = 0;
-    for (const n of nl.gates[gi].inputs) {
-      const d = driver.get(n);
+    for (const net of insOf(n)) {
+      const d = driver.get(net);
       if (d !== undefined) m = Math.max(m, calc(d));
     }
-    visiting.delete(gi);
-    return (level[gi] = m + 1);
+    visiting.delete(n);
+    return (level[n] = m + 1);
   };
-  nl.gates.forEach((_, i) => calc(i));
+  for (let i = 0; i < total; i++) calc(i);
   return level;
+}
+
+/** The blocks of one circuit (or module) before the signal states are known. Modules are built once and stamped. */
+interface Geo {
+  W: number;
+  H: number;
+  grid: VoxelGrid;
+  dust: { x: number; y: number; z: number; net: number }[];
+  torches: { x: number; y: number; z: number; net: number }[];
+  /** dust cells that a torch or a device powers directly */
+  sources: { x: number; y: number; z: number; net: number }[];
+  macros: { geo: Geo; module: McNetlist; ox: number; oz: number; inNets: number[]; outNets: number[] }[];
+  inPorts: { j: number }[];
+  outPorts: { j: number }[];
+  repeaters: number;
+  critical: number;
+  inputs: LayoutResult['inputs'];
+  outputs: PlacedPort[];
+}
+
+interface Params {
+  pitch: number;
+  order: 'near' | 'far';
+  NL: number;
+  colors: boolean;
+  modules: Map<string, Geo>;
 }
 
 export function layoutNetlist(nl: McNetlist, opts: LayoutOptions = {}): LayoutResult | { error: string } {
@@ -273,78 +303,139 @@ export function layoutNetlist(nl: McNetlist, opts: LayoutOptions = {}): LayoutRe
   let last = 'routing failed';
   for (const pitch of pitches) {
     for (const order of ['near', 'far'] as const) {
-      const r = tryLayout(nl, pitch, order, levels, colors);
-      if ('grid' in r) return r;
-      last = r.error;
+      const prm: Params = { pitch, order, NL: levels, colors, modules: new Map() };
+      const g = buildGeo(nl, prm, false);
+      if ('error' in g) {
+        last = g.error;
+        continue;
+      }
+      const r = assemble(nl, g, prm);
+      if ('error' in r) {
+        last = r.error;
+        continue;
+      }
+      return r;
     }
   }
   return { error: last };
 }
 
-function tryLayout(nl: McNetlist, pitch: number, order: 'near' | 'far', NL: number, colors: boolean): LayoutResult | { error: string } {
+function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error: string } {
+  const { pitch, NL, colors } = prm;
   const PX = pitch;
   const PY = pitch;
-  const level = levelsOf(nl);
+  const G = nl.gates.length;
+  const level = depthsOf(nl);
   const maxLevel = level.reduce((m, x) => Math.max(m, x), 0);
 
-  // ---- placement: columns by logic depth, rows by barycentre ----
+  // child geometry of every macro (built once per module)
+  const childGeo: Geo[] = [];
+  for (const m of nl.macros) {
+    let g = prm.modules.get(m.module);
+    if (!g) {
+      const r = buildGeo(nl.modules.get(m.module)!, prm, true);
+      if ('error' in r) return r;
+      g = r;
+      prm.modules.set(m.module, g);
+    }
+    childGeo.push(g);
+  }
+
+  // ---- placement: columns by logic depth, rows by barycentre of the nets that feed an item ----
   const cols: Item[][] = Array.from({ length: maxLevel + 2 }, () => []);
-  nl.inputs.forEach((_, idx) => cols[0].push({ kind: 'in', idx, col: 0, row: 0, ni: 0, nj: 0 }));
-  nl.gates.forEach((_, idx) => cols[level[idx]].push({ kind: 'gate', idx, col: level[idx], row: 0, ni: 0, nj: 0 }));
-  nl.outputs.forEach((_, idx) => cols[maxLevel + 1].push({ kind: 'out', idx, col: maxLevel + 1, row: 0, ni: 0, nj: 0 }));
-  const rowOf = new Map<number, number>(); // net -> row of its driver
-  const place = (c: number) => {
-    const bary = (it: Item): number => {
-      const nets = it.kind === 'gate' ? nl.gates[it.idx].inputs : it.kind === 'out' ? [nl.outputs[it.idx].net] : [];
-      const rows = nets.map((n) => rowOf.get(n)).filter((x): x is number => x !== undefined);
-      return rows.length ? rows.reduce((a, b) => a + b, 0) / rows.length : it.idx;
-    };
+  nl.inputs.forEach((_, idx) => cols[0].push({ kind: 'in', idx, col: 0, ni: 0, nj: 0 }));
+  nl.gates.forEach((_, idx) => cols[level[idx]].push({ kind: 'gate', idx, col: level[idx], ni: 0, nj: 0 }));
+  nl.macros.forEach((_, idx) => cols[level[G + idx]].push({ kind: 'macro', idx, col: level[G + idx], ni: 0, nj: 0 }));
+  nl.outputs.forEach((_, idx) => cols[maxLevel + 1].push({ kind: 'out', idx, col: maxLevel + 1, ni: 0, nj: 0 }));
+  const yOf = new Map<number, number>(); // net -> node row of its driver
+  const colX: number[] = [0];
+  let maxCursor = 0;
+  for (let c = 0; c < cols.length; c++) {
     const items = cols[c];
+    const bary = (it: Item): number => {
+      const nets = it.kind === 'gate' ? nl.gates[it.idx].inputs : it.kind === 'macro' ? nl.macros[it.idx].inputs : it.kind === 'out' ? [nl.outputs[it.idx].net] : [];
+      const ys = nets.map((n) => yOf.get(n)).filter((y): y is number => y !== undefined);
+      return ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : it.idx * PY;
+    };
     const keyed = items.map((it) => ({ it, b: bary(it) }));
     keyed.sort((x, y) => x.b - y.b || x.it.idx - y.it.idx);
-    keyed.forEach(({ it }, r) => {
-      it.row = r;
-      it.ni = c * PX + 1;
-      it.nj = r * PY + 1;
-      const out = it.kind === 'gate' ? nl.gates[it.idx].output : it.kind === 'in' ? nl.inputs[it.idx].net : -1;
-      if (out >= 0) rowOf.set(out, r);
-    });
     cols[c] = keyed.map((k) => k.it);
-  };
-  for (let c = 0; c < cols.length; c++) place(c);
-  const rows = Math.max(1, ...cols.map((c) => c.length));
-  const W = cols.length * PX + 2;
-  const H = rows * PY + 2;
+    let colW = PX;
+    for (const it of cols[c]) if (it.kind === 'macro') colW = Math.max(colW, childGeo[it.idx].W);
+    let cursor = isModule ? 1 : 0; // a module keeps its top ring row free
+    for (const it of cols[c]) {
+      it.ni = colX[c] + 1;
+      if (it.kind === 'macro') {
+        const g = childGeo[it.idx];
+        it.ni = colX[c];
+        it.nj = cursor;
+        nl.macros[it.idx].outputs.forEach((o, k) => yOf.set(o, cursor + g.outPorts[k].j));
+        cursor += g.H;
+      } else {
+        it.nj = cursor + 1;
+        const out = it.kind === 'gate' ? nl.gates[it.idx].output : it.kind === 'in' ? nl.inputs[it.idx].net : -1;
+        if (out >= 0) yOf.set(out, it.nj);
+        cursor += PY;
+      }
+    }
+    maxCursor = Math.max(maxCursor, cursor);
+    colX.push(colX[c] + colW);
+  }
+  const lastCol = cols.length - 1;
+  const W = isModule ? colX[lastCol] + 3 : colX[lastCol] + PX + 2;
+  const H = isModule ? maxCursor + 1 : maxCursor + 2;
 
   const R = new Router(W, H, NL);
   const nets: Net[] = Array.from({ length: nl.netCount }, (_, id) => ({ id, sinks: [] }));
   const gateSlots = new Map<number, { dir: number; net: number }[]>(); // gate -> input slots (dir: 2 W, 3 N, 1 S)
-
-  const reserveEdge = (i: number, j: number, d: number) => {
+  const blockEdge = (i: number, j: number, d: number) => {
     R.edgeUse[R.edge(i, j, d)] = BLOCK;
   };
+  const blockNode = (i: number, j: number) => {
+    for (let L = 0; L < NL; L++) R.nodeUse[L][R.node(i, j)] = BLOCK;
+  };
+  if (isModule) {
+    // the ring of nodes around a module belongs to whoever places it: no wire of the module may use it
+    for (let i = 0; i < W; i++) for (let j = 0; j < H; j++) {
+      if (i !== 0 && j !== 0 && i !== W - 1 && j !== H - 1) continue;
+      blockNode(i, j);
+      for (let d = 0; d < 4; d++) if (R.inb(i + DI[d], j + DJ[d])) blockEdge(i, j, d);
+    }
+  }
   for (const col of cols) {
     for (const it of col) {
       const { ni, nj } = it;
-      for (let L = 0; L < NL; L++) R.nodeUse[L][R.node(ni, nj)] = BLOCK;
+      if (it.kind === 'macro') {
+        const g = childGeo[it.idx];
+        const m = nl.macros[it.idx];
+        // the inside of the tile is closed for the parent; only the ring around it can be used
+        for (let i = ni + 1; i <= ni + g.W - 2; i++) for (let j = nj + 1; j <= nj + g.H - 2; j++) {
+          blockNode(i, j);
+          for (let d = 0; d < 4; d++) blockEdge(i, j, d);
+        }
+        m.inputs.forEach((net, k) => nets[net].sinks.push({ i: ni, j: nj + g.inPorts[k].j }));
+        m.outputs.forEach((net, k) => {
+          nets[net].source = { i: ni + g.W - 1, j: nj + g.outPorts[k].j, kind: 'macro' };
+        });
+        continue;
+      }
+      blockNode(ni, nj);
       if (it.kind === 'gate') {
         const g = nl.gates[it.idx];
         const dirs = [2, 3, 1];
         const sl = g.inputs.map((net, k) => ({ dir: dirs[k], net }));
         gateSlots.set(it.idx, sl);
         for (const s of sl) {
-          reserveEdge(ni, nj, s.dir);
-          const ai = ni + DI[s.dir];
-          const aj = nj + DJ[s.dir];
-          nets[s.net].sinks.push({ i: ai, j: aj });
+          blockEdge(ni, nj, s.dir);
+          nets[s.net].sinks.push({ i: ni + DI[s.dir], j: nj + DJ[s.dir] });
         }
-        reserveEdge(ni, nj, 0);
+        blockEdge(ni, nj, 0);
         nets[g.output].source = { i: ni + 1, j: nj, kind: 'gate' };
       } else if (it.kind === 'in') {
-        reserveEdge(ni, nj, 0);
+        blockEdge(ni, nj, 0);
         nets[nl.inputs[it.idx].net].source = { i: ni + 1, j: nj, kind: 'in' };
       } else {
-        reserveEdge(ni, nj, 2);
+        blockEdge(ni, nj, 2);
         nets[nl.outputs[it.idx].net].sinks.push({ i: ni - 1, j: nj });
       }
     }
@@ -356,7 +447,7 @@ function tryLayout(nl: McNetlist, pitch: number, order: 'near' | 'far', NL: numb
     for (const t of terms) {
       const idx = R.node(t.i, t.j);
       const cur = R.nodeUse[0][idx];
-      if (cur !== FREE && cur !== n.id) return { error: 'two terminals collide' };
+      if (cur !== FREE && cur !== n.id) return { error: `two terminals collide at node ${t.i},${t.j} (owner ${cur}, net ${n.id}, ${isModule ? 'module' : 'top'})` };
       R.nodeUse[0][idx] = routed(n) ? n.id : BLOCK;
     }
   }
@@ -364,94 +455,83 @@ function tryLayout(nl: McNetlist, pitch: number, order: 'near' | 'far', NL: numb
   // ---- routing ----
   const todo = nets.filter(routed);
   const dist = (n: Net) => Math.max(...n.sinks.map((s) => Math.abs(s.i - n.source!.i) + Math.abs(s.j - n.source!.j)));
-  todo.sort((a, b) => (order === 'near' ? dist(a) - dist(b) : dist(b) - dist(a)));
+  todo.sort((a, b) => (prm.order === 'near' ? dist(a) - dist(b) : dist(b) - dist(a)));
   for (const n of todo) {
     const tree = new Set<number>([R.node(n.source!.i, n.source!.j)]);
     const sinks = [...n.sinks].sort((a, b) => Math.abs(a.i - n.source!.i) + Math.abs(a.j - n.source!.j) - (Math.abs(b.i - n.source!.i) + Math.abs(b.j - n.source!.j)));
     for (const t of sinks) if (!R.route(n.id, tree, t.i, t.j)) return { error: `could not route net ${n.id}` };
   }
 
-  return emit(nl, { cols, PX, PY, W, H, R, nets, gateSlots, level, pitch, NL, colors });
-}
-
-interface EmitCtx {
-  cols: Item[][];
-  PX: number;
-  PY: number;
-  W: number;
-  H: number;
-  R: Router;
-  nets: Net[];
-  gateSlots: Map<number, { dir: number; net: number }[]>;
-  level: number[];
-  pitch: number;
-  NL: number;
-  colors: boolean;
-}
-
-function emit(nl: McNetlist, ctx: EmitCtx): LayoutResult | { error: string } {
-  const { cols, W, H, R, nets, gateSlots, pitch } = ctx;
+  // ---- blocks ----
   const sx = 2 * W - 1;
   const sz = 2 * H - 1;
-  const { NL, colors } = ctx;
   const conc = (c: string) => `minecraft:${c}_concrete`;
   const floorBlock = colors ? conc(FLOOR_COLOR) : STONE;
-  const supportBlock = (level: number) => (colors ? conc(LEVEL_COLOR[Math.min(level, LEVEL_COLOR.length - 1)]) : STONE);
+  const supportBlock = (lv: number) => (colors ? conc(LEVEL_COLOR[Math.min(lv, LEVEL_COLOR.length - 1)]) : STONE);
   const gateBlock = (role: McRole) => (colors ? conc(ROLE_COLOR[role]) : STONE);
   const grid = new VoxelGrid(sx, 2 * NL + 1, sz);
   for (let x = 0; x < sx; x++) for (let z = 0; z < sz; z++) grid.set(x, 0, z, floorBlock);
-
-  const init = new Map<string, 0 | 1>(nl.inputs.map((i) => [i.id, i.initial]));
-  const ev = evalNetlist(nl, init);
-  const val = ev.stable ? ev.v : new Uint8Array(nl.netCount);
-  const on = (net: number) => !!val[net];
-
   const cell = (i: number, j: number, d: number): [number, number] => [2 * i + (d === 0 ? 1 : d === 2 ? -1 : 0), 2 * j + (d === 1 ? 1 : d === 3 ? -1 : 0)];
-  const dust: [number, number, number][] = [];
-  const dustNet = new Map<string, number>();
+  const geo: Geo = { W, H, grid, dust: [], torches: [], sources: [], macros: [], inPorts: [], outPorts: [], repeaters: 0, critical: 0, inputs: [], outputs: [] };
+  geo.inPorts = nl.inputs.map(() => ({ j: 0 }));
+  geo.outPorts = nl.outputs.map(() => ({ j: 0 }));
   const putDust = (x: number, y: number, z: number, net: number) => {
     grid.set(x, y, z, 'minecraft:redstone_wire');
-    dust.push([x, y, z]);
-    dustNet.set(`${x},${y},${z}`, net);
+    geo.dust.push({ x, y, z, net });
   };
-  const sources: { x: number; y: number; z: number; net: number }[] = []; // dust cells powered directly by a torch or device
+  const portRepeater = blockString('minecraft:repeater', { facing: 'west', delay: 1, locked: false, powered: false });
 
-  const torches: LayoutResult['torches'] = [];
-  const ports: { ins: LayoutResult['inputs']; outs: PlacedPort[] } = { ins: [], outs: [] };
   for (const col of cols) {
     for (const it of col) {
+      if (it.kind === 'macro') {
+        const g = childGeo[it.idx];
+        const m = nl.macros[it.idx];
+        geo.macros.push({ geo: g, module: nl.modules.get(m.module)!, ox: 2 * it.ni, oz: 2 * it.nj, inNets: m.inputs, outNets: m.outputs });
+        // the cells between the ring and the port repeaters of the tile carry the parent's wires
+        m.inputs.forEach((net, k) => {
+          if (nets[net].source) putDust(2 * it.ni + 1, 1, 2 * (it.nj + g.inPorts[k].j), net);
+        });
+        m.outputs.forEach((net, k) => {
+          if (nets[net].sinks.length) putDust(2 * (it.ni + g.W - 2) + 1, 1, 2 * (it.nj + g.outPorts[k].j), net);
+        });
+        continue;
+      }
       const x = 2 * it.ni;
       const z = 2 * it.nj;
       if (it.kind === 'gate') {
         const g = nl.gates[it.idx];
         grid.set(x, 1, z, gateBlock(g.role));
-        torches.push({ x: x + 1, y: 1, z, net: g.output });
-        grid.set(x + 1, 1, z, blockString('minecraft:redstone_wall_torch', { facing: 'east', lit: on(g.output) }));
-        if (nets[g.output].sinks.length) sources.push({ x: x + 2, y: 1, z, net: g.output });
+        geo.torches.push({ x: x + 1, y: 1, z, net: g.output });
+        grid.set(x + 1, 1, z, blockString('minecraft:redstone_wall_torch', { facing: 'east', lit: false }));
+        if (nets[g.output].sinks.length) geo.sources.push({ x: x + 2, y: 1, z, net: g.output });
         for (const s of gateSlots.get(it.idx)!) {
           const [cx, cz] = cell(it.ni, it.nj, s.dir);
           if (nets[s.net].source) putDust(cx, 1, cz, s.net);
         }
       } else if (it.kind === 'in') {
         const inp = nl.inputs[it.idx];
-        const block =
-          inp.kind === 'lever'
-            ? blockString('minecraft:lever', { face: 'floor', facing: 'east', powered: on(inp.net) })
-            : inp.kind === 'button'
-              ? blockString('minecraft:stone_button', { face: 'floor', facing: 'east', powered: false })
-              : 'minecraft:redstone_block';
-        grid.set(x, 1, z, block);
-        if (colors) grid.set(x, 0, z, conc(INPUT_COLOR));
-        ports.ins.push({ id: inp.id, name: inp.name, partId: inp.partId, kind: inp.kind, initial: inp.initial, x, y: 1, z });
+        geo.inPorts[it.idx].j = it.nj;
+        if (isModule) {
+          grid.set(x, 1, z, portRepeater);
+        } else {
+          const block = inp.kind === 'lever' ? blockString('minecraft:lever', { face: 'floor', facing: 'east', powered: false }) : inp.kind === 'button' ? blockString('minecraft:stone_button', { face: 'floor', facing: 'east', powered: false }) : 'minecraft:redstone_block';
+          grid.set(x, 1, z, block);
+          if (colors) grid.set(x, 0, z, conc(INPUT_COLOR));
+          geo.inputs.push({ id: inp.id, name: inp.name, partId: inp.partId, kind: inp.kind, initial: inp.initial, x, y: 1, z });
+        }
         if (nets[inp.net].sinks.length) {
           putDust(x + 1, 1, z, inp.net);
-          sources.push({ x: x + 1, y: 1, z, net: inp.net });
+          if (!isModule) geo.sources.push({ x: x + 1, y: 1, z, net: inp.net });
         }
       } else {
         const o = nl.outputs[it.idx];
-        grid.set(x, 1, z, blockString('minecraft:redstone_lamp', { lit: on(o.net) }));
-        if (colors) grid.set(x, 0, z, conc(OUTPUT_COLOR));
-        ports.outs.push({ id: o.id, name: o.name, partId: o.partId, x, y: 1, z });
+        geo.outPorts[it.idx].j = it.nj;
+        if (isModule) grid.set(x, 1, z, portRepeater);
+        else {
+          grid.set(x, 1, z, blockString('minecraft:redstone_lamp', { lit: false }));
+          if (colors) grid.set(x, 0, z, conc(OUTPUT_COLOR));
+          geo.outputs.push({ id: o.id, name: o.name, partId: o.partId, x, y: 1, z });
+        }
         if (nets[o.net].source) putDust(x - 1, 1, z, o.net);
       }
     }
@@ -480,7 +560,6 @@ function emit(nl: McNetlist, ctx: EmitCtx): LayoutResult | { error: string } {
   }
 
   // edge cells: orient every net as a tree from its source; plain edges become dust, or a repeater when the signal gets weak
-  let repeaters = 0;
   const repDelay = new Map<number, number>();
   const dirBetween = (a: [number, number, number], b: [number, number, number]) => {
     for (let d = 0; d < 4; d++) if (a[1] + DI[d] === b[1] && a[2] + DJ[d] === b[2]) return d;
@@ -526,7 +605,7 @@ function emit(nl: McNetlist, ctx: EmitCtx): LayoutResult | { error: string } {
             grid.set(cx, y, cz, blockString('minecraft:repeater', { facing: ['west', 'north', 'east', 'south'][d], delay: 1, locked: false, powered: false }));
             p = 15;
             reps++;
-            repeaters++;
+            geo.repeaters++;
           } else {
             putDust(cx, y, cz, net);
             p -= 2;
@@ -539,15 +618,99 @@ function emit(nl: McNetlist, ctx: EmitCtx): LayoutResult | { error: string } {
     repDelay.set(net, maxReps);
   }
 
-  // dust power: every source gives 15, dust loses 1 per step, a repeater restores 15 (iterate to a fixed point)
+  // critical path in redstone ticks: gates + repeaters (+ the two port repeaters and the inside of a tile), longest chain
+  const driver = new Map<number, { gate?: number; macro?: number }>();
+  nl.gates.forEach((g, i) => driver.set(g.output, { gate: i }));
+  nl.macros.forEach((m, k) => m.outputs.forEach((o) => driver.set(o, { macro: k })));
+  const memo = new Map<string, number>();
+  const visiting = new Set<string>();
+  const arrival = (net: number): number => {
+    const d = driver.get(net);
+    if (!d) return 0;
+    const id = d.gate !== undefined ? `g${d.gate}` : `m${d.macro}`;
+    if (memo.has(id)) return memo.get(id)!;
+    if (visiting.has(id)) return 0;
+    visiting.add(id);
+    const ins = d.gate !== undefined ? nl.gates[d.gate].inputs : nl.macros[d.macro!].inputs;
+    let m = 0;
+    for (const i of ins) m = Math.max(m, arrival(i) + (repDelay.get(i) ?? 0));
+    visiting.delete(id);
+    const v = m + (d.gate !== undefined ? 1 : 2 + childGeo[d.macro!].critical);
+    memo.set(id, v);
+    return v;
+  };
+  for (const o of nl.outputs) geo.critical = Math.max(geo.critical, arrival(o.net) + (repDelay.get(o.net) ?? 0));
+  return geo;
+}
+
+/** Fill in the states of a built circuit: tiles are stamped, torches/lamps/levers get their values, dust gets its connections and power. */
+function assemble(nl: McNetlist, top: Geo, prm: Params): LayoutResult | { error: string } {
+  const { colors } = prm;
+  const grid = top.grid;
+  const init = new Map<string, 0 | 1>(nl.inputs.map((i) => [i.id, i.initial]));
+  const ev = evalNetlist(nl, init);
+  const val = ev.stable ? ev.v : new Uint8Array(nl.netCount);
+  const on = (net: number) => !!val[net];
+
+  const dust: [number, number, number][] = [];
+  const dustNet = new Map<string, number>();
+  const sources: [number, number, number][] = [];
   const at = (x: number, y: number, z: number) => `${x},${y},${z}`;
+  let nextNet = nl.netCount;
+  let repeaters = 0;
+  const TINT = ['white', 'cyan', 'pink', 'brown', 'black', 'light_blue'];
+  const tintOf = new Map<Geo, string>();
+
+  // own cells of the top level, then every tile instance (recursively)
+  const place = (geo: Geo, bx: number, bz: number, v: Uint8Array, base: number, isTop: boolean, tint?: string): void => {
+    if (!isTop) {
+      const g = geo.grid;
+      for (let y = 0; y < g.sy; y++)
+        for (let z = 0; z < g.sz; z++)
+          for (let x = 0; x < g.sx; x++) {
+            const b = g.get(x, y, z);
+            if (b === AIR) continue;
+            grid.set(bx + x, y, bz + z, y === 0 && tint ? `minecraft:${tint}_concrete` : b);
+          }
+    }
+    for (const t of geo.torches) grid.set(bx + t.x, t.y, bz + t.z, blockString('minecraft:redstone_wall_torch', { facing: 'east', lit: !!v[t.net] }));
+    for (const d of geo.dust) {
+      dust.push([bx + d.x, d.y, bz + d.z]);
+      dustNet.set(at(bx + d.x, d.y, bz + d.z), base + d.net);
+    }
+    for (const s of geo.sources) if (v[s.net]) sources.push([bx + s.x, s.y, bz + s.z]);
+    repeaters += geo.repeaters;
+    for (const m of geo.macros) {
+      const mv = evalNetlist(m.module, new Map(m.module.inputs.map((p, k) => [p.id, v[m.inNets[k]] as 0 | 1]))).v;
+      let t = tintOf.get(m.geo);
+      if (!t) {
+        t = TINT[tintOf.size % TINT.length];
+        tintOf.set(m.geo, t);
+      }
+      const b2 = nextNet;
+      nextNet += m.module.netCount;
+      place(m.geo, bx + m.ox, bz + m.oz, mv, b2, false, colors ? t : undefined);
+    }
+  };
+  // lamps and levers of the top level reflect the initial state
+  for (const o of top.outputs) {
+    const net = nl.outputs.find((x) => x.id === o.id)!.net;
+    grid.set(o.x, o.y, o.z, blockString('minecraft:redstone_lamp', { lit: on(net) }));
+  }
+  for (const i of top.inputs) {
+    const inp = nl.inputs.find((x) => x.id === i.id)!;
+    if (inp.kind === 'lever') grid.set(i.x, i.y, i.z, blockString('minecraft:lever', { face: 'floor', facing: 'east', powered: on(inp.net) }));
+  }
+  place(top, 0, 0, val, 0, true);
+
+  // dust power: every source gives 15, dust loses 1 per step, a repeater restores 15 (iterate to a fixed point)
   const power = new Map<string, number>();
   const conn = new Map<string, Record<string, 'none' | 'side' | 'up'>>();
   const isSolid = (x: number, y: number, z: number) => isSolidName(grid.name(x, y, z));
+  const names = ['east', 'south', 'west', 'north'];
   const neighbours = (x: number, y: number, z: number): [number, number, number][] => {
     const out: [number, number, number][] = [];
     const c = conn.get(at(x, y, z))!;
-    const names = ['east', 'south', 'west', 'north'];
     for (let d = 0; d < 4; d++) {
       if (c[names[d]] === 'none') continue;
       const nx = x + DI[d];
@@ -567,13 +730,12 @@ function emit(nl: McNetlist, ctx: EmitCtx): LayoutResult | { error: string } {
       if (a !== undefined && b !== undefined && a !== b) return { error: `nets ${a} and ${b} touch at ${x},${y},${z}` };
     }
   }
-  for (const s of sources) if (on(s.net)) power.set(at(s.x, s.y, s.z), 15);
-  const repeaterCells: { x: number; y: number; z: number; face: number; net: number }[] = [];
-  for (let x = 0; x < sx; x++) for (let z = 0; z < sz; z++) for (let y = 1; y < grid.sy; y++) if (grid.name(x, y, z) === 'minecraft:repeater') {
-    const f = ['east', 'south', 'west', 'north'].indexOf(parseFacing(grid.get(x, y, z)));
-    repeaterCells.push({ x, y, z, face: f, net: -1 });
+  for (const [x, y, z] of sources) power.set(at(x, y, z), 15);
+  const repeaterCells: { x: number; y: number; z: number; face: number }[] = [];
+  for (let x = 0; x < grid.sx; x++) for (let z = 0; z < grid.sz; z++) for (let y = 1; y < grid.sy; y++) if (grid.name(x, y, z) === 'minecraft:repeater') {
+    repeaterCells.push({ x, y, z, face: names.indexOf(parseFacing(grid.get(x, y, z))) });
   }
-  for (let round = 0; round < 4000; round++) {
+  for (let round = 0; round < 8000; round++) {
     let changed = false;
     for (const [x, y, z] of dust) {
       const p = power.get(at(x, y, z)) ?? 0;
@@ -599,44 +761,22 @@ function emit(nl: McNetlist, ctx: EmitCtx): LayoutResult | { error: string } {
   }
   for (const r of repeaterCells) {
     const inp = power.get(at(r.x + DI[r.face], r.y, r.z + DJ[r.face])) ?? 0;
-    grid.set(r.x, r.y, r.z, blockString('minecraft:repeater', { facing: ['east', 'south', 'west', 'north'][r.face], delay: 1, locked: false, powered: inp > 0 }));
+    grid.set(r.x, r.y, r.z, blockString('minecraft:repeater', { facing: names[r.face], delay: 1, locked: false, powered: inp > 0 }));
   }
   for (const [x, y, z] of dust) {
     grid.set(x, y, z, blockString('minecraft:redstone_wire', { ...conn.get(at(x, y, z))!, power: power.get(at(x, y, z)) ?? 0 }));
   }
 
-  // critical path in redstone ticks: gates + repeaters, longest chain
-  const driver = new Map<number, number>();
-  nl.gates.forEach((g: McGate, i) => driver.set(g.output, i));
-  const memo = new Map<number, number>();
-  const visiting = new Set<number>();
-  const arrival = (net: number): number => {
-    const gi = driver.get(net);
-    if (gi === undefined) return 0;
-    if (memo.has(gi)) return memo.get(gi)!;
-    if (visiting.has(gi)) return 0;
-    visiting.add(gi);
-    let m = 0;
-    for (const i of nl.gates[gi].inputs) m = Math.max(m, arrival(i) + (repDelay.get(i) ?? 0));
-    visiting.delete(gi);
-    const v = m + 1;
-    memo.set(gi, v);
-    return v;
-  };
-  let critical = 0;
-  for (const o of nl.outputs as McOutput[]) critical = Math.max(critical, arrival(o.net) + (repDelay.get(o.net) ?? 0));
-
   return {
     grid,
-    inputs: ports.ins,
-    outputs: ports.outs,
-    stats: { gates: nl.gates.length, repeaters, blocks: grid.count(), sizeX: grid.sx, sizeY: grid.sy, sizeZ: grid.sz, pitch, levels: NL, criticalPathTicks: critical },
+    inputs: top.inputs,
+    outputs: top.outputs,
+    stats: { gates: countGates(nl), repeaters, blocks: grid.count(), sizeX: grid.sx, sizeY: grid.sy, sizeZ: grid.sz, pitch: prm.pitch, levels: prm.NL, criticalPathTicks: top.critical },
     netValues: val,
-    torches,
-    dustCells: [...dustNet].map(([k, net]) => {
-      const [x, y, z] = k.split(',').map(Number);
-      const b = grid.get(x, y, z);
-      return { x, y, z, net, conn: b.slice(b.indexOf('[') + 1, -1).split(',').filter((p) => !p.startsWith('power')).join(',') };
+    torches: top.torches,
+    dustCells: top.dust.map((d) => {
+      const b = grid.get(d.x, d.y, d.z);
+      return { ...d, conn: b.slice(b.indexOf('[') + 1, -1).split(',').filter((p) => !p.startsWith('power')).join(',') };
     }),
   };
 }
