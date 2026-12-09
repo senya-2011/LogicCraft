@@ -1,4 +1,5 @@
 import type { PartDef, Sheet } from '../model';
+import { optimizeNetlist } from './optimize';
 import { layoutNetlist, type LayoutResult } from './layout';
 import { lowerSheet } from './lower';
 import { MC_VERSION, DATA_VERSION, structureNbt } from './structure';
@@ -117,8 +118,10 @@ const safe = (s: string, fallback: string) => {
 
 /** Turn a sheet of gates, switches and probes into a redstone structure for Minecraft Java Edition. */
 export function exportMinecraft(sheet: Sheet, defs: Map<string, PartDef>, opts: McExportOptions = {}): McExportResult | { errors: string[] } {
-  const nl = lowerSheet(sheet, defs, { tiles: opts.tiles ?? false });
-  if (nl.errors.length) return { errors: nl.errors };
+  const lowered = lowerSheet(sheet, defs, { tiles: opts.tiles ?? false });
+  if (lowered.errors.length) return { errors: lowered.errors };
+  // fewer cells: constants, double inversions, equal cells (a netlist with tiles keeps its structure)
+  const nl = lowered.macros.length ? lowered : optimizeNetlist(lowered).netlist;
   if (!nl.inputs.length && !nl.outputs.length) return { errors: ['The sheet has no switches, buttons or probes: there is nothing to build.'] };
   const lay = layoutNetlist(nl, { pitch: opts.pitch, levels: opts.levels, floors: opts.floors, colors: opts.colors });
   if ('error' in lay) return { errors: [`The circuit could not be routed (${lay.error}). Try a smaller circuit.`] };
