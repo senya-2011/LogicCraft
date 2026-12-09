@@ -26,7 +26,14 @@ try {
     originZ += sz + 6;
     // load only this circuit's area (the forceload limit is 256 chunks)
     await R.cmd('forceload remove all');
-    await R.cmd(`forceload add ${ox - 8} ${oz - 8} ${ox + sx + 8} ${oz + sz + 8}`);
+    // /forceload takes at most 256 chunks per command: load big areas in strips
+    const x0 = ox - 8, x1 = ox + sx + 8, z0 = oz - 8, z1 = oz + sz + 8;
+    const zChunks = Math.ceil((z1 - z0 + 1) / 16) + 1;
+    const stripW = Math.max(16, Math.floor(240 / zChunks) * 16);
+    for (let x = x0; x <= x1; x += stripW) {
+      const r = await R.cmd(`forceload add ${x} ${z0} ${Math.min(x + stripW - 1, x1)} ${z1}`);
+      if (/too|Too|cannot/.test(r)) console.log('   forceload:', r.trim());
+    }
     await sleep(3000 + Math.ceil(sx * sz / 40));
     const res = await R.cmd(`execute positioned ${ox} ${floor + 1} ${oz} run function ${info.namespace}:place_${info.name}`);
     await R.cmd('tick sprint 60'); await sleep(800);

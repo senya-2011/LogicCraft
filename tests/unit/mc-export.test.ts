@@ -83,3 +83,19 @@ describe('levels, colours and tiles', () => {
     expect(r.layout.grid.name(0, 0, 0)).toBe('minecraft:stone');
   });
 });
+
+describe('floors', () => {
+  it('spreads a circuit over floors and keeps the inputs and outputs in the same columns', async () => {
+    const { buildRippleAdder } = await import('../../tools/mc/demos');
+    const p = buildRippleAdder(2);
+    const defs = new Map([...BUILTIN_DEFS, ...p.customDefs].map((d) => [d.id, d]));
+    const flat = exportMinecraft(p.sheets[0], defs, { name: 'a', tiles: false, floors: 1 });
+    const tall = exportMinecraft(p.sheets[0], defs, { name: 'a', tiles: false, floors: 2 });
+    if ('errors' in flat || 'errors' in tall) throw new Error('export failed');
+    expect(tall.layout.stats.sizeY).toBeGreaterThan(flat.layout.stats.sizeY);
+    expect(tall.layout.stats.sizeX * tall.layout.stats.sizeZ).toBeLessThan(flat.layout.stats.sizeX * flat.layout.stats.sizeZ);
+    // switches stand in the first column, lamps in the last one, whatever the floor
+    expect(new Set(tall.layout.inputs.map((i) => i.x)).size).toBe(1);
+    expect(new Set(tall.layout.outputs.map((o) => o.x)).size).toBe(1);
+  });
+});

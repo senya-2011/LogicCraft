@@ -32,6 +32,18 @@ export interface McExportResult {
   warnings: string[];
 }
 
+/** big circuits need their chunks loaded (a /forceload command takes at most 256 chunks): the commands as a comment */
+function forceloadHint(lay: LayoutResult): string {
+  const sx = lay.grid.sx;
+  const sz = lay.grid.sz;
+  if (Math.ceil(sx / 16 + 1) * Math.ceil(sz / 16 + 1) <= 100) return '';
+  const zChunks = Math.ceil(sz / 16) + 1;
+  const strip = Math.max(16, Math.floor(240 / zChunks) * 16);
+  const lines: string[] = ['# big circuit: load its chunks first (run once, several commands because one takes at most 256 chunks):'];
+  for (let x = 0; x < sx; x += strip) lines.push(`#   /forceload add ~${x || ''} ~ ~${Math.min(x + strip, sx) - 1} ~${sz - 1}`);
+  return lines.join('\n') + '\n';
+}
+
 /** commands that re-place every torch of the circuit (relative to the structure corner, which is ~ ~-1 ~) */
 function refresh(lay: LayoutResult): string {
   const g = lay.grid;
@@ -83,7 +95,7 @@ export function exportMinecraft(sheet: Sheet, defs: Map<string, PartDef>, opts: 
     { path: `data/${namespace}/structure/${name}.nbt`, data: nbt },
     {
       path: `data/${namespace}/function/place_${name}.mcfunction`,
-      data: enc.encode(`# LogicCraft: builds the circuit "${name}" with its corner under your feet (the floor replaces the block below you)\nplace template ${namespace}:${name} ~ ~-1 ~\n# blocks placed from a structure are not re-evaluated: re-place every torch so that the whole circuit settles\n${refresh(lay)}\n`),
+      data: enc.encode(`# LogicCraft: builds the circuit "${name}" with its corner under your feet (the floor replaces the block below you)\n${forceloadHint(lay)}place template ${namespace}:${name} ~ ~-1 ~\n# blocks placed from a structure are not re-evaluated: re-place every torch so that the whole circuit settles\n${refresh(lay)}\n`),
     },
     { path: `${name}.mcmap.json`, data: enc.encode(mapJson) },
   ];
