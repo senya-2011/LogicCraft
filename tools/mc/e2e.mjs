@@ -41,6 +41,10 @@ try {
     const setLever = (i, on) => R.cmd(`setblock ${pos(i.pos)} minecraft:lever[face=floor,facing=east,powered=${on}]`);
     const lamp = async (o) => (await R.cmd(`execute if block ${pos(o.pos)} minecraft:redstone_lamp[lit=true]`)).includes('passed');
     const steps = info.map.stats.criticalPathTicks * 6 + 100;
+    for (const i of info.map.inputs.slice(0, 2)) {
+      const r = await R.cmd(`data get block ${pos([i.pos[0] - 1, i.pos[1], i.pos[2]])} front_text.messages[0]`);
+      if (!r.includes(i.name)) { fails++; console.log(`  FAIL ${n}: sign of ${i.name}: ${r.trim()}`); }
+    }
     // the initial state (all inputs as exported) must already be consistent
     let bad = 0;
     for (const v of info.vectors) {
@@ -48,8 +52,14 @@ try {
       await R.cmd(`tick sprint ${steps}`); await sleep(1500);
       const got = {};
       for (const o of info.map.outputs) got[o.id] = (await lamp(o)) ? 1 : 0;
+      // the lamp under every lever shows its state
+      for (const i of info.map.inputs) {
+        if (i.kind !== 'lever') continue;
+        const lit = (await R.cmd(`execute if block ${pos([i.pos[0], i.pos[1] - 1, i.pos[2]])} minecraft:redstone_lamp[lit=true]`)).includes('passed');
+        if (lit !== !!v.in[i.id]) { got.__lamp = i.id; }
+      }
       const want = v.out;
-      const ok = info.map.outputs.every((o) => got[o.id] === want[o.id]);
+      const ok = !got.__lamp && info.map.outputs.every((o) => got[o.id] === want[o.id]);
       if (!ok) {
         const wrong = [];
         for (const t of info.torches) {

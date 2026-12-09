@@ -74,6 +74,16 @@ function entryFunctions(lay: LayoutResult, namespace: string, name: string): { p
   return { place, wait, build };
 }
 
+/** write the names on the signs (block entities are set by command: the structure only holds the blocks) */
+function signCommands(lay: LayoutResult): string {
+  return lay.signs
+    .map((sg) => {
+      const text = sg.text.replace(/[\\"'\u0000-\u001f]/g, '').slice(0, 15) || '?';
+      return `data merge block ~${sg.x || ''} ~${sg.y - 1 || ''} ~${sg.z || ''} {front_text:{messages:['"${text}"','""','""','""']}}`;
+    })
+    .join('\n');
+}
+
 /** commands that re-place every torch of the circuit (relative to the structure corner, which is ~ ~-1 ~) */
 function refresh(lay: LayoutResult): string {
   const g = lay.grid;
@@ -129,7 +139,7 @@ export function exportMinecraft(sheet: Sheet, defs: Map<string, PartDef>, opts: 
     { path: `data/${namespace}/function/build_${name}.mcfunction`, data: enc.encode(entry.build + '\n') },
     {
       path: `data/${namespace}/function/put_${name}.mcfunction`,
-      data: enc.encode(`# LogicCraft: the structure, placed with its corner under the executing position (the floor replaces the block below)\nplace template ${namespace}:${name} ~ ~-1 ~\n# blocks placed from a structure are not re-evaluated: re-place every torch so that the whole circuit settles\n${refresh(lay)}\n`),
+      data: enc.encode(`# LogicCraft: the structure, placed with its corner under the executing position (the floor replaces the block below)\nplace template ${namespace}:${name} ~ ~-1 ~\n# blocks placed from a structure are not re-evaluated: re-place every torch so that the whole circuit settles\n${refresh(lay)}\n# labels\n${signCommands(lay)}\n`),
     },
     { path: `${name}.mcmap.json`, data: enc.encode(mapJson) },
   ];

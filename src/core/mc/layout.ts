@@ -44,6 +44,8 @@ export interface LayoutResult {
   torches: { x: number; y: number; z: number; net: number }[];
   /** every dust cell with its net (for diagnostics) */
   dustCells: { x: number; y: number; z: number; net: number; conn: string }[];
+  /** labels: a sign with the name of every switch and lamp (text is written by the datapack function) */
+  signs: { x: number; y: number; z: number; text: string }[];
 }
 
 export interface LayoutOptions {
@@ -303,6 +305,7 @@ interface Geo {
   critical: number;
   inputs: LayoutResult['inputs'];
   outputs: PlacedPort[];
+  signs: LayoutResult['signs'];
 }
 
 interface Params {
@@ -529,6 +532,7 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
         nets[g.output].source = { i: ni + 1, j: nj, lv: it.lv, kind: 'gate' };
       } else if (it.kind === 'in') {
         blockEdge(ni, nj, 0, it.lv, it.lv);
+        if (!isModule) blockEdge(ni, nj, 2, it.lv, it.lv);
         nets[nl.inputs[it.idx].net].source = { i: ni + 1, j: nj, lv: it.lv, kind: 'in' };
       } else {
         blockEdge(ni, nj, 2, it.lv, it.lv);
@@ -579,7 +583,7 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
   const grid = new VoxelGrid(sx, 2 * NL + 1, sz);
   for (let x = 0; x < sx; x++) for (let z = 0; z < sz; z++) grid.set(x, 0, z, floorBlock);
   const cell = (i: number, j: number, d: number): [number, number] => [2 * i + (d === 0 ? 1 : d === 2 ? -1 : 0), 2 * j + (d === 1 ? 1 : d === 3 ? -1 : 0)];
-  const geo: Geo = { W, H, grid, dust: [], torches: [], sources: [], macros: [], inPorts: [], outPorts: [], repeaters: 0, critical: 0, inputs: [], outputs: [] };
+  const geo: Geo = { W, H, grid, dust: [], torches: [], sources: [], macros: [], inPorts: [], outPorts: [], repeaters: 0, critical: 0, inputs: [], outputs: [], signs: [] };
   geo.inPorts = nl.inputs.map(() => ({ j: 0 }));
   geo.outPorts = nl.outputs.map(() => ({ j: 0 }));
   const putDust = (x: number, y: number, z: number, net: number) => {
@@ -632,7 +636,12 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
         } else {
           const block = inp.kind === 'lever' ? blockString('minecraft:lever', { face: 'floor', facing: 'east', powered: false }) : inp.kind === 'button' ? blockString('minecraft:stone_button', { face: 'floor', facing: 'east', powered: false }) : 'minecraft:redstone_block';
           grid.set(x, y, z, block);
-          grid.set(x, y - 1, z, colors ? conc(INPUT_COLOR) : STONE);
+          // the lever stands on a lamp: it lights up while the switch is on
+          grid.set(x, y - 1, z, inp.kind === 'block' ? (colors ? conc(INPUT_COLOR) : STONE) : blockString('minecraft:redstone_lamp', { lit: false }));
+          // a sign with the name stands west of it
+          under(x - 1, z);
+          grid.set(x - 1, y, z, blockString('minecraft:oak_sign', { rotation: 4, waterlogged: false }));
+          geo.signs.push({ x: x - 1, y, z, text: inp.name });
           geo.inputs.push({ id: inp.id, name: inp.name, partId: inp.partId, kind: inp.kind, initial: inp.initial, x, y, z });
         }
         if (nets[inp.net].sinks.length) {
@@ -647,6 +656,8 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
         else {
           grid.set(x, y, z, blockString('minecraft:redstone_lamp', { lit: false }));
           grid.set(x, y - 1, z, colors ? conc(OUTPUT_COLOR) : STONE);
+          grid.set(x, y + 1, z, blockString('minecraft:oak_sign', { rotation: 4, waterlogged: false }));
+          geo.signs.push({ x, y: y + 1, z, text: o.name });
           geo.outputs.push({ id: o.id, name: o.name, partId: o.partId, x, y, z });
         }
         if (nets[o.net].source) {
@@ -820,6 +831,7 @@ function assemble(nl: McNetlist, top: Geo, prm: Params): LayoutResult | { error:
   for (const i of top.inputs) {
     const inp = nl.inputs.find((x) => x.id === i.id)!;
     if (inp.kind === 'lever') grid.set(i.x, i.y, i.z, blockString('minecraft:lever', { face: 'floor', facing: 'east', powered: on(inp.net) }));
+    if (inp.kind !== 'block') grid.set(i.x, i.y - 1, i.z, blockString('minecraft:redstone_lamp', { lit: inp.kind === 'lever' && on(inp.net) }));
   }
   place(top, 0, 0, val, 0, true);
 
@@ -894,6 +906,7 @@ function assemble(nl: McNetlist, top: Geo, prm: Params): LayoutResult | { error:
     stats: { gates: countGates(nl), repeaters, blocks: grid.count(), sizeX: grid.sx, sizeY: grid.sy, sizeZ: grid.sz, pitch: prm.pitch, levels: (grid.sy - 1) / 2, criticalPathTicks: top.critical },
     netValues: val,
     torches: top.torches,
+    signs: top.signs,
     dustCells: top.dust.map((d) => {
       const b = grid.get(d.x, d.y, d.z);
       return { ...d, conn: b.slice(b.indexOf('[') + 1, -1).split(',').filter((p) => !p.startsWith('power')).join(',') };
