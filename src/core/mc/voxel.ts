@@ -87,7 +87,7 @@ const SIGNAL_SOURCE = new Set(['minecraft:lever', 'minecraft:redstone_wall_torch
 
 /**
  * The connection state of the dust at (x,y,z) exactly as the game computes it when the dust is placed
- * (verified against a real server, see tools/mc/shapes.mjs and docs/MINECRAFT.md):
+ * (verified against a real server, see docs/MINECRAFT.md):
  * a neighbour dust/signal source/repeater on the axis connects; dust on top of a solid neighbour connects "up"
  * unless a solid block lies above this dust; dust below a non-solid neighbour connects "side";
  * a single connection is extended to the opposite side.
