@@ -5,6 +5,30 @@ section that matches the version (`scripts/release.sh`), so keep the headings
 exactly `## X.Y.Z`. New entries go under an `## Unreleased` heading, which is renamed to the version by
 `npm run bump X.Y.Z`.
 
+## Unreleased
+
+### Write circuits as code
+
+- **Circuit code editor** (Code → Circuit Code Editor...): describe a circuit as text (`sum = a ^ b ^ cin`, `q = nor(r, qn)`), set the inputs and press ▶ to see the outputs.
+- **Code ↔ schematic:** draw the text as gates and wires on the current sheet or in a new tab, or turn the current sheet back into text.
+- Syntax colours, line numbers, error lines and completion of commands, functions and signal names.
+- The editor is a floating window: drag it over the app, snap it to a screen edge, resize it, maximize it. You can keep drawing while it is open.
+- `.lctext` files: open them with File → Open or from the editor, save them from the editor.
+- Export straight from the text to `.lcraft`, `.cct` or Minecraft. Large circuits are simulated in the background.
+- Examples: one SHA-256 round and one message-schedule step (`examples/sha256/`). Language reference: `docs/CIRCUIT-TEXT.md`.
+
+### Export to Minecraft
+
+- **File → Export to Minecraft (redstone)...** turns a circuit of gates, switches and probes into a datapack for Minecraft Java 1.21: one command builds it in the world. Levers are the inputs, lamps are the outputs, `.mcmap.json` lists their coordinates.
+- Compact 3D layout with a control wall (named switches with indicator lamps, output lamps below) and colour-coded blocks. A 4-bit adder is 45×19×33 blocks.
+- The export runs in the background with an animation and a progress bar.
+- Large circuits (thousands of gates) are spread over more floors; very large builds leave empty space out of the file, so place them in an empty area.
+- **SHA-256 in redstone:** a 16,029-cell machine computes real SHA-256 on a vanilla server (checked against the reference; about 30 minutes per 64-byte block). `npm run sha:mc` builds it, `tools/mc/sha256.py` feeds it a word and prints the hash to the chat. See `docs/SHA256.md`.
+
+### Fixed
+
+- "Reduce to fit" now takes a code window docked to a side into account even when it covers more than half of the sheet.
+
 ## 0.1.4
 
 ### Added
@@ -19,10 +43,6 @@ exactly `## X.Y.Z`. New entries go under an `## Unreleased` heading, which is re
 - A selected part shows a handle at its bottom-right corner: drag it to resize the part, attached wires follow.
 - Top-right corner: a GitHub button (app and web), an "Update available" notice with a link to the latest release when a newer version exists, and a split Download button in the web version: the main part downloads for your platform ("Download for macOS"), the arrow lists the other platforms. Open the site with `?fakeLatest=v9.9.9` to preview the update notice.
 - Help menu: LogicCraft Website, GitHub Repository and Report an Issue replace the unimplemented LogicWorks Online / Technical Support items.
-- **Code editor:** syntax colours, error lines, completion of commands/functions/signal names; `.lctext` opens from File → Open (straight into the editor) and from the editor (*Open text...*). Русский: подсветка синтаксиса, автодополнение, открытие `.lctext` через File → Open и из редактора.
-- **Circuit text editor** (Code → Circuit Code Editor...): write a gate circuit as text (`sum = a ^ b ^ cin`, `q = nor(r, qn)`, functions and operators), see a live simulation (switches and lamps), draw it as a schematic on the sheet or in a new tab, and write a sheet back as text. See `docs/CIRCUIT-TEXT.md`. Текстовый редактор схем: схема описывается текстом, рядом живая симуляция, рисуется на листе или в новой вкладке, лист можно записать обратно в текст.
-- **Minecraft export, new layout**: grid placement with annealing and PathFinder routing, a netlist optimiser, a control wall (switches with signs and indicator lamps on top, output lamps below) and a colour legend in chat. A 4-bit ripple adder is 45x19x33 blocks (was 535x9x101) and lays out in well under a second; a 16-thousand-cell SHA-256 machine takes about 26 s. Новая раскладка экспорта: сетка слотов с отжигом, PathFinder, оптимизатор нетлиста, стена управления и легенда цветов в чате; 4-битный сумматор 45x19x33 вместо 535x9x101.
-- **Export to Minecraft** (File → Export to Minecraft (redstone)...): a circuit of gates, switches and probes becomes a datapack with real redstone for Minecraft Java 1.21 (levers = inputs, lamps = outputs, `.mcmap.json` with coordinates). Verified on a real vanilla server on all input combinations (`npm run test:mc`). See `docs/MINECRAFT.md`. Экспорт в Minecraft: схема из вентилей превращается в датапак с настоящим редстоуном (рычаги = входы, лампы = выходы). Несколько уровней проводов (3D), цветные блоки (вид вентиля, уровень, входы/выходы) и повторяющиеся части как плитки (рассчитываются один раз); примеры в `examples/minecraft/`. Multi-level (3D) wires, colour-coded blocks and repeated parts laid out once as tiles; examples in `examples/minecraft/`. Этажи: большие схемы раскладываются стопкой (до 12 этажей), входы и выходы остаются в своих колонках. Floors: big circuits are stacked (up to 12 floors), switches and lamps stay in their columns. Компактная раскладка (складывается и в длину, и в высоту), лампа под каждым рычагом, таблички с именами, лампы выходов рядом с рычагами. Compact layout (folds in length and height), a lamp under every lever, name signs, output lamps next to the switches.
 - `npm run check:vectors` runs the test vectors stored in the original LogicWorks libraries against our part models (D flip-flops, gates and the 4-bit adder agree; the remaining devices are listed as skipped).
 
 ### Changed

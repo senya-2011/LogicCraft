@@ -67,6 +67,53 @@ try {
   await wait(3700);
   await openMenu('Simulation');
   await page.screenshot({ path: 'docs/screenshots/menu-simulation.png', clip: { x: 0, y: 0, width: 640, height: 480 } });
+
+  // 4) код схемы: редактор с симуляцией
+  await page.goto(url, { waitUntil: 'networkidle0' });
+  await wait(3700);
+  await openMenu('Code');
+  await menuItem('Circuit Code Editor');
+  const code = [
+    'circuit full adder',
+    'in a, b, cin          # switches',
+    'out sum, cout         # lamps',
+    '',
+    '# ~ not   & and   ^ xor   | or',
+    'sum  = a ^ b ^ cin',
+    'cout = (a & b) | (cin & (a ^ b))',
+  ].join('\n');
+  await page.evaluate((text) => {
+    const area = document.querySelector('[data-floating] textarea');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(area, text);
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+  }, code);
+  const press = (label) => page.evaluate((t) => [...document.querySelectorAll('[data-floating] button')].find((b) => b.textContent.trim().startsWith(t))?.click(), label);
+  await wait(300);
+  await press('a =');
+  await wait(100);
+  await press('cin =');
+  await wait(100);
+  await press('▶');
+  await wait(1200);
+  await page.screenshot({ path: 'docs/screenshots/code-editor.png' });
+
+  // 5) редактор слева, нарисованная из кода схема справа
+  await page.setViewport({ width: 1600, height: 860, deviceScaleFactor: 1.25 });
+  await wait(300);
+  const title = await page.$('[data-floating] .win-title');
+  const box = await title.boundingBox();
+  await page.mouse.move(box.x + 60, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(300, 200, { steps: 5 });
+  await page.mouse.move(1, 300, { steps: 10 });
+  await page.mouse.up();
+  await wait(300);
+  await press('Draw on this sheet');
+  await wait(900);
+  await levelColors();
+  await page.evaluate(() => document.querySelector('button[title="Reduce to fit"]')?.click());
+  await wait(600);
+  await page.screenshot({ path: 'docs/screenshots/code-to-schematic.png' });
 } finally {
   await browser.close();
   server.kill();
