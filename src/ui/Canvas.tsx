@@ -868,8 +868,11 @@ export function Canvas(props: CanvasProps) {
     document.querySelectorAll<HTMLElement>('[data-floating]').forEach((f) => {
       const fr = f.getBoundingClientRect();
       if (fr.bottom < r.top || fr.top > r.bottom || fr.right < r.left || fr.left > r.right) return;
-      if (fr.left - r.left > r.width / 2) vx1 = Math.min(vx1, fr.left - r.left);
-      else if (fr.right - r.left < r.width / 2) vx0 = Math.max(vx0, fr.right - r.left);
+      // the side it is docked to is the one where less than a usable strip of sheet is left beside it
+      const leftGap = fr.left - r.left;
+      const rightGap = r.right - fr.right;
+      if (leftGap < 40 && rightGap > 240) vx0 = Math.max(vx0, fr.right - r.left);
+      else if (rightGap < 40 && leftGap > 240) vx1 = Math.min(vx1, fr.left - r.left);
     });
     const z = Math.min(1.4, Math.max(0.02, Math.min((vx1 - vx0 - 120) / bw, (r.height - 120) / bh)));
     onView({
