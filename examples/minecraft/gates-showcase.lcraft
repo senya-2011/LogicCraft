@@ -1,0 +1,737 @@
+{
+  "format": "logiccraft-web",
+  "version": 1,
+  "name": "Gate showcase",
+  "sheets": [
+    {
+      "id": "sheet_mxfiplde_c_6fiibx",
+      "name": "Circuit.cct",
+      "parts": [
+        {
+          "id": "g0",
+          "defId": "NOT",
+          "x": 0,
+          "y": 0,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "U1",
+          "props": {
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "s0_0",
+          "defId": "Binary Switch",
+          "x": -1200,
+          "y": 0,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "NOT.IN",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "p0",
+          "defId": "Binary Probe",
+          "x": 1400,
+          "y": 0,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "NOT.out",
+          "props": {
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "g1",
+          "defId": "AND-2",
+          "x": 0,
+          "y": 700,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "U2",
+          "props": {
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "s1_0",
+          "defId": "Binary Switch",
+          "x": -1200,
+          "y": 700,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "AND-2.INA",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "s1_1",
+          "defId": "Binary Switch",
+          "x": -1200,
+          "y": 950,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "AND-2.INB",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "p1",
+          "defId": "Binary Probe",
+          "x": 1400,
+          "y": 700,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "AND-2.out",
+          "props": {
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "g2",
+          "defId": "OR-2",
+          "x": 0,
+          "y": 1400,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "U3",
+          "props": {
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "s2_0",
+          "defId": "Binary Switch",
+          "x": -1200,
+          "y": 1400,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "OR-2.INA",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "s2_1",
+          "defId": "Binary Switch",
+          "x": -1200,
+          "y": 1650,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "OR-2.INB",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "p2",
+          "defId": "Binary Probe",
+          "x": 1400,
+          "y": 1400,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "OR-2.out",
+          "props": {
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "g3",
+          "defId": "XOR-2",
+          "x": 0,
+          "y": 2100,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "U4",
+          "props": {
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "s3_0",
+          "defId": "Binary Switch",
+          "x": -1200,
+          "y": 2100,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "XOR-2.INA",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "s3_1",
+          "defId": "Binary Switch",
+          "x": -1200,
+          "y": 2350,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "XOR-2.INB",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "p3",
+          "defId": "Binary Probe",
+          "x": 1400,
+          "y": 2100,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "XOR-2.out",
+          "props": {
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "g4",
+          "defId": "NAND-2",
+          "x": 0,
+          "y": 2800,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "U5",
+          "props": {
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "s4_0",
+          "defId": "Binary Switch",
+          "x": -1200,
+          "y": 2800,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "NAND-2.INA",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "s4_1",
+          "defId": "Binary Switch",
+          "x": -1200,
+          "y": 3050,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "NAND-2.INB",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "p4",
+          "defId": "Binary Probe",
+          "x": 1400,
+          "y": 2800,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "NAND-2.out",
+          "props": {
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "g5",
+          "defId": "NOR-2",
+          "x": 0,
+          "y": 3500,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "U6",
+          "props": {
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "s5_0",
+          "defId": "Binary Switch",
+          "x": -1200,
+          "y": 3500,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "NOR-2.INA",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "s5_1",
+          "defId": "Binary Switch",
+          "x": -1200,
+          "y": 3750,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "NOR-2.INB",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "p5",
+          "defId": "Binary Probe",
+          "x": 1400,
+          "y": 3500,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "NOR-2.out",
+          "props": {
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "g6",
+          "defId": "XNOR-2",
+          "x": 0,
+          "y": 4200,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "U7",
+          "props": {
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "s6_0",
+          "defId": "Binary Switch",
+          "x": -1200,
+          "y": 4200,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "XNOR-2.INA",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "s6_1",
+          "defId": "Binary Switch",
+          "x": -1200,
+          "y": 4450,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "XNOR-2.INB",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "p6",
+          "defId": "Binary Probe",
+          "x": 1400,
+          "y": 4200,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "XNOR-2.out",
+          "props": {
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "g7",
+          "defId": "AND-3",
+          "x": 0,
+          "y": 4900,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "U8",
+          "props": {
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "s7_0",
+          "defId": "Binary Switch",
+          "x": -1200,
+          "y": 4900,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "AND-3.INA",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "s7_1",
+          "defId": "Binary Switch",
+          "x": -1200,
+          "y": 5150,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "AND-3.INB",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "s7_2",
+          "defId": "Binary Switch",
+          "x": -1200,
+          "y": 5400,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "AND-3.INC",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "p7",
+          "defId": "Binary Probe",
+          "x": 1400,
+          "y": 4900,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "AND-3.out",
+          "props": {
+            "showRef": "1"
+          }
+        }
+      ],
+      "wires": [
+        {
+          "id": "w0",
+          "points": [
+            {
+              "x": -1000,
+              "y": 80
+            },
+            {
+              "x": 0,
+              "y": 140
+            }
+          ]
+        },
+        {
+          "id": "w1",
+          "points": [
+            {
+              "x": 480,
+              "y": 140
+            },
+            {
+              "x": 1400,
+              "y": 70
+            }
+          ]
+        },
+        {
+          "id": "w2",
+          "points": [
+            {
+              "x": -1000,
+              "y": 780
+            },
+            {
+              "x": 0,
+              "y": 770
+            }
+          ]
+        },
+        {
+          "id": "w3",
+          "points": [
+            {
+              "x": -1000,
+              "y": 1030
+            },
+            {
+              "x": 0,
+              "y": 910
+            }
+          ]
+        },
+        {
+          "id": "w4",
+          "points": [
+            {
+              "x": 560,
+              "y": 840
+            },
+            {
+              "x": 1400,
+              "y": 770
+            }
+          ]
+        },
+        {
+          "id": "w5",
+          "points": [
+            {
+              "x": -1000,
+              "y": 1480
+            },
+            {
+              "x": 0,
+              "y": 1470
+            }
+          ]
+        },
+        {
+          "id": "w6",
+          "points": [
+            {
+              "x": -1000,
+              "y": 1730
+            },
+            {
+              "x": 0,
+              "y": 1610
+            }
+          ]
+        },
+        {
+          "id": "w7",
+          "points": [
+            {
+              "x": 560,
+              "y": 1540
+            },
+            {
+              "x": 1400,
+              "y": 1470
+            }
+          ]
+        },
+        {
+          "id": "w8",
+          "points": [
+            {
+              "x": -1000,
+              "y": 2180
+            },
+            {
+              "x": 0,
+              "y": 2170
+            }
+          ]
+        },
+        {
+          "id": "w9",
+          "points": [
+            {
+              "x": -1000,
+              "y": 2430
+            },
+            {
+              "x": 0,
+              "y": 2310
+            }
+          ]
+        },
+        {
+          "id": "w10",
+          "points": [
+            {
+              "x": 560,
+              "y": 2240
+            },
+            {
+              "x": 1400,
+              "y": 2170
+            }
+          ]
+        },
+        {
+          "id": "w11",
+          "points": [
+            {
+              "x": -1000,
+              "y": 2880
+            },
+            {
+              "x": 0,
+              "y": 2870
+            }
+          ]
+        },
+        {
+          "id": "w12",
+          "points": [
+            {
+              "x": -1000,
+              "y": 3130
+            },
+            {
+              "x": 0,
+              "y": 3010
+            }
+          ]
+        },
+        {
+          "id": "w13",
+          "points": [
+            {
+              "x": 560,
+              "y": 2940
+            },
+            {
+              "x": 1400,
+              "y": 2870
+            }
+          ]
+        },
+        {
+          "id": "w14",
+          "points": [
+            {
+              "x": -1000,
+              "y": 3580
+            },
+            {
+              "x": 0,
+              "y": 3570
+            }
+          ]
+        },
+        {
+          "id": "w15",
+          "points": [
+            {
+              "x": -1000,
+              "y": 3830
+            },
+            {
+              "x": 0,
+              "y": 3710
+            }
+          ]
+        },
+        {
+          "id": "w16",
+          "points": [
+            {
+              "x": 560,
+              "y": 3640
+            },
+            {
+              "x": 1400,
+              "y": 3570
+            }
+          ]
+        },
+        {
+          "id": "w17",
+          "points": [
+            {
+              "x": -1000,
+              "y": 4280
+            },
+            {
+              "x": 0,
+              "y": 4270
+            }
+          ]
+        },
+        {
+          "id": "w18",
+          "points": [
+            {
+              "x": -1000,
+              "y": 4530
+            },
+            {
+              "x": 0,
+              "y": 4410
+            }
+          ]
+        },
+        {
+          "id": "w19",
+          "points": [
+            {
+              "x": 560,
+              "y": 4340
+            },
+            {
+              "x": 1400,
+              "y": 4270
+            }
+          ]
+        },
+        {
+          "id": "w20",
+          "points": [
+            {
+              "x": -1000,
+              "y": 4980
+            },
+            {
+              "x": 0,
+              "y": 4970
+            }
+          ]
+        },
+        {
+          "id": "w21",
+          "points": [
+            {
+              "x": -1000,
+              "y": 5230
+            },
+            {
+              "x": 0,
+              "y": 5110
+            }
+          ]
+        },
+        {
+          "id": "w22",
+          "points": [
+            {
+              "x": -1000,
+              "y": 5480
+            },
+            {
+              "x": 0,
+              "y": 5250
+            }
+          ]
+        },
+        {
+          "id": "w23",
+          "points": [
+            {
+              "x": 560,
+              "y": 5110
+            },
+            {
+              "x": 1400,
+              "y": 4970
+            }
+          ]
+        }
+      ],
+      "labels": []
+    }
+  ],
+  "customDefs": [],
+  "settings": {
+    "grid": 10,
+    "showGrid": true,
+    "snap": true,
+    "showPinNames": true
+  },
+  "createdAt": "2026-12-09T02:37:27.026Z",
+  "updatedAt": "2026-12-09T02:37:27.026Z"
+}

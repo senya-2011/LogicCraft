@@ -5,6 +5,30 @@ section that matches the version (`scripts/release.sh`), so keep the headings
 exactly `## X.Y.Z`. New entries go under an `## Unreleased` heading, which is renamed to the version by
 `npm run bump X.Y.Z`.
 
+## Unreleased
+
+### Write circuits as code
+
+- **Circuit code editor** (Code → Circuit Code Editor...): describe a circuit as text (`sum = a ^ b ^ cin`, `q = nor(r, qn)`), set the inputs and press ▶ to see the outputs.
+- **Code ↔ schematic:** draw the text as gates and wires on the current sheet or in a new tab, or turn the current sheet back into text.
+- Syntax colours, line numbers, error lines and completion of commands, functions and signal names.
+- The editor is a floating window: drag it over the app, snap it to a screen edge, resize it, maximize it. You can keep drawing while it is open.
+- `.lctext` files: open them with File → Open or from the editor, save them from the editor.
+- Export straight from the text to `.lcraft`, `.cct` or Minecraft. Large circuits are simulated in the background.
+- Examples: one SHA-256 round and one message-schedule step (`examples/sha256/`). Language reference: `docs/CIRCUIT-TEXT.md`.
+
+### Export to Minecraft
+
+- **File → Export to Minecraft (redstone)...** turns a circuit of gates, switches and probes into a datapack for Minecraft Java 1.21: one command builds it in the world. Levers are the inputs, lamps are the outputs, `.mcmap.json` lists their coordinates.
+- Compact 3D layout with a control wall (named switches with indicator lamps, output lamps below) and colour-coded blocks. A 4-bit adder is 45×19×33 blocks.
+- The export runs in the background with an animation and a progress bar.
+- Large circuits (thousands of gates) are spread over more floors; very large builds leave empty space out of the file, so place them in an empty area.
+- **SHA-256 in redstone:** a 16,029-cell machine computes real SHA-256 on a vanilla server (checked against the reference; about 30 minutes per 64-byte block). `npm run sha:mc` builds it, `tools/mc/sha256.py` feeds it a word and prints the hash to the chat. See `docs/SHA256.md`.
+
+### Fixed
+
+- "Reduce to fit" now takes a code window docked to a side into account even when it covers more than half of the sheet.
+
 ## 0.1.4
 
 ### Added

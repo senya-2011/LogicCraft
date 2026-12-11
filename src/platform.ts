@@ -43,7 +43,7 @@ export interface OpenedFile {
 
 const EXT_CCT = ['cct'];
 const EXT_PROJECT = ['lcraft', 'lwlab', 'json'];
-const EXT_ALL = ['cct', 'lcraft', 'lwlab', 'json'];
+const EXT_ALL = ['cct', 'lcraft', 'lwlab', 'json', 'lctext'];
 
 function fileFromInput(accept: string): Promise<File | null> {
   return new Promise((resolve) => {
@@ -66,7 +66,7 @@ export async function openAnyFile(): Promise<OpenedFile | null> {
     const bytes = await invoke<number[]>('read_binary_file', { path: selected });
     return { path: selected, name: selected.split(/[\\/]/).pop() ?? 'file', bytes: new Uint8Array(bytes) };
   }
-  const f = await fileFromInput('.cct,.lcraft,.lwlab,.json');
+  const f = await fileFromInput('.cct,.lcraft,.lwlab,.json,.lctext');
   if (!f) return null;
   return { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) };
 }
@@ -85,6 +85,17 @@ export async function openImportCct(): Promise<OpenedFile | null> {
   const f = await fileFromInput('.cct');
   if (!f) return null;
   return { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) };
+}
+
+/** pick a circuit text file (.lctext / .txt) */
+export async function openTextFile(): Promise<string | null> {
+  if (isTauri) {
+    const selected = await openDialog({ multiple: false, directory: false, filters: [{ name: 'Circuit text', extensions: ['lctext', 'txt'] }] });
+    if (!selected || Array.isArray(selected)) return null;
+    return await invoke<string>('read_text_file', { path: selected });
+  }
+  const f = await fileFromInput('.lctext,.txt');
+  return f ? await f.text() : null;
 }
 
 export async function saveTextAs(defaultName: string, contents: string): Promise<string | null> {
@@ -184,7 +195,7 @@ export async function openManyFiles(): Promise<OpenedFile[]> {
     const input = document.createElement('input');
     input.type = 'file';
     input.multiple = true;
-    input.accept = '.cct,.lcraft,.lwlab,.json';
+    input.accept = '.cct,.lcraft,.lwlab,.json,.lctext';
     input.onchange = async () => {
       const files = Array.from(input.files ?? []);
       resolve(await Promise.all(files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))));

@@ -16,6 +16,8 @@ import { buildNetlist, pointKey } from './core/connectivity';
 import { BUILTIN_DEFS, defsByCategory, registerLwDevices } from './core/parts/library';
 import { importCct } from './core/io/cct';
 import { exportCct } from './core/io/cctExport';
+import { exportMinecraftAsync } from './core/mc/exportAsync';
+import { trMc } from './core/mc/messages';
 import { parseProject, resolveLibRefs, safeFileName, serializeProject } from './core/io/project';
 import { autoConnectPart, remapSymbolPins, normalizeForExport, patchPart, cloneItemsFromProject, deleteItems, mirrorPart, newLabel, pasteItems, rotatePart } from './core/edit';
 import { svgStringForSheet, printSheet } from './core/io/export';
@@ -33,7 +35,11 @@ import { LibraryPanel, type PendingPart } from './ui/LibraryPanel';
 import { TimingPanel } from './ui/TimingPanel';
 import { StatusBar } from './ui/StatusBar';
 import { ClassicDialog } from './ui/ClassicDialog';
+import { TextCircuitDialog } from './ui/TextCircuitDialog';
+import { sheetToText } from './core/text/lang';
 import { useWithBusy } from './ui/BusyOverlay';
+import { setBusyProgress } from './ui/busyProgress';
+import { mcProgressBar } from './ui/mcProgress';
 import { TopBar } from './ui/TopBar';
 import { colorFromName } from './core/parts/colors';
 import { LibrariesDialog } from './ui/LibrariesDialog';
@@ -68,6 +74,7 @@ import {
   type OpenedFile,
   type RecentFile,
   saveTextAs,
+  openTextFile,
   type Catalog,
 } from './platform';
 
@@ -212,6 +219,9 @@ export default function App() {
   const [autoAdd, setAutoAdd] = useState(true);
   const [showLibrary, setShowLibrary] = useState(true);
   const [dialog, setDialog] = useState<DialogState>(null);
+  const circuitTextRef = useRef('');
+  /** the code editor is a floating window beside the sheet, not a modal dialog */
+  const [codeWin, setCodeWin] = useState<{ text: string; tab?: 'sim' | 'ref'; n: number } | null>(null);
   const [statusMsg, setStatusMsg] = useState('Ready');
   const [projectPath, setProjectPath] = useState<string | null>(null);
   const projectPathRef = useRef<string | null>(null);
@@ -637,7 +647,11 @@ export default function App() {
   /** open one file (.cct is imported, .lcraft/.lwlab/.json are native projects) */
   const openLoadedFile = useCallback(
     (f: OpenedFile, announce: boolean) => {
-      if (f.name.toLowerCase().endsWith('.cct')) {
+      if (f.name.toLowerCase().endsWith('.lctext')) {
+        const text = new TextDecoder('utf-8').decode(f.bytes);
+        circuitTextRef.current = text;
+        setCodeWin((w) => ({ text, n: (w?.n ?? 0) + 1 }));
+      } else if (f.name.toLowerCase().endsWith('.cct')) {
         const r = importCct(f.bytes, f.name);
         showProject(r.project, null, r.bounds);
         if (announce) setDialog({ kind: 'message', title: 'Import LogicCraft', lines: [`${f.name}: ${r.stats.parts} parts, ${r.stats.wires} wires, ${r.stats.skippedParts} skipped.`, ...r.warnings] });
@@ -757,17 +771,17 @@ export default function App() {
     if (path) notify('PNG exported');
   }, [sheet, defs, project.name, notify]);
 
-  const exportCctFile = useCallback(async () => {
+  const exportCctFile = useCallback(async (override?: Project) => {
     try {
       const db = await loadLwSymbolDb();
       // user-made parts are written as the circuits inside them (the original LogicWorks does not know them)
-      const work = clone(project);
-      const wsheet = work.sheets[Math.min(sheetIdx, work.sheets.length - 1)];
+      const work = clone(override ?? project);
+      const wsheet = work.sheets[Math.min(override ? 0 : sheetIdx, work.sheets.length - 1)];
       const expandWarnings = expandAll(work, wsheet);
       const wdefs = new Map([...BUILTIN_DEFS, ...work.customDefs].map((d) => [d.id, d] as [string, PartDef]));
       const r = exportCct(work, { ...wsheet, ...normalizeForExport(wsheet, wdefs) }, db);
       r.warnings.push(...expandWarnings);
-      const path = await saveBytesAs(safeFileName(project.name, '.cct'), r.bytes);
+      const path = await saveBytesAs(safeFileName(work.name, '.cct'), r.bytes);
       if (!path) return;
       const lines = [`${path.split(/[\\/]/).pop()}: ${r.stats.parts} parts, ${r.stats.nets} nets.`, ...r.warnings];
       if (r.warnings.length) setDialog({ kind: 'message', title: 'Export LogicWorks .cct', lines });
@@ -776,6 +790,58 @@ export default function App() {
       notify(e instanceof Error ? e.message : 'Export failed', true);
     }
   }, [project, sheet, notify]);
+
+  const exportMinecraftFile = useCallback(async (override?: Project) => {
+    try {
+      const work = clone(override ?? project);
+      const wsheet = work.sheets[Math.min(override ? 0 : sheetIdx, work.sheets.length - 1)];
+      // plain data only: it is sent to the worker
+      const wdefs = JSON.parse(JSON.stringify([...BUILTIN_DEFS, ...work.customDefs])) as PartDef[];
+      let firstOverlap = 0;
+      let reached = 0;
+      const r = await exportMinecraftAsync({ sheet: wsheet, defs: wdefs, name: work.name }, (p) => {
+        if (p.stage === 'fix') firstOverlap ||= p.total;
+        const bar = mcProgressBar(p, getLang() === 'ru', firstOverlap);
+        // a denser layout that did not fit is retried: the bar does not jump back
+        reached = Math.max(reached, bar.fraction);
+        setBusyProgress({ ...bar, fraction: reached });
+      }).finally(() => setBusyProgress(null));
+      const title = t('Export to Minecraft');
+      if ('errors' in r) {
+        return () => setDialog({ kind: 'message', title, lines: r.errors.map(trMc) });
+      }
+      const path = await saveBytesAs(`${r.name}.zip`, r.zip);
+      if (!path) return;
+      const st = r.stats;
+      const file = path.split(/[\\/]/).pop();
+      const ru = getLang() === 'ru';
+      const cmd = `/function ${r.namespace}:place_${r.name}`;
+      const lines = ru
+        ? [
+            `${file}: вентилей ${st.gates}, повторителей ${st.repeaters}, блоков ${st.blocks}, размер ${st.sizeX}×${st.sizeY}×${st.sizeZ}; сигнал проходит от входа к выходу примерно за ${st.criticalPathTicks} тактов редстоуна.`,
+            'Что делать (Minecraft Java 1.21.x), по порядку:',
+            '1. Положите этот zip (не распаковывая) в папку <мир>/datapacks (мир: Singleplayer → выбрать мир → Edit → Open World Folder).',
+            '2. Зайдите в мир (в творческом режиме или с читами) и выполните /reload.',
+            '3. Встаньте там, где должен быть северо-западный угол схемы (схема растёт на восток, юг и вверх; блок под ногами заменится полом).',
+            `4. Выполните ОДНУ команду: ${cmd}`,
+            'Она сама загрузит нужные чанки, дождётся их и построит схему за несколько секунд; в чате появится «готово». Ничего запускать второй раз не нужно.',
+            'Все рычаги и кнопки (с табличками и лампами-индикаторами) — наверху западной стены, лампы выходов — под ними на той же стене. Координаты записаны в файле .mcmap.json внутри архива.',
+          ]
+        : [
+            `${file}: ${st.gates} gates, ${st.repeaters} repeaters, ${st.blocks} blocks, ${st.sizeX}x${st.sizeY}x${st.sizeZ}; about ${st.criticalPathTicks} redstone ticks from input to output.`,
+            'What to do (Minecraft Java 1.21.x), in order:',
+            '1. Put this zip (do not unpack it) into <world>/datapacks (Singleplayer: select the world, Edit, Open World Folder).',
+            '2. Open the world (creative mode or cheats on) and run /reload.',
+            '3. Stand where the north-west corner of the circuit should be (it grows east, south and up; the block under you is replaced by the floor).',
+            `4. Run ONE command: ${cmd}`,
+            'It loads the chunks itself, waits for them and builds the circuit in a few seconds; the chat says "done". Nothing has to be run twice.',
+            'All levers and buttons (with name signs and indicator lamps) are at the top of the west wall, the output lamps below them on the same wall. Positions are listed in the .mcmap.json inside the zip.',
+          ];
+      return () => setDialog({ kind: 'message', title, lines: [...lines, ...r.warnings.map(trMc)] });
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'Export failed', true);
+    }
+  }, [project, sheetIdx, notify]);
 
   /** open the circuit inside a user-made part in its own tab (Push Into) */
   const pushInto = useCallback(
@@ -1108,6 +1174,9 @@ export default function App() {
         case 'file.exportSvg': void withBusy(exportSvg); break;
         case 'file.exportPng': void withBusy(exportPng); break;
         case 'file.exportCct': void withBusy(exportCctFile); break;
+        case 'text.reference': setCodeWin((w) => ({ text: circuitTextRef.current || (sheet.parts.length ? sheetToText(sheet, defs, project.name).text : ''), tab: 'ref', n: (w?.n ?? 0) + 1 })); break;
+        case 'file.circuitText': setCodeWin((w) => w ?? { text: circuitTextRef.current || (sheet.parts.length ? sheetToText(sheet, defs, project.name).text : ''), n: 1 }); break;
+        case 'file.exportMinecraft': void withBusy(exportMinecraftFile).then((show) => show?.()); break;
         case 'file.print':
           try { printSheet(project, sheet, defs); } catch (e) { notify(e instanceof Error ? e.message : 'Print failed', true); }
           break;
@@ -1210,7 +1279,7 @@ export default function App() {
           } else notify(`Not implemented: ${id}`);
       }
     },
-    [newProject, openFile, importFile, save, saveAs, exportSvg, exportPng, exportCctFile, notify, doc, project, sheet, defs, copySelection, deleteSelection, pasteClipboard, duplicateSelection, selectAll, fitContent, updateProject, sim, closeDoc, openRecent, switchDoc, recent, withBusy, exportSvg, exportPng, exportCctFile, pushInto, popUp, expandSelected, detachSelected, editSymbol],
+    [newProject, openFile, importFile, save, saveAs, exportSvg, exportPng, exportCctFile, exportMinecraftFile, notify, doc, project, sheet, defs, copySelection, deleteSelection, pasteClipboard, duplicateSelection, selectAll, fitContent, updateProject, sim, closeDoc, openRecent, switchDoc, recent, withBusy, exportSvg, exportPng, exportCctFile, pushInto, popUp, expandSelected, detachSelected, editSymbol],
   );
 
   const onTool = useCallback((t: Tool) => {
@@ -1417,6 +1486,46 @@ export default function App() {
           <p>{t('This project uses libraries that are not installed. Add them first (File with the .lclib extension), otherwise the parts from them are drawn but do nothing:')}</p>
           <ul>{dialog.refs.map((r) => <li key={r.libId}><b>{r.name}</b></li>)}</ul>
         </ClassicDialog>
+      )}
+      {codeWin && (
+        <TextCircuitDialog
+          key={codeWin.n}
+          initial={codeWin.text}
+          initialTab={codeWin.tab}
+          fromSheet={() => sheetToText(sheet, defs, project.name)}
+          onClose={() => setCodeWin(null)}
+          onSave={(text) => void saveTextAs('circuit.lctext', text)}
+          onOpen={() => openTextFile()}
+          onText={(text) => { circuitTextRef.current = text; }}
+          onExport={(kind, p) => {
+            void (async () => {
+              if (kind === 'lcraft') {
+                const path = await saveTextAs(safeFileName(p.name, '.lcraft'), serializeProject(p, userLibs));
+                if (path) notify(t('Saved') + ' ' + path.split(/[\\/]/).pop());
+              } else if (kind === 'cct') await exportCctFile(p);
+              else await withBusy(() => exportMinecraftFile(p)).then((show) => show?.());
+            })();
+          }}
+          onDrawHere={(p) => {
+            updateProject((d) => {
+              const target = d.sheets[Math.min(sheetIdx, d.sheets.length - 1)];
+              const src = p.sheets[0];
+              target.parts = src.parts;
+              target.wires = src.wires;
+              target.labels = [];
+            });
+            setSelection(new Set());
+            window.setTimeout(() => fitContent(), 50);
+          }}
+          onDrawNew={(p) => {
+            void (async () => {
+              await newProject();
+              doc.reset(p);
+              setSheetIdx(0);
+              window.setTimeout(() => fitContent(), 50);
+            })();
+          }}
+        />
       )}
       {dialog?.kind === 'userLibs' && (
         <LibrariesDialog
