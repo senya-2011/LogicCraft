@@ -16,7 +16,7 @@ import { buildNetlist, pointKey } from './core/connectivity';
 import { BUILTIN_DEFS, defsByCategory, registerLwDevices } from './core/parts/library';
 import { importCct } from './core/io/cct';
 import { exportCct } from './core/io/cctExport';
-import { exportMinecraft } from './core/mc';
+import { exportMinecraftAsync } from './core/mc/exportAsync';
 import { trMc } from './core/mc/messages';
 import { parseProject, resolveLibRefs, safeFileName, serializeProject } from './core/io/project';
 import { autoConnectPart, remapSymbolPins, normalizeForExport, patchPart, cloneItemsFromProject, deleteItems, mirrorPart, newLabel, pasteItems, rotatePart } from './core/edit';
@@ -38,6 +38,8 @@ import { ClassicDialog } from './ui/ClassicDialog';
 import { TextCircuitDialog } from './ui/TextCircuitDialog';
 import { sheetToText } from './core/text/lang';
 import { useWithBusy } from './ui/BusyOverlay';
+import { setBusyProgress } from './ui/busyProgress';
+import { mcProgressBar } from './ui/mcProgress';
 import { TopBar } from './ui/TopBar';
 import { colorFromName } from './core/parts/colors';
 import { LibrariesDialog } from './ui/LibrariesDialog';
@@ -791,12 +793,19 @@ export default function App() {
 
   const exportMinecraftFile = useCallback(async (override?: Project) => {
     try {
-      // let the busy overlay appear before the (synchronous) layout work starts
-      await new Promise((r) => window.setTimeout(r, 350));
       const work = clone(override ?? project);
       const wsheet = work.sheets[Math.min(override ? 0 : sheetIdx, work.sheets.length - 1)];
-      const wdefs = new Map([...BUILTIN_DEFS, ...work.customDefs].map((d) => [d.id, d] as [string, PartDef]));
-      const r = exportMinecraft(wsheet, wdefs, { name: work.name });
+      // plain data only: it is sent to the worker
+      const wdefs = JSON.parse(JSON.stringify([...BUILTIN_DEFS, ...work.customDefs])) as PartDef[];
+      let firstOverlap = 0;
+      let reached = 0;
+      const r = await exportMinecraftAsync({ sheet: wsheet, defs: wdefs, name: work.name }, (p) => {
+        if (p.stage === 'fix') firstOverlap ||= p.total;
+        const bar = mcProgressBar(p, getLang() === 'ru', firstOverlap);
+        // a denser layout that did not fit is retried: the bar does not jump back
+        reached = Math.max(reached, bar.fraction);
+        setBusyProgress({ ...bar, fraction: reached });
+      }).finally(() => setBusyProgress(null));
       const title = t('Export to Minecraft');
       if ('errors' in r) {
         return () => setDialog({ kind: 'message', title, lines: r.errors.map(trMc) });

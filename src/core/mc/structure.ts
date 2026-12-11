@@ -6,7 +6,10 @@ export const DATA_VERSION = 4671;
 export const MC_VERSION = '1.21.11';
 
 /** Structure template (`.nbt`, gzip) of the whole grid; air is included so that the space is cleared on placement. */
-export function structureNbt(grid: VoxelGrid): Uint8Array {
+export function structureNbt(grid: VoxelGrid, opts: { skipAir?: boolean } = {}): Uint8Array {
+  const airIdx = opts.skipAir ? grid.palette.indexOf('minecraft:air') : -1;
+  let count = grid.sx * grid.sy * grid.sz;
+  if (airIdx >= 0) { count = 0; for (let i = 0; i < grid.data.length; i++) if (grid.data[i] !== airIdx) count++; }
   const w = new NbtWriter();
   w.head(TAG.COMPOUND, '');
   w.head(TAG.INT, 'DataVersion');
@@ -37,10 +40,11 @@ export function structureNbt(grid: VoxelGrid): Uint8Array {
   }
   w.head(TAG.LIST, 'blocks');
   w.u8(TAG.COMPOUND);
-  w.i32(grid.sx * grid.sy * grid.sz);
+  w.i32(count);
   for (let y = 0; y < grid.sy; y++)
     for (let z = 0; z < grid.sz; z++)
       for (let x = 0; x < grid.sx; x++) {
+        if (grid.data[(y * grid.sz + z) * grid.sx + x] === airIdx) continue;
         w.head(TAG.INT, 'state');
         w.i32(grid.data[(y * grid.sz + z) * grid.sx + x]);
         w.head(TAG.LIST, 'pos');

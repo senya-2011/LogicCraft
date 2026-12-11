@@ -85,9 +85,15 @@ export function deflateStored(data: Uint8Array): Uint8Array {
   return out;
 }
 
+let rawDeflate: (data: Uint8Array) => Uint8Array = deflateStored;
+/** plug a real deflate (e.g. node:zlib deflateRawSync) in for big structures; null goes back to stored blocks */
+export function useDeflate(fn: ((data: Uint8Array) => Uint8Array) | null): void {
+  rawDeflate = fn ?? deflateStored;
+}
+
 export function gzipStored(data: Uint8Array): Uint8Array {
   const head = [0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff];
-  const body = deflateStored(data);
+  const body = rawDeflate(data);
   const tail: number[] = [];
   le32(tail, crc32(data));
   le32(tail, data.length >>> 0);

@@ -1,11 +1,13 @@
 import type { PartDef, Sheet } from '../model';
 import { optimizeNetlist } from './optimize';
-import { layoutNetlist, type LayoutResult } from './layout';
-import { lowerSheet } from './lower';
+import { layoutNetlist, type LayoutResult, type McProgress } from './layout';
+import { lowerSheet, type McNetlist } from './lower';
 import { MC_VERSION, DATA_VERSION, structureNbt } from './structure';
 import { zipStored } from './zip';
 
 export interface McExportOptions {
+  /** called while the redstone is laid out */
+  onProgress?: (p: McProgress) => void;
   /** name of the structure and the datapack (lower case letters, digits and underscores are kept) */
   name?: string;
   namespace?: string;
@@ -17,6 +19,19 @@ export interface McExportOptions {
   tiles?: boolean;
   /** colour the blocks by gate kind and wire level (default true) */
   colors?: boolean;
+  /** `read_<name>` prints these groups of output lamps to the chat as hexadecimal numbers */
+  readouts?: Readout[];
+  /** leave air out of the structure (much smaller; the space is not cleared, so use it in empty ground) */
+  skipAir?: boolean;
+}
+
+/** a number read from output lamps: `bits` are output ids, most significant first (the count should be a multiple of 4) */
+export interface Readout {
+  /** what the chat line starts with, e.g. "ХЕШ" */
+  label: string;
+  bits: string[];
+  /** a space after every this many hex digits (default 8) */
+  group?: number;
 }
 
 export interface McExportResult {
@@ -30,6 +45,8 @@ export interface McExportResult {
   namespace: string;
   stats: LayoutResult['stats'];
   layout: LayoutResult;
+  /** the netlist that was laid out (after the optimiser): the nets of `layout.torches` refer to it */
+  netlist: McNetlist;
   warnings: string[];
 }
 
@@ -76,11 +93,41 @@ function entryFunctions(lay: LayoutResult, namespace: string, name: string, colo
   const build = [
     `# LogicCraft: places the circuit "${name}" at the marker (run by wait_${name})`,
     `execute at @e[type=minecraft:marker,tag=${tag},limit=1] run function ${namespace}:put_${name}`,
-    `kill @e[type=minecraft:marker,tag=${tag}]`,
     t({ text: `[LogicCraft] ${name}: готово / done.`, color: 'green' }),
     ...(colors ? legend.map((l) => t(l)) : []),
   ].join('\n');
   return { place, wait, build };
+}
+
+/**
+ * `read_<name>`: reads the lamps and writes every readout to the chat in hexadecimal.
+ * The marker that place_<name> summoned stays at the structure corner, so the lamps are found relative to it.
+ */
+function readoutFunction(lay: LayoutResult, namespace: string, name: string, readouts: Readout[]): string {
+  const tag = `lc_${name}`;
+  const lamp = new Map(lay.outputs.map((o) => [o.id, o]));
+  const lines: string[] = [`# LogicCraft: prints the readouts of "${name}" to the chat (the circuit must have been built with place_${name})`, `scoreboard objectives add lc dummy`];
+  readouts.forEach((r, ri) => {
+    const digits = Math.floor(r.bits.length / 4);
+    const key = (i: number) => `r${ri}_${i}`;
+    for (let d = 0; d < digits; d++) {
+      lines.push(`scoreboard players set #n lc 0`);
+      for (let k = 0; k < 4; k++) {
+        const o = lamp.get(r.bits[d * 4 + k]);
+        if (!o) throw new Error(`readout "${r.label}": there is no output ${r.bits[d * 4 + k]}`);
+        lines.push(`execute as @e[type=minecraft:marker,tag=${tag},limit=1] at @s if block ~${o.x} ~${o.y - 1} ~${o.z} minecraft:redstone_lamp[lit=true] run scoreboard players add #n lc ${8 >> k}`);
+      }
+      for (let v = 0; v < 16; v++) lines.push(`execute if score #n lc matches ${v} run data modify storage lc:out ${key(d)} set value "${v.toString(16)}"`);
+    }
+    const group = r.group ?? 8;
+    const parts: unknown[] = ['', { text: `${r.label}: `, color: 'gold', bold: true }];
+    for (let d = 0; d < digits; d++) {
+      parts.push({ storage: 'lc:out', nbt: key(d), color: 'white' });
+      if ((d + 1) % group === 0 && d + 1 < digits) parts.push(' ');
+    }
+    lines.push(`tellraw @a ${JSON.stringify(parts)}`);
+  });
+  return lines.join('\n') + '\n';
 }
 
 /** write the names on the signs (block entities are set by command: the structure only holds the blocks) */
@@ -117,18 +164,28 @@ const safe = (s: string, fallback: string) => {
   return t || fallback;
 };
 
+const HUGE_VOLUME = 3_000_000;
+export const HUGE_WARNING = 'The build is very large, so empty space is not written into the file: place it in an empty area (nothing is cleared).';
+
 /** Turn a sheet of gates, switches and probes into a redstone structure for Minecraft Java Edition. */
 export function exportMinecraft(sheet: Sheet, defs: Map<string, PartDef>, opts: McExportOptions = {}): McExportResult | { errors: string[] } {
   const lowered = lowerSheet(sheet, defs, { tiles: opts.tiles ?? false });
   if (lowered.errors.length) return { errors: lowered.errors };
+  return exportNetlist(lowered, safe(opts.name ?? sheet.name, 'circuit'), opts);
+}
+
+/** the same for a netlist of NOR cells (a circuit that was never drawn as a sheet) */
+export function exportNetlist(lowered: McNetlist, nameBase: string, opts: McExportOptions = {}): McExportResult | { errors: string[] } {
   // fewer cells: constants, double inversions, equal cells (a netlist with tiles keeps its structure)
   const nl = lowered.macros.length ? lowered : optimizeNetlist(lowered).netlist;
   if (!nl.inputs.length && !nl.outputs.length) return { errors: ['The sheet has no switches, buttons or probes: there is nothing to build.'] };
-  const lay = layoutNetlist(nl, { pitch: opts.pitch, levels: opts.levels, floors: opts.floors, colors: opts.colors });
+  const lay = layoutNetlist(nl, { pitch: opts.pitch, levels: opts.levels, floors: opts.floors, colors: opts.colors, onProgress: opts.onProgress });
   if ('error' in lay) return { errors: [`The circuit could not be routed (${lay.error}). Try a smaller circuit.`] };
-  const name = safe(opts.name ?? sheet.name, 'circuit');
+  const name = safe(nameBase, 'circuit');
   const namespace = safe(opts.namespace ?? 'logiccraft', 'logiccraft');
-  const nbt = structureNbt(lay.grid);
+  // a very large build would be hundreds of megabytes with its air: leave it out (then the ground has to be empty already)
+  const skipAir = opts.skipAir ?? lay.grid.sx * lay.grid.sy * lay.grid.sz > HUGE_VOLUME;
+  const nbt = structureNbt(lay.grid, { skipAir });
   const enc = new TextEncoder();
   const map = {
     format: 'logiccraft-minecraft-map',
@@ -153,7 +210,8 @@ export function exportMinecraft(sheet: Sheet, defs: Map<string, PartDef>, opts: 
       path: `data/${namespace}/function/put_${name}.mcfunction`,
       data: enc.encode(`# LogicCraft: the structure, placed with its corner under the executing position (the floor replaces the block below)\nplace template ${namespace}:${name} ~ ~-1 ~\n# blocks placed from a structure are not re-evaluated: re-place every torch so that the whole circuit settles\n${refresh(lay)}\n# labels\n${signCommands(lay)}\n`),
     },
+    ...(opts.readouts?.length ? [{ path: `data/${namespace}/function/read_${name}.mcfunction`, data: enc.encode(readoutFunction(lay, namespace, name, opts.readouts)) }] : []),
     { path: `${name}.mcmap.json`, data: enc.encode(mapJson) },
   ];
-  return { zip: zipStored(files), nbt, mapJson, name, namespace, stats: lay.stats, layout: lay, warnings: nl.warnings };
+  return { zip: zipStored(files), nbt, mapJson, name, namespace, stats: lay.stats, layout: lay, netlist: nl, warnings: skipAir && opts.skipAir === undefined ? [...nl.warnings, HUGE_WARNING] : nl.warnings };
 }

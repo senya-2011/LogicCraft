@@ -4,7 +4,7 @@ import { AIR, blockString, dustConnections, isSolidName, VoxelGrid } from './vox
 /**
  * Placement, routing and block emission of the redstone circuit.
  *
- * Geometry (all verified on a real 1.21 server, see tools/mc/lab.mjs):
+ * Geometry (all verified on a real 1.21 server, see tools/mc/e2e.mjs):
  *  - routing nodes sit on a grid with a pitch of 2 blocks; the cell between two neighbouring nodes is an "edge" cell,
  *    the cells between four nodes stay empty, so dust of different nets never touches;
  *  - level 0: dust at y=1 on the floor (y=0); level 1: dust at y=3 on a block at y=2. A wire of level 1 may cross
@@ -56,7 +56,15 @@ export interface LayoutResult {
   signs: { x: number; y: number; z: number; text: string }[];
 }
 
+/** where the layout is: placing the gates, laying the wires (done of total), removing crossings (total = places still shared), building blocks */
+export interface McProgress {
+  stage: 'place' | 'wires' | 'fix' | 'blocks';
+  done: number;
+  total: number;
+}
+
 export interface LayoutOptions {
+  onProgress?: (p: McProgress) => void;
   /** pitch in nodes between gate columns/rows; the exporter tries larger ones when routing fails */
   pitch?: number;
   /** number of wire levels (floors of wires above each other), 2..6; default 4 */
@@ -906,6 +914,7 @@ interface Params {
   /** grid placement of this attempt (util / slot pitch); undefined: columns */
   grid?: { util: number; slot: number };
   placeInfo?: GridPlace;
+  onProgress?: (p: McProgress) => void;
 }
 
 export function layoutNetlist(nl: McNetlist, opts: LayoutOptions = {}): LayoutResult | { error: string } {
@@ -933,14 +942,25 @@ export function layoutNetlistPF(nl: McNetlist, opts: LayoutOptions = {}, debug?:
     // grid placement: a few (util, slot) attempts, denser first; the first one that routes is taken
     // a 3x3 slot leaves one free node row between the gates: enough for a few hundred gates, the longer nets of bigger circuits need 4x4 / 5x5
     const s0 = pf.gridSlot || (nl.gates.length < 500 ? 3 : nl.gates.length < 8000 ? 4 : 5);
-    const tries: [number, number][] = [
+    const tries: [number, number, number?][] = [
       [pf.gridUtil, s0],
       [pf.gridUtil * 0.75, s0],
       [pf.gridUtil, s0 + 1],
       [pf.gridUtil * 0.6, s0 + 1],
-    ];
-    for (const [util, slot] of tries.slice(0, pf.gridTries)) {
-      const prm: Params = { pitch: slot, order: 'far', NL: levels, colors, fx: 1, fy: 1, xgap: 0, modules: new Map(), pf, dbg, grid: { util, slot } };
+    ].slice(0, pf.gridTries) as [number, number][];
+    // Dense wide logic (32-bit adders side by side, e.g. a SHA-256 round) does not route at those densities: it needs a wider slot
+    // and many floors. In the middle sizes that is tried first (the dense attempts take minutes before they give up), otherwise last.
+    if (!opts.floors && !opts.pitch && !pf.gridSlot && nl.gates.length >= 500 && nl.gates.length < 12000) {
+      const roomy: [number, number, number][] = [
+        [pf.gridUtil, 8, 16],
+        [pf.gridUtil, 9, 16],
+      ];
+      if (nl.gates.length >= 2000) tries.unshift(...roomy);
+      else tries.push(...roomy);
+    }
+    for (const [util, slot, floors] of tries) {
+      const prm: Params = { pitch: slot, order: 'far', NL: levels, colors, fx: 1, fy: 1, xgap: 0, modules: new Map(), pf: floors ? { ...pf, gridFloors: floors } : pf, dbg, grid: { util, slot }, onProgress: opts.onProgress };
+      opts.onProgress?.({ stage: 'place', done: 0, total: nl.gates.length });
       const t0 = performance.now();
       const n0 = dbg.attempts.length;
       const g = buildGeo(nl, prm, false);
@@ -969,7 +989,8 @@ export function layoutNetlistPF(nl: McNetlist, opts: LayoutOptions = {}, debug?:
   }
   // circuits with tiles (macros): columns by logic depth; the first pitch that routes is taken
   for (const pitch of pitches) {
-    const prm: Params = { pitch, order: 'far', NL: levels, colors, fx: 1, fy: 1, xgap: 0, modules: new Map(), pf, dbg };
+    const prm: Params = { pitch, order: 'far', NL: levels, colors, fx: 1, fy: 1, xgap: 0, modules: new Map(), pf, dbg, onProgress: opts.onProgress };
+    opts.onProgress?.({ stage: 'place', done: 0, total: nl.gates.length });
     const t0 = performance.now();
     const n0 = dbg.attempts.length;
     const g = buildGeo(nl, prm, false);
@@ -1591,7 +1612,11 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
     const tI = performance.now();
     const e0 = P.stats.expansions;
     const netStat = (globalThis as { PFNETSTAT?: unknown[] }).PFNETSTAT;
+    let routed = 0;
+    const every = Math.max(1, Math.floor(list.length / 100));
     for (const n of list) {
+      if (iter === 0 && !isModule && routed % every === 0) prm.onProgress?.({ stage: 'wires', done: routed, total: list.length });
+      routed++;
       const x0 = P.stats.expansions;
       P.ripUp(n.id);
       att.reroutes++;
@@ -1612,6 +1637,7 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
     }
     const over = P.updateHistory();
     att.overuse.push(over);
+    if (!isModule && over) prm.onProgress?.({ stage: 'fix', done: iter + 1, total: over });
     att.iterMs.push(Math.round(performance.now() - tI));
     att.iterNets.push(list.length);
     att.iterExp.push(P.stats.expansions - e0);
@@ -1649,6 +1675,7 @@ function buildGeo(nl: McNetlist, prm: Params, isModule: boolean): Geo | { error:
     return { error: 'conflict in the committed routing' };
   }
   finish();
+  if (!isModule) prm.onProgress?.({ stage: 'blocks', done: 0, total: todo.length });
   const tB = performance.now();
   if (gp) {
     att.placeMs = gp.ms;

@@ -10,5 +10,6 @@ export function trMc(line: string): string {
   if ((m = line.match(/^two outputs drive the same wire \((.*) and (.*)\)$/))) return `два выхода подключены к одному проводу (${m[1]} и ${m[2]})`;
   if (line.startsWith('The sheet has no switches')) return 'На листе нет переключателей, кнопок или пробников: строить нечего.';
   if ((m = line.match(/^The circuit could not be routed \((.*)\)\. Try a smaller circuit\.$/))) return `Не удалось проложить провода (${m[1]}). Попробуйте схему поменьше.`;
+  if (line.startsWith('The build is very large')) return 'Постройка очень большая, поэтому пустота в файл не записана: ставьте её на пустом месте (ничего не расчищается).';
   return line;
 }
