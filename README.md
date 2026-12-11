@@ -20,8 +20,58 @@ It is a modern replacement for the classic **LogicWorks 4**: the same familiar i
 **Why it exists**
 
 - The original LogicWorks only runs on old versions of Windows. LogicCraft runs anywhere, including without installation (the web version).
+- **New:** [write circuits as code](#write-a-circuit-as-code) and [build them in Minecraft](#build-it-in-minecraft).
 - Circuits move in both directions: `.cct` can be opened and saved (the export is readable by the real LogicWorks 4), and the native `.lcraft` format additionally keeps colours, sizes and custom parts.
 - Open source: you can study how the simulator works and add your own parts and models.
+
+## Write a circuit as code
+
+Describe the logic in a few lines and LogicCraft simulates it, draws it and exports it. Open it with **Code → Circuit Code Editor...**
+
+```
+circuit full adder
+in a, b, cin          # switches
+out sum, cout         # lamps
+
+sum  = a ^ b ^ cin    # ~ not   & and   ^ xor   | or
+cout = (a & b) | (cin & (a ^ b))
+```
+
+Set the inputs, press ▶ and read the outputs next to the code:
+
+![Circuit code editor with a running simulation](docs/screenshots/code-editor.png)
+
+**Draw on this sheet** turns the text into gates and wires. Snap the editor to the side and watch the schematic next to the code:
+
+![Code on the left, the schematic built from it on the right](docs/screenshots/code-to-schematic.png)
+
+It works the other way too (**From this sheet** writes your drawing as text), with syntax colours, completion and `.lctext` files. Full reference: [docs/CIRCUIT-TEXT.md](docs/CIRCUIT-TEXT.md).
+
+## Build it in Minecraft
+
+**File → Export to Minecraft** (or the button in the code editor) turns your circuit into real redstone: a datapack for Java 1.21. Put it into the world, run one command and the circuit builds itself, with levers for the inputs and lamps for the outputs.
+
+![SHA-256 logic in redstone, exported by LogicCraft](docs/screenshots/minecraft-sha256.jpg)
+
+*SHA-256 in redstone, laid out by LogicCraft.*
+
+- **Small circuits** take a moment: a 4-bit adder is 45×19×33 blocks.
+- **One round of SHA-256** (`examples/sha256/round.lctext`) exports in about 10 seconds into 261×97×233 blocks.
+- **The whole SHA-256** is a 16,029-cell machine that computes real hashes on a vanilla server, about 30 minutes each. `npm run sha:mc` builds it and `tools/mc/sha256.py` types your word in and prints the hash to the chat: [docs/SHA256.md](docs/SHA256.md).
+
+How to use it: [docs/MINECRAFT.md](docs/MINECRAFT.md). How the layout works: [docs/MC-LAYOUT.md](docs/MC-LAYOUT.md).
+
+## Documentation
+
+| | |
+|---|---|
+| [Circuit code](docs/CIRCUIT-TEXT.md) ([RU](docs/CIRCUIT-TEXT.ru.md)) | the text language and the **Code** menu: write a circuit as text, simulate, draw, export |
+| [Export to Minecraft](docs/MINECRAFT.md) ([RU](docs/MINECRAFT.ru.md)) | redstone datapack: how to use it, colours, control wall, limits, tests |
+| [Redstone layout](docs/MC-LAYOUT.md) ([RU](docs/MC-LAYOUT.ru.md)) | placement and PathFinder routing, measurements, SHA-256 estimates |
+| [SHA-256 / Bitcoin](docs/SHA256.md) ([RU](docs/SHA256.ru.md)) | SHA-256 and the Bitcoin proof of work as circuit text, verified against `node:crypto` |
+| [`.cct` format](docs/cct-format.md) | what the LogicWorks 4 exporter relies on |
+| [Testing](docs/TESTING.md) · [Releasing](docs/RELEASING.md) · [Contributing](CONTRIBUTING.md) | for developers |
+| [Task register](docs/TASKS.md) · [Original UI](docs/ORIGINAL_UI.md) · [Review](docs/REVIEW.md) | what is not done yet, LogicWorks 4 menus, the code review |
 
 ## Try it
 
@@ -130,7 +180,7 @@ npm run screenshots      # regenerate the README screenshots (needs Google Chrom
 npm run tauri build -- --debug --bundles app   # an .app bundle for testing
 ```
 
-The app reads and writes only files with the extensions `.cct`, `.lcraft`, `.lclib`, `.lwlab`, `.json`, `.clf`, `.svg`, `.png`.
+The app reads and writes only files with the extensions `.cct`, `.lcraft`, `.lclib`, `.lwlab`, `.json`, `.clf`, `.svg`, `.png`, and writes `.zip` (Minecraft datapack) and `.lctext` (circuit text).
 
 ## Testing and CI
 
@@ -161,7 +211,7 @@ tests/unit/           Vitest unit and integration tests
 tests/e2e/            Playwright browser tests
 tools/                device checks, generators, demo circuits, fixtures
 scripts/              release, version bump, screenshots, logo animation
-docs/                 TASKS, TESTING, REVIEW, RELEASING, ORIGINAL_UI, cct-format, screenshots
+docs/                 TASKS, TESTING, REVIEW, RELEASING, ORIGINAL_UI, cct-format, MINECRAFT, CIRCUIT-TEXT, MC-LAYOUT (EN + RU), screenshots
 examples/             ready-made .lcraft circuits and a .lclib library
 public/               web fallback: LIBS catalog, symbols, devices, samples, icons
 branding/             logo, animation and icons of all sizes

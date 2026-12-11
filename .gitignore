@@ -33,3 +33,10 @@ blob-report/
 
 # local Claude Code settings
 .claude/
+
+# local Minecraft test server (tools/mc)
+.mc-test/
+
+# generated Minecraft datapacks and big netlists (npm run examples:mc, tools/mc/sha256-report.ts)
+examples/minecraft/*.zip
+build/

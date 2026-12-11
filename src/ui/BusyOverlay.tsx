@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { LOGO_ANIM_HTML, LOGO_CYCLE_MS } from './logoAnimation.generated';
+import { useBusyProgress } from './busyProgress';
 
 const SHOW_AFTER_MS = 300; // quick operations never show the overlay
 
@@ -8,6 +9,20 @@ const BusyContext = createContext<Run>((job) => job());
 
 /** Wrap a slow operation: `await withBusy(() => openFile())`. */
 export const useWithBusy = (): Run => useContext(BusyContext);
+
+function ProgressBar() {
+  const p = useBusyProgress();
+  if (!p) return null;
+  const percent = Math.round(p.fraction * 100);
+  return (
+    <div className="busy-progress">
+      <div className="busy-bar" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+        <div style={{ width: `${percent}%` }} />
+      </div>
+      <span>{p.label} · {percent}%</span>
+    </div>
+  );
+}
 
 /**
  * Shows the animated logo while something takes long (opening or exporting files, loading libraries).
@@ -72,7 +87,12 @@ export function BusyProvider({ children }: { children: ReactNode }) {
   return (
     <BusyContext.Provider value={run}>
       {children}
-      {visible && <div className={`busy-overlay${fading ? ' hide' : ''}`} dangerouslySetInnerHTML={{ __html: LOGO_ANIM_HTML }} />}
+      {visible && (
+        <div className={`busy-overlay${fading ? ' hide' : ''}`}>
+          <div style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: LOGO_ANIM_HTML }} />
+          <ProgressBar />
+        </div>
+      )}
     </BusyContext.Provider>
   );
 }

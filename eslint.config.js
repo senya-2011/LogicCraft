@@ -9,6 +9,8 @@ export default tseslint.config(
       'node_modules/**',
       'dist/**',
       'build/**',
+      'tools/mc/**/*.mjs',
+      '.mc-test/**',
       'coverage/**',
       'playwright-report/**',
       'test-results/**',

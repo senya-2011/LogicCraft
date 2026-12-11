@@ -65,7 +65,7 @@ export function ClassicMenu({ menus, onAction, canUndo, canRedo, checks = {}, di
                       onAction((e as { id: string }).id);
                     }}
                   >
-                    <span className="menu-check">{checks[(e as { id: string }).id] ? '✓' : ''}</span>
+                    <span className="menu-check">{(e as { icon?: string }).icon ? <img className="menu-icon" src={(e as { icon?: string }).icon} alt="" /> : checks[(e as { id: string }).id] ? '✓' : ''}</span>
                     <span className="menu-label">
                       <Label text={t(splitShortcut((e as { label: string }).label).label)} />
                     </span>

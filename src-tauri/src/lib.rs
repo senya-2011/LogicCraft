@@ -49,8 +49,8 @@ fn check_path(path: &str, allowed: &[&str]) -> Result<(), String> {
     }
 }
 
-const READ_EXT: &[&str] = &["cct", "lcraft", "lclib", "lwlab", "json", "clf"];
-const WRITE_EXT: &[&str] = &["lcraft", "lclib", "lwlab", "json", "cct", "svg", "png"];
+const READ_EXT: &[&str] = &["cct", "lcraft", "lclib", "lwlab", "json", "clf", "lctext", "txt"];
+const WRITE_EXT: &[&str] = &["lcraft", "lclib", "lwlab", "json", "cct", "svg", "png", "zip", "lctext"];
 
 #[tauri::command]
 fn read_text_file(path: String) -> Result<String, String> {
@@ -143,9 +143,15 @@ mod tests {
         assert!(check_path("project.lcraft", READ_EXT).is_ok());
         assert!(check_path("lib.lclib", READ_EXT).is_ok());
         assert!(check_path("CIRCUIT.CCT", READ_EXT).is_ok());
-        assert!(check_path("notes.txt", READ_EXT).is_err());
+        assert!(check_path("circuit.lctext", READ_EXT).is_ok());
+        // circuit code may be a plain text file: it can be opened, but is saved as .lctext
+        assert!(check_path("notes.txt", READ_EXT).is_ok());
+        assert!(check_path("notes.txt", WRITE_EXT).is_err());
+        assert!(check_path("script.sh", READ_EXT).is_err());
         assert!(check_path("no-extension", READ_EXT).is_err());
         assert!(check_path("image.png", WRITE_EXT).is_ok());
+        assert!(check_path("circuit.zip", WRITE_EXT).is_ok());
+        assert!(check_path("circuit.zip", READ_EXT).is_err());
         assert!(check_path("image.png", READ_EXT).is_err());
     }
 

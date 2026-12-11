@@ -9,7 +9,7 @@ test.describe('LogicCraft web app', () => {
   test('boots without page errors and shows the original menus', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(String(e)));
-    await expect(page.locator('.menu-title')).toHaveText([/File/, /Edit/, /View/, /Schematic|Sche.matic/, /Simulation/, /Window/, /Help/]);
+    await expect(page.locator('.menu-title')).toHaveText([/File/, /Edit/, /View/, /Schematic|Sche.matic/, /Simulation/, /Code/, /Window/, /Help/]);
     await expect(page.locator('svg.canvas')).toBeVisible();
     expect(errors).toEqual([]);
   });

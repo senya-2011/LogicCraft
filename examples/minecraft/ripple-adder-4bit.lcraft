@@ -1,0 +1,2078 @@
+{
+  "format": "logiccraft-web",
+  "version": 1,
+  "name": "4-bit ripple adder",
+  "sheets": [
+    {
+      "id": "sheet_mxfipldf_j_j3l407",
+      "name": "Circuit.cct",
+      "parts": [
+        {
+          "id": "fa0",
+          "defId": "part:demo-fulladder",
+          "x": 0,
+          "y": 0,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "FA0",
+          "props": {
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "sa0",
+          "defId": "Binary Switch",
+          "x": -1500,
+          "y": -250,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "A0",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "sb0",
+          "defId": "Binary Switch",
+          "x": -1500,
+          "y": -50,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "B0",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "sc",
+          "defId": "Binary Switch",
+          "x": -1500,
+          "y": 350,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "Cin",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "ps0",
+          "defId": "Binary Probe",
+          "x": 700,
+          "y": -500,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "S0",
+          "props": {
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "fa1",
+          "defId": "part:demo-fulladder",
+          "x": 2200,
+          "y": 0,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "FA1",
+          "props": {
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "sa1",
+          "defId": "Binary Switch",
+          "x": 700,
+          "y": -250,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "A1",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "sb1",
+          "defId": "Binary Switch",
+          "x": 700,
+          "y": -50,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "B1",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "ps1",
+          "defId": "Binary Probe",
+          "x": 2900,
+          "y": -500,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "S1",
+          "props": {
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "fa2",
+          "defId": "part:demo-fulladder",
+          "x": 4400,
+          "y": 0,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "FA2",
+          "props": {
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "sa2",
+          "defId": "Binary Switch",
+          "x": 2900,
+          "y": -250,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "A2",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "sb2",
+          "defId": "Binary Switch",
+          "x": 2900,
+          "y": -50,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "B2",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "ps2",
+          "defId": "Binary Probe",
+          "x": 5100,
+          "y": -500,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "S2",
+          "props": {
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "fa3",
+          "defId": "part:demo-fulladder",
+          "x": 6600,
+          "y": 0,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "FA3",
+          "props": {
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "sa3",
+          "defId": "Binary Switch",
+          "x": 5100,
+          "y": -250,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "A3",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "sb3",
+          "defId": "Binary Switch",
+          "x": 5100,
+          "y": -50,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "B3",
+          "props": {
+            "value": "0",
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "ps3",
+          "defId": "Binary Probe",
+          "x": 7300,
+          "y": -500,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "S3",
+          "props": {
+            "showRef": "1"
+          }
+        },
+        {
+          "id": "pcout",
+          "defId": "Binary Probe",
+          "x": 7300,
+          "y": 300,
+          "rotation": 0,
+          "mirror": false,
+          "ref": "Cout",
+          "props": {
+            "showRef": "1"
+          }
+        }
+      ],
+      "wires": [
+        {
+          "id": "w0",
+          "points": [
+            {
+              "x": -1300,
+              "y": -170
+            },
+            {
+              "x": -500,
+              "y": -170
+            },
+            {
+              "x": -500,
+              "y": 70
+            },
+            {
+              "x": -70,
+              "y": 70
+            }
+          ]
+        },
+        {
+          "id": "w1",
+          "points": [
+            {
+              "x": -1300,
+              "y": 30
+            },
+            {
+              "x": -650,
+              "y": 30
+            },
+            {
+              "x": -650,
+              "y": 150
+            },
+            {
+              "x": -70,
+              "y": 150
+            }
+          ]
+        },
+        {
+          "id": "w2",
+          "points": [
+            {
+              "x": -1300,
+              "y": 430
+            },
+            {
+              "x": -190,
+              "y": 430
+            },
+            {
+              "x": -190,
+              "y": 230
+            },
+            {
+              "x": -70,
+              "y": 230
+            }
+          ]
+        },
+        {
+          "id": "w3",
+          "points": [
+            {
+              "x": 374.8,
+              "y": 70
+            },
+            {
+              "x": 550,
+              "y": 70
+            },
+            {
+              "x": 550,
+              "y": -430
+            },
+            {
+              "x": 700,
+              "y": -430
+            }
+          ]
+        },
+        {
+          "id": "w4",
+          "points": [
+            {
+              "x": 900,
+              "y": -170
+            },
+            {
+              "x": 1700,
+              "y": -170
+            },
+            {
+              "x": 1700,
+              "y": 70
+            },
+            {
+              "x": 2130,
+              "y": 70
+            }
+          ]
+        },
+        {
+          "id": "w5",
+          "points": [
+            {
+              "x": 900,
+              "y": 30
+            },
+            {
+              "x": 1550,
+              "y": 30
+            },
+            {
+              "x": 1550,
+              "y": 150
+            },
+            {
+              "x": 2130,
+              "y": 150
+            }
+          ]
+        },
+        {
+          "id": "w6",
+          "points": [
+            {
+              "x": 374.8,
+              "y": 150
+            },
+            {
+              "x": 494.8,
+              "y": 150
+            },
+            {
+              "x": 494.8,
+              "y": 330
+            },
+            {
+              "x": 2010,
+              "y": 330
+            },
+            {
+              "x": 2010,
+              "y": 230
+            },
+            {
+              "x": 2130,
+              "y": 230
+            }
+          ]
+        },
+        {
+          "id": "w7",
+          "points": [
+            {
+              "x": 2574.8,
+              "y": 70
+            },
+            {
+              "x": 2750,
+              "y": 70
+            },
+            {
+              "x": 2750,
+              "y": -430
+            },
+            {
+              "x": 2900,
+              "y": -430
+            }
+          ]
+        },
+        {
+          "id": "w8",
+          "points": [
+            {
+              "x": 3100,
+              "y": -170
+            },
+            {
+              "x": 3900,
+              "y": -170
+            },
+            {
+              "x": 3900,
+              "y": 70
+            },
+            {
+              "x": 4330,
+              "y": 70
+            }
+          ]
+        },
+        {
+          "id": "w9",
+          "points": [
+            {
+              "x": 3100,
+              "y": 30
+            },
+            {
+              "x": 3750,
+              "y": 30
+            },
+            {
+              "x": 3750,
+              "y": 150
+            },
+            {
+              "x": 4330,
+              "y": 150
+            }
+          ]
+        },
+        {
+          "id": "w10",
+          "points": [
+            {
+              "x": 2574.8,
+              "y": 150
+            },
+            {
+              "x": 2694.8,
+              "y": 150
+            },
+            {
+              "x": 2694.8,
+              "y": 330
+            },
+            {
+              "x": 4210,
+              "y": 330
+            },
+            {
+              "x": 4210,
+              "y": 230
+            },
+            {
+              "x": 4330,
+              "y": 230
+            }
+          ]
+        },
+        {
+          "id": "w11",
+          "points": [
+            {
+              "x": 4774.8,
+              "y": 70
+            },
+            {
+              "x": 4950,
+              "y": 70
+            },
+            {
+              "x": 4950,
+              "y": -430
+            },
+            {
+              "x": 5100,
+              "y": -430
+            }
+          ]
+        },
+        {
+          "id": "w12",
+          "points": [
+            {
+              "x": 5300,
+              "y": -170
+            },
+            {
+              "x": 6100,
+              "y": -170
+            },
+            {
+              "x": 6100,
+              "y": 70
+            },
+            {
+              "x": 6530,
+              "y": 70
+            }
+          ]
+        },
+        {
+          "id": "w13",
+          "points": [
+            {
+              "x": 5300,
+              "y": 30
+            },
+            {
+              "x": 5950,
+              "y": 30
+            },
+            {
+              "x": 5950,
+              "y": 150
+            },
+            {
+              "x": 6530,
+              "y": 150
+            }
+          ]
+        },
+        {
+          "id": "w14",
+          "points": [
+            {
+              "x": 4774.8,
+              "y": 150
+            },
+            {
+              "x": 4894.8,
+              "y": 150
+            },
+            {
+              "x": 4894.8,
+              "y": 330
+            },
+            {
+              "x": 6410,
+              "y": 330
+            },
+            {
+              "x": 6410,
+              "y": 230
+            },
+            {
+              "x": 6530,
+              "y": 230
+            }
+          ]
+        },
+        {
+          "id": "w15",
+          "points": [
+            {
+              "x": 6974.8,
+              "y": 70
+            },
+            {
+              "x": 7150,
+              "y": 70
+            },
+            {
+              "x": 7150,
+              "y": -430
+            },
+            {
+              "x": 7300,
+              "y": -430
+            }
+          ]
+        },
+        {
+          "id": "w16",
+          "points": [
+            {
+              "x": 6974.8,
+              "y": 150
+            },
+            {
+              "x": 7124.8,
+              "y": 150
+            },
+            {
+              "x": 7124.8,
+              "y": 370
+            },
+            {
+              "x": 7300,
+              "y": 370
+            }
+          ]
+        }
+      ],
+      "labels": []
+    }
+  ],
+  "customDefs": [
+    {
+      "id": "part:demo-fulladder",
+      "name": "FullAdder",
+      "category": "Мои детали",
+      "prefix": "FULL",
+      "pins": [
+        {
+          "name": "A",
+          "x": -70,
+          "y": 70,
+          "dir": "in"
+        },
+        {
+          "name": "B",
+          "x": -70,
+          "y": 150,
+          "dir": "in"
+        },
+        {
+          "name": "Cin",
+          "x": -70,
+          "y": 230,
+          "dir": "in"
+        },
+        {
+          "name": "S",
+          "x": 374.8,
+          "y": 70,
+          "dir": "out"
+        },
+        {
+          "name": "Cout",
+          "x": 374.8,
+          "y": 150,
+          "dir": "out"
+        }
+      ],
+      "body": {
+        "kind": "rect",
+        "width": 304.8,
+        "height": 300,
+        "label": "FullAdder",
+        "rounded": false
+      },
+      "behavior": {
+        "kind": "subcircuit"
+      },
+      "description": "FullAdder",
+      "source": "subcircuit",
+      "inner": {
+        "sheet": {
+          "id": "sheet_mxfipldf_h_e2rrod",
+          "name": "Circuit.cct",
+          "parts": [
+            {
+              "id": "pa",
+              "defId": "Port In",
+              "x": 0,
+              "y": 0,
+              "rotation": 0,
+              "mirror": false,
+              "ref": "A",
+              "props": {
+                "name": "A",
+                "showRef": "1"
+              }
+            },
+            {
+              "id": "pb",
+              "defId": "Port In",
+              "x": 0,
+              "y": 200,
+              "rotation": 0,
+              "mirror": false,
+              "ref": "B",
+              "props": {
+                "name": "B",
+                "showRef": "1"
+              }
+            },
+            {
+              "id": "pc",
+              "defId": "Port In",
+              "x": 0,
+              "y": 800,
+              "rotation": 0,
+              "mirror": false,
+              "ref": "Cin",
+              "props": {
+                "name": "Cin",
+                "showRef": "1"
+              }
+            },
+            {
+              "id": "h1",
+              "defId": "part:demo-halfadder",
+              "x": 800,
+              "y": 0,
+              "rotation": 0,
+              "mirror": false,
+              "ref": "H1",
+              "props": {
+                "showRef": "1"
+              }
+            },
+            {
+              "id": "h2",
+              "defId": "part:demo-halfadder",
+              "x": 2200,
+              "y": 300,
+              "rotation": 0,
+              "mirror": false,
+              "ref": "H2",
+              "props": {
+                "showRef": "1"
+              }
+            },
+            {
+              "id": "o1",
+              "defId": "OR-2",
+              "x": 3600,
+              "y": 700,
+              "rotation": 0,
+              "mirror": false,
+              "ref": "O1",
+              "props": {
+                "showRef": "1"
+              }
+            },
+            {
+              "id": "ps",
+              "defId": "Port Out",
+              "x": 3600,
+              "y": 100,
+              "rotation": 0,
+              "mirror": false,
+              "ref": "S",
+              "props": {
+                "name": "S",
+                "showRef": "1"
+              }
+            },
+            {
+              "id": "pco",
+              "defId": "Port Out",
+              "x": 4800,
+              "y": 760,
+              "rotation": 0,
+              "mirror": false,
+              "ref": "Cout",
+              "props": {
+                "name": "Cout",
+                "showRef": "1"
+              }
+            }
+          ],
+          "wires": [
+            {
+              "id": "w0",
+              "points": [
+                {
+                  "x": 280,
+                  "y": 50
+                },
+                {
+                  "x": 400,
+                  "y": 50
+                },
+                {
+                  "x": 400,
+                  "y": 70
+                },
+                {
+                  "x": 730,
+                  "y": 70
+                }
+              ]
+            },
+            {
+              "id": "w1",
+              "points": [
+                {
+                  "x": 280,
+                  "y": 250
+                },
+                {
+                  "x": 500,
+                  "y": 250
+                },
+                {
+                  "x": 500,
+                  "y": 150
+                },
+                {
+                  "x": 730,
+                  "y": 150
+                }
+              ]
+            },
+            {
+              "id": "w2",
+              "points": [
+                {
+                  "x": 1174.8,
+                  "y": 70
+                },
+                {
+                  "x": 1800,
+                  "y": 70
+                },
+                {
+                  "x": 1800,
+                  "y": 370
+                },
+                {
+                  "x": 2130,
+                  "y": 370
+                }
+              ]
+            },
+            {
+              "id": "w3",
+              "points": [
+                {
+                  "x": 280,
+                  "y": 850
+                },
+                {
+                  "x": 1900,
+                  "y": 850
+                },
+                {
+                  "x": 1900,
+                  "y": 450
+                },
+                {
+                  "x": 2130,
+                  "y": 450
+                }
+              ]
+            },
+            {
+              "id": "w4",
+              "points": [
+                {
+                  "x": 2574.8,
+                  "y": 370
+                },
+                {
+                  "x": 3600,
+                  "y": 150
+                }
+              ]
+            },
+            {
+              "id": "w5",
+              "points": [
+                {
+                  "x": 1174.8,
+                  "y": 150
+                },
+                {
+                  "x": 3300,
+                  "y": 150
+                },
+                {
+                  "x": 3300,
+                  "y": 770
+                },
+                {
+                  "x": 3600,
+                  "y": 770
+                }
+              ]
+            },
+            {
+              "id": "w6",
+              "points": [
+                {
+                  "x": 2574.8,
+                  "y": 450
+                },
+                {
+                  "x": 3400,
+                  "y": 450
+                },
+                {
+                  "x": 3400,
+                  "y": 910
+                },
+                {
+                  "x": 3600,
+                  "y": 910
+                }
+              ]
+            },
+            {
+              "id": "w7",
+              "points": [
+                {
+                  "x": 4160,
+                  "y": 840
+                },
+                {
+                  "x": 4800,
+                  "y": 810
+                }
+              ]
+            }
+          ],
+          "labels": []
+        },
+        "defs": [
+          {
+            "id": "part:demo-halfadder",
+            "name": "HalfAdder",
+            "category": "Мои детали",
+            "prefix": "HALF",
+            "pins": [
+              {
+                "name": "A",
+                "x": -70,
+                "y": 70,
+                "dir": "in"
+              },
+              {
+                "name": "B",
+                "x": -70,
+                "y": 150,
+                "dir": "in"
+              },
+              {
+                "name": "S",
+                "x": 374.8,
+                "y": 70,
+                "dir": "out"
+              },
+              {
+                "name": "C",
+                "x": 374.8,
+                "y": 150,
+                "dir": "out"
+              }
+            ],
+            "body": {
+              "kind": "rect",
+              "width": 304.8,
+              "height": 220,
+              "label": "HalfAdder",
+              "rounded": false
+            },
+            "behavior": {
+              "kind": "subcircuit"
+            },
+            "description": "HalfAdder",
+            "source": "subcircuit",
+            "inner": {
+              "sheet": {
+                "id": "sheet_mxfipldf_f_a4q1x4",
+                "name": "Circuit.cct",
+                "parts": [
+                  {
+                    "id": "pa",
+                    "defId": "Port In",
+                    "x": 0,
+                    "y": 0,
+                    "rotation": 0,
+                    "mirror": false,
+                    "ref": "A",
+                    "props": {
+                      "name": "A",
+                      "showRef": "1"
+                    }
+                  },
+                  {
+                    "id": "pb",
+                    "defId": "Port In",
+                    "x": 0,
+                    "y": 500,
+                    "rotation": 0,
+                    "mirror": false,
+                    "ref": "B",
+                    "props": {
+                      "name": "B",
+                      "showRef": "1"
+                    }
+                  },
+                  {
+                    "id": "x1",
+                    "defId": "part:demo-xor4",
+                    "x": 900,
+                    "y": 0,
+                    "rotation": 0,
+                    "mirror": false,
+                    "ref": "X1",
+                    "props": {
+                      "showRef": "1"
+                    }
+                  },
+                  {
+                    "id": "g1",
+                    "defId": "AND-2",
+                    "x": 900,
+                    "y": 500,
+                    "rotation": 0,
+                    "mirror": false,
+                    "ref": "G1",
+                    "props": {
+                      "showRef": "1"
+                    }
+                  },
+                  {
+                    "id": "ps",
+                    "defId": "Port Out",
+                    "x": 2400,
+                    "y": 100,
+                    "rotation": 0,
+                    "mirror": false,
+                    "ref": "S",
+                    "props": {
+                      "name": "S",
+                      "showRef": "1"
+                    }
+                  },
+                  {
+                    "id": "pc",
+                    "defId": "Port Out",
+                    "x": 2400,
+                    "y": 600,
+                    "rotation": 0,
+                    "mirror": false,
+                    "ref": "C",
+                    "props": {
+                      "name": "C",
+                      "showRef": "1"
+                    }
+                  }
+                ],
+                "wires": [
+                  {
+                    "id": "w0",
+                    "points": [
+                      {
+                        "x": 280,
+                        "y": 50
+                      },
+                      {
+                        "x": 400,
+                        "y": 50
+                      },
+                      {
+                        "x": 400,
+                        "y": 70
+                      },
+                      {
+                        "x": 830,
+                        "y": 70
+                      }
+                    ]
+                  },
+                  {
+                    "id": "w1",
+                    "points": [
+                      {
+                        "x": 400,
+                        "y": 50
+                      },
+                      {
+                        "x": 600,
+                        "y": 50
+                      },
+                      {
+                        "x": 600,
+                        "y": 570
+                      },
+                      {
+                        "x": 900,
+                        "y": 570
+                      }
+                    ]
+                  },
+                  {
+                    "id": "w2",
+                    "points": [
+                      {
+                        "x": 280,
+                        "y": 550
+                      },
+                      {
+                        "x": 500,
+                        "y": 550
+                      },
+                      {
+                        "x": 500,
+                        "y": 150
+                      },
+                      {
+                        "x": 830,
+                        "y": 150
+                      }
+                    ]
+                  },
+                  {
+                    "id": "w3",
+                    "points": [
+                      {
+                        "x": 500,
+                        "y": 550
+                      },
+                      {
+                        "x": 700,
+                        "y": 550
+                      },
+                      {
+                        "x": 700,
+                        "y": 710
+                      },
+                      {
+                        "x": 900,
+                        "y": 710
+                      }
+                    ]
+                  },
+                  {
+                    "id": "w4",
+                    "points": [
+                      {
+                        "x": 1190,
+                        "y": 70
+                      },
+                      {
+                        "x": 2400,
+                        "y": 150
+                      }
+                    ]
+                  },
+                  {
+                    "id": "w5",
+                    "points": [
+                      {
+                        "x": 1460,
+                        "y": 640
+                      },
+                      {
+                        "x": 2400,
+                        "y": 650
+                      }
+                    ]
+                  }
+                ],
+                "labels": []
+              },
+              "defs": [
+                {
+                  "id": "part:demo-xor4",
+                  "name": "XOR4",
+                  "category": "Мои детали",
+                  "prefix": "XOR4",
+                  "pins": [
+                    {
+                      "name": "A",
+                      "x": -70,
+                      "y": 70,
+                      "dir": "in"
+                    },
+                    {
+                      "name": "B",
+                      "x": -70,
+                      "y": 150,
+                      "dir": "in"
+                    },
+                    {
+                      "name": "S",
+                      "x": 290,
+                      "y": 70,
+                      "dir": "out"
+                    }
+                  ],
+                  "body": {
+                    "kind": "rect",
+                    "width": 220,
+                    "height": 220,
+                    "label": "XOR4",
+                    "rounded": false
+                  },
+                  "behavior": {
+                    "kind": "subcircuit"
+                  },
+                  "description": "XOR4",
+                  "source": "subcircuit",
+                  "inner": {
+                    "sheet": {
+                      "id": "sheet_mxfipldf_d_o09okq",
+                      "name": "Circuit.cct",
+                      "parts": [
+                        {
+                          "id": "pa",
+                          "defId": "Port In",
+                          "x": 0,
+                          "y": 0,
+                          "rotation": 0,
+                          "mirror": false,
+                          "ref": "A",
+                          "props": {
+                            "name": "A",
+                            "showRef": "1"
+                          }
+                        },
+                        {
+                          "id": "pb",
+                          "defId": "Port In",
+                          "x": 0,
+                          "y": 600,
+                          "rotation": 0,
+                          "mirror": false,
+                          "ref": "B",
+                          "props": {
+                            "name": "B",
+                            "showRef": "1"
+                          }
+                        },
+                        {
+                          "id": "n1",
+                          "defId": "NAND-2",
+                          "x": 600,
+                          "y": 100,
+                          "rotation": 0,
+                          "mirror": false,
+                          "ref": "N1",
+                          "props": {
+                            "showRef": "1"
+                          }
+                        },
+                        {
+                          "id": "n2",
+                          "defId": "NAND-2",
+                          "x": 1400,
+                          "y": -150,
+                          "rotation": 0,
+                          "mirror": false,
+                          "ref": "N2",
+                          "props": {
+                            "showRef": "1"
+                          }
+                        },
+                        {
+                          "id": "n3",
+                          "defId": "NAND-2",
+                          "x": 1400,
+                          "y": 450,
+                          "rotation": 0,
+                          "mirror": false,
+                          "ref": "N3",
+                          "props": {
+                            "showRef": "1"
+                          }
+                        },
+                        {
+                          "id": "n4",
+                          "defId": "NAND-2",
+                          "x": 2200,
+                          "y": 150,
+                          "rotation": 0,
+                          "mirror": false,
+                          "ref": "N4",
+                          "props": {
+                            "showRef": "1"
+                          }
+                        },
+                        {
+                          "id": "ps",
+                          "defId": "Port Out",
+                          "x": 3000,
+                          "y": 200,
+                          "rotation": 0,
+                          "mirror": false,
+                          "ref": "S",
+                          "props": {
+                            "name": "S",
+                            "showRef": "1"
+                          }
+                        }
+                      ],
+                      "wires": [
+                        {
+                          "id": "w0",
+                          "points": [
+                            {
+                              "x": 280,
+                              "y": 50
+                            },
+                            {
+                              "x": 300,
+                              "y": 50
+                            },
+                            {
+                              "x": 300,
+                              "y": 170
+                            },
+                            {
+                              "x": 600,
+                              "y": 170
+                            }
+                          ]
+                        },
+                        {
+                          "id": "w1",
+                          "points": [
+                            {
+                              "x": 300,
+                              "y": 50
+                            },
+                            {
+                              "x": 1000,
+                              "y": 50
+                            },
+                            {
+                              "x": 1000,
+                              "y": -80
+                            },
+                            {
+                              "x": 1400,
+                              "y": -80
+                            }
+                          ]
+                        },
+                        {
+                          "id": "w2",
+                          "points": [
+                            {
+                              "x": 280,
+                              "y": 650
+                            },
+                            {
+                              "x": 400,
+                              "y": 650
+                            },
+                            {
+                              "x": 400,
+                              "y": 310
+                            },
+                            {
+                              "x": 600,
+                              "y": 310
+                            }
+                          ]
+                        },
+                        {
+                          "id": "w3",
+                          "points": [
+                            {
+                              "x": 400,
+                              "y": 650
+                            },
+                            {
+                              "x": 1000,
+                              "y": 650
+                            },
+                            {
+                              "x": 1000,
+                              "y": 520
+                            },
+                            {
+                              "x": 1400,
+                              "y": 660
+                            }
+                          ]
+                        },
+                        {
+                          "id": "w4",
+                          "points": [
+                            {
+                              "x": 1160,
+                              "y": 240
+                            },
+                            {
+                              "x": 1100,
+                              "y": 240
+                            },
+                            {
+                              "x": 1100,
+                              "y": 60
+                            },
+                            {
+                              "x": 1400,
+                              "y": 60
+                            }
+                          ]
+                        },
+                        {
+                          "id": "w5",
+                          "points": [
+                            {
+                              "x": 1100,
+                              "y": 240
+                            },
+                            {
+                              "x": 1100,
+                              "y": 450
+                            },
+                            {
+                              "x": 1200,
+                              "y": 450
+                            },
+                            {
+                              "x": 1200,
+                              "y": 520
+                            },
+                            {
+                              "x": 1400,
+                              "y": 520
+                            }
+                          ]
+                        },
+                        {
+                          "id": "w6",
+                          "points": [
+                            {
+                              "x": 1960,
+                              "y": -10
+                            },
+                            {
+                              "x": 2000,
+                              "y": -10
+                            },
+                            {
+                              "x": 2000,
+                              "y": 220
+                            },
+                            {
+                              "x": 2200,
+                              "y": 220
+                            }
+                          ]
+                        },
+                        {
+                          "id": "w7",
+                          "points": [
+                            {
+                              "x": 1960,
+                              "y": 590
+                            },
+                            {
+                              "x": 2000,
+                              "y": 590
+                            },
+                            {
+                              "x": 2000,
+                              "y": 360
+                            },
+                            {
+                              "x": 2200,
+                              "y": 360
+                            }
+                          ]
+                        },
+                        {
+                          "id": "w8",
+                          "points": [
+                            {
+                              "x": 2760,
+                              "y": 290
+                            },
+                            {
+                              "x": 3000,
+                              "y": 250
+                            }
+                          ]
+                        }
+                      ],
+                      "labels": []
+                    },
+                    "defs": []
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "part:demo-halfadder",
+      "name": "HalfAdder",
+      "category": "Мои детали",
+      "prefix": "HALF",
+      "pins": [
+        {
+          "name": "A",
+          "x": -70,
+          "y": 70,
+          "dir": "in"
+        },
+        {
+          "name": "B",
+          "x": -70,
+          "y": 150,
+          "dir": "in"
+        },
+        {
+          "name": "S",
+          "x": 374.8,
+          "y": 70,
+          "dir": "out"
+        },
+        {
+          "name": "C",
+          "x": 374.8,
+          "y": 150,
+          "dir": "out"
+        }
+      ],
+      "body": {
+        "kind": "rect",
+        "width": 304.8,
+        "height": 220,
+        "label": "HalfAdder",
+        "rounded": false
+      },
+      "behavior": {
+        "kind": "subcircuit"
+      },
+      "description": "HalfAdder",
+      "source": "subcircuit",
+      "inner": {
+        "sheet": {
+          "id": "sheet_mxfipldf_f_a4q1x4",
+          "name": "Circuit.cct",
+          "parts": [
+            {
+              "id": "pa",
+              "defId": "Port In",
+              "x": 0,
+              "y": 0,
+              "rotation": 0,
+              "mirror": false,
+              "ref": "A",
+              "props": {
+                "name": "A",
+                "showRef": "1"
+              }
+            },
+            {
+              "id": "pb",
+              "defId": "Port In",
+              "x": 0,
+              "y": 500,
+              "rotation": 0,
+              "mirror": false,
+              "ref": "B",
+              "props": {
+                "name": "B",
+                "showRef": "1"
+              }
+            },
+            {
+              "id": "x1",
+              "defId": "part:demo-xor4",
+              "x": 900,
+              "y": 0,
+              "rotation": 0,
+              "mirror": false,
+              "ref": "X1",
+              "props": {
+                "showRef": "1"
+              }
+            },
+            {
+              "id": "g1",
+              "defId": "AND-2",
+              "x": 900,
+              "y": 500,
+              "rotation": 0,
+              "mirror": false,
+              "ref": "G1",
+              "props": {
+                "showRef": "1"
+              }
+            },
+            {
+              "id": "ps",
+              "defId": "Port Out",
+              "x": 2400,
+              "y": 100,
+              "rotation": 0,
+              "mirror": false,
+              "ref": "S",
+              "props": {
+                "name": "S",
+                "showRef": "1"
+              }
+            },
+            {
+              "id": "pc",
+              "defId": "Port Out",
+              "x": 2400,
+              "y": 600,
+              "rotation": 0,
+              "mirror": false,
+              "ref": "C",
+              "props": {
+                "name": "C",
+                "showRef": "1"
+              }
+            }
+          ],
+          "wires": [
+            {
+              "id": "w0",
+              "points": [
+                {
+                  "x": 280,
+                  "y": 50
+                },
+                {
+                  "x": 400,
+                  "y": 50
+                },
+                {
+                  "x": 400,
+                  "y": 70
+                },
+                {
+                  "x": 830,
+                  "y": 70
+                }
+              ]
+            },
+            {
+              "id": "w1",
+              "points": [
+                {
+                  "x": 400,
+                  "y": 50
+                },
+                {
+                  "x": 600,
+                  "y": 50
+                },
+                {
+                  "x": 600,
+                  "y": 570
+                },
+                {
+                  "x": 900,
+                  "y": 570
+                }
+              ]
+            },
+            {
+              "id": "w2",
+              "points": [
+                {
+                  "x": 280,
+                  "y": 550
+                },
+                {
+                  "x": 500,
+                  "y": 550
+                },
+                {
+                  "x": 500,
+                  "y": 150
+                },
+                {
+                  "x": 830,
+                  "y": 150
+                }
+              ]
+            },
+            {
+              "id": "w3",
+              "points": [
+                {
+                  "x": 500,
+                  "y": 550
+                },
+                {
+                  "x": 700,
+                  "y": 550
+                },
+                {
+                  "x": 700,
+                  "y": 710
+                },
+                {
+                  "x": 900,
+                  "y": 710
+                }
+              ]
+            },
+            {
+              "id": "w4",
+              "points": [
+                {
+                  "x": 1190,
+                  "y": 70
+                },
+                {
+                  "x": 2400,
+                  "y": 150
+                }
+              ]
+            },
+            {
+              "id": "w5",
+              "points": [
+                {
+                  "x": 1460,
+                  "y": 640
+                },
+                {
+                  "x": 2400,
+                  "y": 650
+                }
+              ]
+            }
+          ],
+          "labels": []
+        },
+        "defs": [
+          {
+            "id": "part:demo-xor4",
+            "name": "XOR4",
+            "category": "Мои детали",
+            "prefix": "XOR4",
+            "pins": [
+              {
+                "name": "A",
+                "x": -70,
+                "y": 70,
+                "dir": "in"
+              },
+              {
+                "name": "B",
+                "x": -70,
+                "y": 150,
+                "dir": "in"
+              },
+              {
+                "name": "S",
+                "x": 290,
+                "y": 70,
+                "dir": "out"
+              }
+            ],
+            "body": {
+              "kind": "rect",
+              "width": 220,
+              "height": 220,
+              "label": "XOR4",
+              "rounded": false
+            },
+            "behavior": {
+              "kind": "subcircuit"
+            },
+            "description": "XOR4",
+            "source": "subcircuit",
+            "inner": {
+              "sheet": {
+                "id": "sheet_mxfipldf_d_o09okq",
+                "name": "Circuit.cct",
+                "parts": [
+                  {
+                    "id": "pa",
+                    "defId": "Port In",
+                    "x": 0,
+                    "y": 0,
+                    "rotation": 0,
+                    "mirror": false,
+                    "ref": "A",
+                    "props": {
+                      "name": "A",
+                      "showRef": "1"
+                    }
+                  },
+                  {
+                    "id": "pb",
+                    "defId": "Port In",
+                    "x": 0,
+                    "y": 600,
+                    "rotation": 0,
+                    "mirror": false,
+                    "ref": "B",
+                    "props": {
+                      "name": "B",
+                      "showRef": "1"
+                    }
+                  },
+                  {
+                    "id": "n1",
+                    "defId": "NAND-2",
+                    "x": 600,
+                    "y": 100,
+                    "rotation": 0,
+                    "mirror": false,
+                    "ref": "N1",
+                    "props": {
+                      "showRef": "1"
+                    }
+                  },
+                  {
+                    "id": "n2",
+                    "defId": "NAND-2",
+                    "x": 1400,
+                    "y": -150,
+                    "rotation": 0,
+                    "mirror": false,
+                    "ref": "N2",
+                    "props": {
+                      "showRef": "1"
+                    }
+                  },
+                  {
+                    "id": "n3",
+                    "defId": "NAND-2",
+                    "x": 1400,
+                    "y": 450,
+                    "rotation": 0,
+                    "mirror": false,
+                    "ref": "N3",
+                    "props": {
+                      "showRef": "1"
+                    }
+                  },
+                  {
+                    "id": "n4",
+                    "defId": "NAND-2",
+                    "x": 2200,
+                    "y": 150,
+                    "rotation": 0,
+                    "mirror": false,
+                    "ref": "N4",
+                    "props": {
+                      "showRef": "1"
+                    }
+                  },
+                  {
+                    "id": "ps",
+                    "defId": "Port Out",
+                    "x": 3000,
+                    "y": 200,
+                    "rotation": 0,
+                    "mirror": false,
+                    "ref": "S",
+                    "props": {
+                      "name": "S",
+                      "showRef": "1"
+                    }
+                  }
+                ],
+                "wires": [
+                  {
+                    "id": "w0",
+                    "points": [
+                      {
+                        "x": 280,
+                        "y": 50
+                      },
+                      {
+                        "x": 300,
+                        "y": 50
+                      },
+                      {
+                        "x": 300,
+                        "y": 170
+                      },
+                      {
+                        "x": 600,
+                        "y": 170
+                      }
+                    ]
+                  },
+                  {
+                    "id": "w1",
+                    "points": [
+                      {
+                        "x": 300,
+                        "y": 50
+                      },
+                      {
+                        "x": 1000,
+                        "y": 50
+                      },
+                      {
+                        "x": 1000,
+                        "y": -80
+                      },
+                      {
+                        "x": 1400,
+                        "y": -80
+                      }
+                    ]
+                  },
+                  {
+                    "id": "w2",
+                    "points": [
+                      {
+                        "x": 280,
+                        "y": 650
+                      },
+                      {
+                        "x": 400,
+                        "y": 650
+                      },
+                      {
+                        "x": 400,
+                        "y": 310
+                      },
+                      {
+                        "x": 600,
+                        "y": 310
+                      }
+                    ]
+                  },
+                  {
+                    "id": "w3",
+                    "points": [
+                      {
+                        "x": 400,
+                        "y": 650
+                      },
+                      {
+                        "x": 1000,
+                        "y": 650
+                      },
+                      {
+                        "x": 1000,
+                        "y": 520
+                      },
+                      {
+                        "x": 1400,
+                        "y": 660
+                      }
+                    ]
+                  },
+                  {
+                    "id": "w4",
+                    "points": [
+                      {
+                        "x": 1160,
+                        "y": 240
+                      },
+                      {
+                        "x": 1100,
+                        "y": 240
+                      },
+                      {
+                        "x": 1100,
+                        "y": 60
+                      },
+                      {
+                        "x": 1400,
+                        "y": 60
+                      }
+                    ]
+                  },
+                  {
+                    "id": "w5",
+                    "points": [
+                      {
+                        "x": 1100,
+                        "y": 240
+                      },
+                      {
+                        "x": 1100,
+                        "y": 450
+                      },
+                      {
+                        "x": 1200,
+                        "y": 450
+                      },
+                      {
+                        "x": 1200,
+                        "y": 520
+                      },
+                      {
+                        "x": 1400,
+                        "y": 520
+                      }
+                    ]
+                  },
+                  {
+                    "id": "w6",
+                    "points": [
+                      {
+                        "x": 1960,
+                        "y": -10
+                      },
+                      {
+                        "x": 2000,
+                        "y": -10
+                      },
+                      {
+                        "x": 2000,
+                        "y": 220
+                      },
+                      {
+                        "x": 2200,
+                        "y": 220
+                      }
+                    ]
+                  },
+                  {
+                    "id": "w7",
+                    "points": [
+                      {
+                        "x": 1960,
+                        "y": 590
+                      },
+                      {
+                        "x": 2000,
+                        "y": 590
+                      },
+                      {
+                        "x": 2000,
+                        "y": 360
+                      },
+                      {
+                        "x": 2200,
+                        "y": 360
+                      }
+                    ]
+                  },
+                  {
+                    "id": "w8",
+                    "points": [
+                      {
+                        "x": 2760,
+                        "y": 290
+                      },
+                      {
+                        "x": 3000,
+                        "y": 250
+                      }
+                    ]
+                  }
+                ],
+                "labels": []
+              },
+              "defs": []
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "settings": {
+    "grid": 10,
+    "showGrid": true,
+    "snap": true,
+    "showPinNames": true
+  },
+  "createdAt": "2026-12-09T02:37:27.027Z",
+  "updatedAt": "2026-12-09T02:37:27.027Z"
+}

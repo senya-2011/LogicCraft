@@ -61,6 +61,7 @@ button { cursor: default; }
 .menu-item:hover:not(:disabled) { background: var(--navy); color: #fff; }
 .menu-item:disabled { color: var(--face-dark); text-shadow: 1px 1px 0 var(--white); }
 .menu-check { width: 14px; display: inline-block; }
+.menu-icon { width: 14px; height: 14px; vertical-align: -2px; image-rendering: pixelated; }
 .menu-label { flex: 1; white-space: nowrap; }
 .menu-shortcut { color: inherit; margin-left: 18px; font-size: 10px; }
 .menu-sep { height: 2px; border-top: 1px solid var(--shadow); border-bottom: 1px solid var(--white); margin: 3px 2px; }
@@ -273,6 +274,10 @@ button { cursor: default; }
 /* -------- loading overlay with the animated logo -------- */
 .busy-overlay { position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(255,255,255,.92); transition: opacity .45s ease; }
 .busy-overlay.hide { opacity: 0; pointer-events: none; }
+.busy-progress { display: flex; flex-direction: column; align-items: center; gap: 6px; width: min(360px, 80vw); font: 13px system-ui, sans-serif; color: #334; }
+.busy-bar { width: 100%; height: 10px; border-radius: 5px; background: rgba(127,127,127,.28); overflow: hidden; }
+.busy-bar div { height: 100%; background: #2f9e44; transition: width .2s linear; }
+@media (prefers-color-scheme: dark) { .busy-progress { color: #cdd6e0; } }
 .busy-overlay svg { width: min(300px, 70vw); height: auto; }
 .busy-overlay img { width: min(280px, 66vw); height: auto; }
 @media (prefers-color-scheme: dark) { .busy-overlay { background: rgba(16,23,32,.92); } }

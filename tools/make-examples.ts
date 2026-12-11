@@ -4,6 +4,7 @@ import { serializeProject } from '../src/core/io/project';
 import { buildAdder, buildCounter, buildDemoLibraries } from './demos';
 import { serializeLib } from '../src/core/libraries';
 import { Builder } from './demos';
+import { buildGateShowcase, buildRippleAdder, buildSrLatch } from './mc/demos';
 
 mkdirSync('examples', { recursive: true });
 writeFileSync('examples/full-adder.lcraft', serializeProject(buildAdder()));
@@ -27,4 +28,9 @@ d.wire([d.pin(swC, 'OUT'), P(-500, d.pin(swC, 'OUT').y), P(-500, d.pin(u, 'Cin')
 d.wire([d.pin(u, 'S'), P(800, d.pin(u, 'S').y), P(800, d.pin(pS, 'IN').y), d.pin(pS, 'IN')], 'Sum');
 d.wire([d.pin(u, 'Cout'), P(900, d.pin(u, 'Cout').y), P(900, d.pin(pC, 'IN').y), d.pin(pC, 'IN')], 'Cout');
 writeFileSync('examples/adder-from-library.lcraft', serializeProject(d.project));
-console.log('examples/*.lcraft, examples/arithmetic.lclib');
+// circuits for File > Export to Minecraft
+mkdirSync('examples/minecraft', { recursive: true });
+writeFileSync('examples/minecraft/gates-showcase.lcraft', serializeProject(buildGateShowcase()));
+writeFileSync('examples/minecraft/ripple-adder-4bit.lcraft', serializeProject(buildRippleAdder(4)));
+writeFileSync('examples/minecraft/sr-latch.lcraft', serializeProject(buildSrLatch()));
+console.log('examples/*.lcraft, examples/arithmetic.lclib, examples/minecraft/*.lcraft');
