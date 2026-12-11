@@ -1,6 +1,6 @@
 [package]
 name = "logiccraft"
-version = "0.1.3"
+version = "0.1.4"
 description = "LogicCraft native schematic editor and simulator"
 authors = ["LogicCraft"]
 license = "GPL-3.0-only"
