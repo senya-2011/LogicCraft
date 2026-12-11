@@ -163,7 +163,7 @@ pub fn load_catalog(dir: &Path) -> Catalog {
     for p in entries {
         match parse_file(&p) {
             Ok(mut parts) => {
-                parts.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+                parts.sort_by_key(|a| a.name.to_lowercase());
                 libs.push(Library {
                     name: p.file_name().and_then(|s| s.to_str()).unwrap_or("library.clf").to_string(),
                     path: p.to_string_lossy().to_string(),

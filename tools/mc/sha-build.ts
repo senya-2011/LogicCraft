@@ -3,10 +3,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { deflateRawSync } from 'node:zlib';
 import { exportNetlist, type Readout } from '../../src/core/mc';
-import { useDeflate } from '../../src/core/mc/nbt';
+import { setDeflate } from '../../src/core/mc/nbt';
 import { sha256IterativeNl } from './sha256-netlist';
 
-useDeflate((d) => new Uint8Array(deflateRawSync(d, { level: 6 })));
+setDeflate((d) => new Uint8Array(deflateRawSync(d, { level: 6 })));
 const OUT = process.cwd() + '/.mc-test/out/';
 mkdirSync(OUT, { recursive: true });
 const nl = sha256IterativeNl({ roundLamps: true });

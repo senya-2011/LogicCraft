@@ -87,7 +87,7 @@ export function deflateStored(data: Uint8Array): Uint8Array {
 
 let rawDeflate: (data: Uint8Array) => Uint8Array = deflateStored;
 /** plug a real deflate (e.g. node:zlib deflateRawSync) in for big structures; null goes back to stored blocks */
-export function useDeflate(fn: ((data: Uint8Array) => Uint8Array) | null): void {
+export function setDeflate(fn: ((data: Uint8Array) => Uint8Array) | null): void {
   rawDeflate = fn ?? deflateStored;
 }
 
