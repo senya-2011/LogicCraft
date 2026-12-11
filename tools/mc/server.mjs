@@ -1,16 +1,17 @@
 // Starts the vanilla test server in .mc-test/ and gives an RCON handle. Used by tools/mc/*.mjs.
 import { spawn } from 'node:child_process';
-import { existsSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { Rcon } from './rcon.mjs';
 
 export const DIR = new URL('../../.mc-test/', import.meta.url).pathname;
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function startServer({ fresh = true } = {}) {
+export async function startServer({ fresh = true, xmx = process.env.MC_XMX || '1500M', noWatchdog = false } = {}) {
   const jar = readdirSync(DIR).find((f) => /^server-.*\.jar$/.test(f));
   if (!jar) throw new Error('no server jar in .mc-test/ (see docs/MINECRAFT.md)');
   if (fresh) rmSync(DIR + 'world', { recursive: true, force: true });
-  const proc = spawn('java', ['-Xmx1500M', '-jar', jar, 'nogui'], { cwd: DIR, stdio: ['ignore', 'pipe', 'pipe'] });
+  if (noWatchdog) writeFileSync(DIR + 'server.properties', readFileSync(DIR + 'server.properties', 'utf8').replace(/max-tick-time=.*/, 'max-tick-time=-1'));
+  const proc = spawn('java', [`-Xmx${xmx}`, '-jar', jar, 'nogui'], { cwd: DIR, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';
   let ready = false;
   proc.stdout.on('data', (d) => { log += d; if (/Done \(/.test(log)) ready = true; });

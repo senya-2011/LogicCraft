@@ -38,6 +38,7 @@
     "check:generated": "npm run gen:catalog && npm run gen:symbols && npm run gen:devices && git diff --exit-code -- public/catalog.json public/lwsymbols.json public/lwdevices.json src/core/io/cctTemplate.ts",
     "check:symbols": "esbuild tools/verify-lw-symbols.ts --bundle --platform=node --format=esm --outfile=build/verify-lw-symbols.mjs --log-level=error && node build/verify-lw-symbols.mjs",
     "verify": "npm run typecheck && npm run lint && npm run test:coverage && npm run check:parts && npm run check:vectors && npm run check:clf && npm run check:symbols && npm run check:generated && npm run build",
+    "sha:mc": "esbuild tools/mc/sha-build.ts --bundle --platform=node --format=esm --outfile=build/sha-mc-build.mjs --log-level=error && node --max-old-space-size=8192 build/sha-mc-build.mjs",
     "mc:build": "esbuild tools/mc/build-circuit.ts --bundle --platform=node --format=esm --outfile=build/mc-build.mjs --log-level=error && node build/mc-build.mjs",
     "test:mc": "npm run mc:build && node tools/mc/e2e.mjs"
   },

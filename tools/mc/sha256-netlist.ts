@@ -83,8 +83,8 @@ export class NorBuilder {
   output(id: string, net: number): void {
     this.outputs.push({ id, partId: id, name: id, net });
   }
-  outputWord(name: string, w: Word): void {
-    w.forEach((n, i) => this.output(`${name}[${i}]`, n));
+  outputWord(name: string, w: Word, n = w.length): void {
+    w.slice(0, n).forEach((n, i) => this.output(`${name}[${i}]`, n));
   }
   constWord(v: number, n = 32): Word {
     return Array.from({ length: n }, (_, i) => ((v >>> i) & 1 ? this.one : this.zero));
@@ -432,6 +432,8 @@ export interface IterativeOptions {
    * W shift have none), which redstone wires do not guarantee; with phi1 / phi2 any skew is fine.
    */
   twoPhase?: boolean;
+  /** also output the round counter (6 bits) as lamps `round[0..5]`: the round being computed, in binary */
+  roundLamps?: boolean;
 }
 
 /**
@@ -535,6 +537,7 @@ export function sha256IterativeNl(opts: IterativeOptions = {}): ShaNetlist {
     }
   });
   for (let i = 0; i < 8; i++) b.outputWord(`H${i}`, Hq(i));
+  if (opts.roundLamps) b.outputWord('round', cnt.q);
   return b.finish();
 }
 
