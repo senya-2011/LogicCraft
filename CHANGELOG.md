@@ -7,6 +7,10 @@ exactly `## X.Y.Z`. New entries go under an `## Unreleased` heading, which is re
 
 ## Unreleased
 
+- (describe the changes)
+
+## 0.1.5
+
 ### Write circuits as code
 
 - **Circuit code editor** (Code → Circuit Code Editor...): describe a circuit as text (`sum = a ^ b ^ cin`, `q = nor(r, qn)`), set the inputs and press ▶ to see the outputs.
@@ -28,7 +32,6 @@ exactly `## X.Y.Z`. New entries go under an `## Unreleased` heading, which is re
 ### Fixed
 
 - "Reduce to fit" now takes a code window docked to a side into account even when it covers more than half of the sheet.
-
 ## 0.1.4
 
 ### Added
